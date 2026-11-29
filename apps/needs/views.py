@@ -132,27 +132,45 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         # on hidden content (apps/matches/views.py:58), so listing your own hidden
         # offer is a dead button, and its own detail page 404s you out anyway
         # (apps/offers/views.py:62). Keyed by Jasiah 2026-07-25.
+        # Since #210 (his key "86a", 2026-11-29) both branches also reach RELATED categories
+        # (apps/communities/related.py), same category first. Both filters above still apply.
+        from django.db.models import Case, IntegerField, Value, When
+
+        from apps.communities.related import related_category_ids
         from apps.moderation.services import blocked_member_ids
 
+        related_ids = related_category_ids(need.category)
+        ctx["has_related_categories"] = bool(related_ids)
+        same_first = Case(
+            When(category_id=need.category_id, then=Value(0)), default=Value(1), output_field=IntegerField()
+        )
         if ctx["is_own_need"]:
             ctx["suggested_offers"] = (
                 Offer.objects.filter(
-                    community=community, category=need.category, status="active", moderation_hidden=False
+                    community=community,
+                    category_id__in=[need.category_id, *related_ids],
+                    status="active",
+                    moderation_hidden=False,
                 )
                 .exclude(offerer=member)
                 .exclude(offerer_id__in=blocked_member_ids(member))
-                .select_related("offerer")[:5]
+                .select_related("offerer", "category")
+                .order_by(same_first, "-created_at")[:5]
             )
         elif blocked_with_poster:
             ctx["suggested_offers"] = Offer.objects.none()
         else:
-            ctx["suggested_offers"] = Offer.objects.filter(
-                community=community,
-                category=need.category,
-                status="active",
-                moderation_hidden=False,
-                offerer=member,
-            ).select_related("offerer")[:5]
+            ctx["suggested_offers"] = (
+                Offer.objects.filter(
+                    community=community,
+                    category_id__in=[need.category_id, *related_ids],
+                    status="active",
+                    moderation_hidden=False,
+                    offerer=member,
+                )
+                .select_related("offerer", "category")
+                .order_by(same_first, "-created_at")[:5]
+            )
         # Active matches on this need
         matches = need.matches.select_related("offer", "proposed_by", "federated").order_by("-proposed_at")
         if member and need.requester != member and not member.is_coordinator:

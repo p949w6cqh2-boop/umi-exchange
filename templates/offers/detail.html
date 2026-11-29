@@ -41,7 +41,7 @@
       <div class="umi-card umi-need-card !p-4 flex items-center justify-between gap-3">
         <div class="min-w-0">
           <h3 class="text-base font-serif font-semibold text-parish-ink truncate">{{ need.title }}</h3>
-          <p class="text-sm text-parish-ink/70 mt-0.5">{{ need.requester.display_name }} &middot; {{ need.get_urgency_display }}</p>
+          <p class="text-sm text-parish-ink/70 mt-0.5">{{ need.requester.display_name }} &middot; {{ need.get_urgency_display }}{% if need.category_id != offer.category_id %} &middot; {{ need.category.name }}{% endif %}</p>
         </div>
         {% if is_own_offer %}
         <form method="post" action="{% url 'match-propose' community.slug %}">
@@ -53,7 +53,7 @@
         {% endif %}
       </div>
       {% empty %}
-      <p class="text-sm text-parish-ink/70">No open needs in this category yet.</p>
+      <p class="text-sm text-parish-ink/70">No open needs in this category{% if has_related_categories %} or a related one{% endif %} yet.</p>
       {% endfor %}
     </div>
   </div>
