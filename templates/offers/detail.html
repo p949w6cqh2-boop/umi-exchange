@@ -15,7 +15,7 @@
         <span class="umi-pill">{{ offer.get_status_display }}</span>
       </div>
       <h1 class="font-serif text-3xl font-semibold tracking-tight text-parish-ink mt-4">{{ offer.title }}</h1>
-      <p class="text-sm text-parish-ink/70 mt-2.5">{{ offer.offerer.display_name }}{% include "tags/_badges_inline.html" with badges=poster_badges %}{% if offer.neighborhood %} &middot; {{ offer.neighborhood }}{% endif %} &middot; {{ offer.created_at|timesince }} ago</p>
+      <p class="text-sm text-parish-ink/70 mt-2.5">{{ offer.offerer.display_name }}{% include "tags/_badges_inline.html" with badges=poster_badges %}{% if offer.neighborhood %} &middot; {{ offer.neighborhood }}{% endif %}{% if offer.radius %} &middot; up to {{ offer.radius_miles }} mile{{ offer.radius_miles|pluralize }}{% endif %} &middot; {{ offer.created_at|timesince }} ago</p>
       {% if offer.description %}<p class="text-base text-parish-ink/80 leading-relaxed mt-5 umi-measure">{{ offer.description }}</p>{% endif %}
       {% if is_own_offer or member.role == 'admin' or member.role == 'coordinator' %}
       <div class="mt-5 pt-4 border-t border-[var(--umi-border)] flex justify-end">

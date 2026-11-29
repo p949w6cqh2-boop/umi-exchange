@@ -172,10 +172,26 @@ class ProfileForm(forms.ModelForm):
         widget=forms.PasswordInput(attrs={"class": INPUT_CLASS, "autocomplete": "current-password"}),
         help_text="Needed only to change your email.",
     )
+    # #210 (the founder's key "91"): declared here, not left to the model's max_length=5, so a
+    # ZIP+4 is accepted and cut to five digits instead of refused for its length.
+    postal_code = forms.CharField(
+        required=False,
+        max_length=10,
+        label="ZIP code",
+        widget=forms.TextInput(
+            attrs={
+                "class": INPUT_CLASS,
+                "placeholder": "ZIP code (optional)",
+                "inputmode": "numeric",
+                "autocomplete": "postal-code",
+            }
+        ),
+        help_text="Never shown to anyone. It only puts help near you first.",
+    )
 
     class Meta:
         model = User
-        fields = ["phone", "email_notifications"]
+        fields = ["phone", "postal_code", "email_notifications"]
         widgets = {
             "email": forms.EmailInput(
                 attrs={
@@ -195,6 +211,14 @@ class ProfileForm(forms.ModelForm):
         help_texts = {
             "email_notifications": "Turn this off and you'll still see everything in the app — we just won't email you."
         }
+
+    def clean_postal_code(self):
+        from apps.communities.nearby import normalize_zip
+
+        value = normalize_zip(self.cleaned_data.get("postal_code"))
+        if value is None:
+            raise forms.ValidationError("A 5-digit ZIP code, like 10001.")
+        return value
 
     def clean_email(self):
         # No uniqueness check and no "already in use" error, deliberately. This
