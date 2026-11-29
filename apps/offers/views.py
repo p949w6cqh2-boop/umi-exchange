@@ -110,14 +110,37 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
         # Same two filters the feed and the hub apply. Without them this panel
         # re-listed coordinator-hidden asks (with a working Propose Match button)
         # and asks from neighbours the viewer has blocked.
+        # Since #210 (his keys "86a" and "86c", 2026-11-29): related categories too
+        # (apps/communities/related.py), and the most urgent ask first; at equal urgency the
+        # same category comes first, then the newest.
+        from django.db.models import Case, IntegerField, Value, When
+
+        from apps.communities.related import related_category_ids
         from apps.moderation.services import blocked_member_ids
 
+        related_ids = related_category_ids(offer.category)
+        ctx["has_related_categories"] = bool(related_ids)
+        most_urgent_first = Case(
+            When(urgency="critical", then=Value(0)),
+            When(urgency="high", then=Value(1)),
+            When(urgency="medium", then=Value(2)),
+            default=Value(3),
+            output_field=IntegerField(),
+        )
+        same_first = Case(
+            When(category_id=offer.category_id, then=Value(0)), default=Value(1), output_field=IntegerField()
+        )
         ctx["matching_needs"] = (
             Need.objects.filter(
-                community=offer.community, category=offer.category, status="open", moderation_hidden=False
+                community=offer.community,
+                category_id__in=[offer.category_id, *related_ids],
+                status="open",
+                moderation_hidden=False,
             )
             .exclude(requester=member)
-            .exclude(requester_id__in=blocked_member_ids(member))[:5]
+            .exclude(requester_id__in=blocked_member_ids(member))
+            .select_related("requester", "category")
+            .order_by(most_urgent_first, same_first, "-created_at")[:5]
         )
         return ctx
 
