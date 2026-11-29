@@ -5,6 +5,11 @@
 
 ## Unreleased
 
+- **You can give your ZIP code, and the nearest help is suggested first.** In account settings there
+  is now a place for your ZIP code. Nobody else ever sees it. When you and a neighbour have both given
+  one, suggestions put the closest help first. An offer can also say how far its helper can go, in
+  miles; asks farther away than that are not suggested for it. This works for US ZIP codes, and
+  everything else about matching is the same.
 - **Your community can name its own areas, and help nearby is suggested first.** Coordinators can
   now list the community's areas in its settings, say which ones are next to each other, and choose
   whether posts ask for an area at all. With a list, asks and offers pick their area from it instead

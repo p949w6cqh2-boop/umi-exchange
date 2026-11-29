@@ -66,6 +66,12 @@
       {% endif %}
       {% endif %}
     </div>
+    <div>
+      <label for="id_postal_code" class="umi-label">ZIP code <span class="text-parish-ink/70">(optional)</span></label>
+      {{ form.postal_code }}
+      <p class="text-sm text-parish-ink/70 mt-1">{{ form.postal_code.help_text }}</p>
+      {% if form.postal_code.errors %}<p class="text-sm text-red-600 mt-1" role="alert">{{ form.postal_code.errors.0 }}</p>{% endif %}
+    </div>
 
     <label for="id_email_notifications" class="flex items-start gap-3 cursor-pointer pt-1">
       {{ form.email_notifications }}

@@ -113,10 +113,12 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
         # Since #210 (his keys "86a" and "86c", 2026-11-29): related categories too
         # (apps/communities/related.py), and the most urgent ask first; at equal urgency the
         # same category comes first, then the same area, a bordering one, the rest ("90a"/"90b",
-        # apps/communities/areas.py), then the newest. A pool of 50 is ranked in Python.
+        # apps/communities/areas.py), then the nearest by ZIP code ("91", apps/communities/nearby.py),
+        # then the newest; an ask beyond this offer's radius is left out. A pool of 50 is ranked in Python.
         from django.db.models import Case, IntegerField, Value, When
 
         from apps.communities.areas import area_rank, bordering_map
+        from apps.communities.nearby import beyond_radius, distance_rank
         from apps.communities.related import related_category_ids
         from apps.moderation.services import blocked_member_ids
 
@@ -141,16 +143,19 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
             )
             .exclude(requester=member)
             .exclude(requester_id__in=blocked_member_ids(member))
-            .select_related("requester", "category")
+            .select_related("requester__user", "category")
             .order_by(most_urgent_first, same_first, "-created_at")[:50]
         )
         urgency_rank = {"critical": 0, "high": 1, "medium": 2}
         borders = bordering_map(offer.community)
+        helper_zip = offer.offerer.user.postal_code
+        pool = [n for n in pool if not beyond_radius(offer.radius, helper_zip, n.requester.user.postal_code)]
         pool.sort(
             key=lambda n: (
                 urgency_rank.get(n.urgency, 3),
                 n.category_id != offer.category_id,
                 area_rank(offer.neighborhood, n.neighborhood, borders),
+                distance_rank(helper_zip, n.requester.user.postal_code),
             )
         )
         ctx["matching_needs"] = pool[:5]

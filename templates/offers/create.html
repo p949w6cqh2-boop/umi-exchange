@@ -50,6 +50,13 @@
       </div>
     </div>
     {% endif %}
+    {# How far (#210): kept in km on the offer; it narrows what is suggested, never who can be matched #}
+    <div class="space-y-1">
+      <label for="id_radius_miles" class="umi-label">How far can you go? <span class="text-parish-ink/70">(optional, in miles)</span></label>
+      {{ form.radius_miles }}
+      {% if form.radius_miles.errors %}<p class="text-sm text-red-600 mt-1" role="alert">{{ form.radius_miles.errors.0 }}</p>{% endif %}
+      <p class="text-xs text-parish-ink/70">Asks farther away than this are not suggested for this offer. It works when you and the person asking have each given a ZIP code in account settings.</p>
+    </div>
     <fieldset>
       <legend class="umi-label">How should the person contact you?</legend>
       <div class="space-y-2">
