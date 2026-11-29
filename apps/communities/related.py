@@ -19,20 +19,21 @@ RELATED_GROUPS = (
 )
 
 
-def _norm(name):
+def normalize_name(name):
+    """A name as compared: inner spaces collapsed, edges trimmed, case folded. Shared with areas.py."""
     return " ".join((name or "").split()).casefold()
 
 
-_GROUP_OF = {_norm(n): frozenset(_norm(m) for m in group) for group in RELATED_GROUPS for n in group}
+_GROUP_OF = {normalize_name(n): frozenset(normalize_name(m) for m in group) for group in RELATED_GROUPS for n in group}
 
 
 def related_category_ids(category):
     """Ids of the other categories in the same community whose names share a group with this one."""
-    group = _GROUP_OF.get(_norm(category.name))
+    group = _GROUP_OF.get(normalize_name(category.name))
     if not group:
         return []
     return [
         c.id
         for c in Category.objects.filter(community_id=category.community_id).exclude(pk=category.pk)
-        if _norm(c.name) in group
+        if normalize_name(c.name) in group
     ]

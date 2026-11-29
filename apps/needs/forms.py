@@ -4,6 +4,7 @@ import re
 
 from django import forms
 
+from apps.communities.areas import fit_area_field
 from apps.communities.validators import sanitize_text_field
 
 from .models import Need
@@ -41,6 +42,7 @@ class NeedForm(forms.ModelForm):
         self.member = member
         if community:
             self.fields["category"].queryset = community.categories.filter(is_active=True)
+        fit_area_field(self, community, {"class": INPUT})
 
     def clean_title(self):
         """Trimmed. A listed word flags the saved post for review; it never refuses it."""

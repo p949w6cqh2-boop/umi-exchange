@@ -198,6 +198,38 @@
     </div>
   </form>
 
+  {# Areas (#210): the community's own areas, which of them border each other, and whether posts ask for one #}
+  <form method="post" class="umi-card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="set_areas">
+    <h2 class="text-lg text-parish-ink">Areas</h2>
+    <p class="text-sm text-parish-ink/70 mt-1">The general areas your neighbours live in. With a list, asks and offers pick their area from it, and help from the same area is suggested first. Without one, people type their own.</p>
+
+    <div class="mt-4 space-y-5">
+      <div>
+        <label for="id_area_mode" class="umi-label">Asking for an area</label>
+        <select id="id_area_mode" name="area_mode" class="umi-input min-h-[44px]">
+          {% for value, label in area_modes %}
+          <option value="{{ value }}"{% if areas.mode == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="id_areas" class="umi-label">Your areas</label>
+        <textarea id="id_areas" name="areas" rows="4" class="umi-input"
+                  placeholder="Westside&#10;Downtown&#10;North End">{{ areas.list }}</textarea>
+        <p class="text-xs text-parish-ink/70 mt-1">One per line, up to 40. Everyone can see the area on a post, so keep each one general, never a street.</p>
+      </div>
+      <div>
+        <label for="id_area_borders" class="umi-label">Areas next to each other <span class="text-parish-ink/70">(optional)</span></label>
+        <textarea id="id_area_borders" name="area_borders" rows="3" class="umi-input"
+                  placeholder="Westside, Downtown">{{ areas.borders }}</textarea>
+        <p class="text-xs text-parish-ink/70 mt-1">Two areas per line, with a comma between them. Help from a neighbouring area is suggested right after help from the same one. Empty is fine.</p>
+      </div>
+      <button type="submit" class="btn-primary">Save areas</button>
+    </div>
+  </form>
+
   {# Members #}
   <div class="umi-card">
     <h2 class="font-serif text-lg font-semibold text-parish-ink">Members ({{ members.count }})</h2>

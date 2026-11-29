@@ -34,6 +34,22 @@
       {{ form.description }}
       {% if form.description.errors %}<p class="text-sm text-red-600 mt-1" role="alert">{{ form.description.errors.0 }}</p>{% endif %}
     </div>
+    {# Area (#210): the same field, setting and guidance as an ask's #}
+    {% if community.neighborhood_mode != "hidden" %}
+    <div class="space-y-1">
+      <label for="id_neighborhood" class="umi-label">
+        Area <span class="text-parish-ink/70">({% if community.neighborhood_mode == "required" %}required{% else %}optional{% endif %})</span>
+      </label>
+      {{ form.neighborhood }}
+      {% if form.neighborhood.errors %}<p class="text-sm text-red-600 mt-1" role="alert">{{ form.neighborhood.errors.0 }}</p>{% endif %}
+      <div class="flex items-start gap-2 mt-1">
+        <svg class="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+        </svg>
+        <p class="text-xs text-amber-700">{% if community.area_list %}Pick the one nearest you. Everyone can see it.{% else %}A general area, like &ldquo;Westside&rdquo;, never your street address. Everyone can see it.{% endif %}</p>
+      </div>
+    </div>
+    {% endif %}
     <fieldset>
       <legend class="umi-label">How should the person contact you?</legend>
       <div class="space-y-2">

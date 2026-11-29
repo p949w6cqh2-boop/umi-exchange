@@ -553,6 +553,18 @@ class CommunitySettingsView(LoginRequiredMixin, TemplateView):
             {"slug": slug, "label": SCENE_LABELS[slug], "preview": static(f"img/scenes/{slug}.webp")}
             for slug in SCENE_SLUGS
         ]
+        # The community's own areas (#210): the mode, the list, which of them border each other.
+        from apps.communities.areas import AREA_MODES
+
+        mode = self.community.neighborhood_mode
+        ctx["areas"] = {
+            "mode": mode if mode in AREA_MODES else "optional",
+            "list": "\n".join(self.community.area_list),
+            "borders": "\n".join(
+                f"{p[0]}, {p[1]}" for p in s.get("area_borders") or [] if isinstance(p, (list, tuple)) and len(p) == 2
+            ),
+        }
+        ctx["area_modes"] = [("optional", "Optional"), ("required", "Required"), ("hidden", "Not asked")]
         chosen = ctx["identity"]["scene_choices"]
         # The saved choice, previewed without JavaScript; the hub's default is the well, the
         # front page's is no picture at all (identity.scene_template's defaults).
@@ -676,6 +688,50 @@ class CommunitySettingsView(LoginRequiredMixin, TemplateView):
                 details={"keys": sorted(set(changed))},
             )
             messages.success(request, "Identity saved. The hub wears it now.")
+            return redirect("community-settings", slug=self.community.slug)
+
+        if action == "set_areas":
+            # The founder's keys "90a", "90b" and "88" (#210): the rules live in apps/communities/areas.py.
+            from apps.communities.areas import AREA_MODES, parse_areas, parse_borders
+
+            mode = request.POST.get("area_mode", "optional")
+            names, errors = parse_areas(request.POST.get("areas", ""))
+            pairs, border_errors = parse_borders(request.POST.get("area_borders", ""), names)
+            errors += border_errors
+            if mode not in AREA_MODES:
+                errors.insert(0, "Choose whether the area is optional, required or not asked.")
+            if errors:
+                # Keep the coordinator's words on the page, as the identity form does.
+                messages.error(request, " ".join(errors))
+                ctx = self.get_context_data()
+                ctx["areas"] = {
+                    "mode": mode if mode in AREA_MODES else ctx["areas"]["mode"],
+                    "list": request.POST.get("areas", ""),
+                    "borders": request.POST.get("area_borders", ""),
+                }
+                return self.render_to_response(ctx)
+            # settings is a shared JSON blob with several writers: read-modify-write under a row lock.
+            with transaction.atomic():
+                community = Community.objects.select_for_update().get(pk=self.community.pk)
+                settings = dict(community.settings or {})
+                settings["neighborhood_mode"] = mode
+                for key, value in (("areas", names), ("area_borders", pairs)):
+                    if value:
+                        settings[key] = value
+                    else:
+                        settings.pop(key, None)
+                community.settings = settings
+                community.save(update_fields=["settings"])
+            self.community.settings = settings
+            emit(
+                "community.areas_set",
+                self.community,
+                user=request.user,
+                request=request,
+                # Counts only, never the community's words, as the identity save keeps to key names.
+                details={"mode": mode, "areas": len(names), "borders": len(pairs)},
+            )
+            messages.success(request, "Areas saved. New asks and offers use them now.")
             return redirect("community-settings", slug=self.community.slug)
 
         if action == "change_role":
