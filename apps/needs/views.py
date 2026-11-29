@@ -134,8 +134,11 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         # (apps/offers/views.py:62). Keyed by Jasiah 2026-07-25.
         # Since #210 (his key "86a", 2026-11-29) both branches also reach RELATED categories
         # (apps/communities/related.py), same category first. Both filters above still apply.
+        # Then the area (his keys "90a"/"90b"): same area, a bordering one, the rest
+        # (apps/communities/areas.py). A pool of 50 is ranked in Python; ties keep newest first.
         from django.db.models import Case, IntegerField, Value, When
 
+        from apps.communities.areas import area_rank, bordering_map
         from apps.communities.related import related_category_ids
         from apps.moderation.services import blocked_member_ids
 
@@ -144,8 +147,17 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         same_first = Case(
             When(category_id=need.category_id, then=Value(0)), default=Value(1), output_field=IntegerField()
         )
+        borders = bordering_map(community)
+
+        def nearest(pool):
+            pool = list(pool)
+            pool.sort(
+                key=lambda o: (o.category_id != need.category_id, area_rank(need.neighborhood, o.neighborhood, borders))
+            )
+            return pool[:5]
+
         if ctx["is_own_need"]:
-            ctx["suggested_offers"] = (
+            ctx["suggested_offers"] = nearest(
                 Offer.objects.filter(
                     community=community,
                     category_id__in=[need.category_id, *related_ids],
@@ -155,12 +167,12 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                 .exclude(offerer=member)
                 .exclude(offerer_id__in=blocked_member_ids(member))
                 .select_related("offerer", "category")
-                .order_by(same_first, "-created_at")[:5]
+                .order_by(same_first, "-created_at")[:50]
             )
         elif blocked_with_poster:
             ctx["suggested_offers"] = Offer.objects.none()
         else:
-            ctx["suggested_offers"] = (
+            ctx["suggested_offers"] = nearest(
                 Offer.objects.filter(
                     community=community,
                     category_id__in=[need.category_id, *related_ids],
@@ -169,7 +181,7 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                     offerer=member,
                 )
                 .select_related("offerer", "category")
-                .order_by(same_first, "-created_at")[:5]
+                .order_by(same_first, "-created_at")[:50]
             )
         # Active matches on this need
         matches = need.matches.select_related("offer", "proposed_by", "federated").order_by("-proposed_at")

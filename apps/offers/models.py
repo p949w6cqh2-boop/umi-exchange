@@ -24,6 +24,8 @@ class Offer(models.Model):
     description = models.TextField(blank=True)
     availability = models.JSONField(default=dict, blank=True)
     radius = models.IntegerField(null=True, blank=True, help_text="km; null=unlimited")
+    # A general area, shown publicly like an ask's and never sent to a federated peer (#210).
+    neighborhood = models.CharField(max_length=100, blank=True, default="")
     # Default "any" (was "in_app"), matching Need since 2026-07-12: with no in-app channel,
     # "in_app" made the connect moment a bare name. Offers were missed then (found 2026-10-29).
     # Existing offers keep the preference they were saved with; only new ones start here.

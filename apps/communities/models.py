@@ -97,6 +97,12 @@ class Community(models.Model):
     def neighborhood_mode(self):
         return self.settings.get("neighborhood_mode", "optional")
 
+    @property
+    def area_list(self):
+        """The coordinator's own areas, in their order; empty means the area stays free text
+        (apps/communities/areas.py, #210)."""
+        return [a for a in (self.settings or {}).get("areas") or [] if isinstance(a, str) and a.strip()]
+
 
 class Member(models.Model):
     # "intake" is the narrow role (docs/specs/coordinator-roles.md): it can vouch and nothing else.

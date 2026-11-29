@@ -77,7 +77,7 @@
       <div class="umi-card umi-offer-card !p-4 flex items-center justify-between gap-3">
         <div class="min-w-0">
           <h3 class="text-base font-serif font-semibold text-parish-ink truncate">{{ offer.title }}</h3>
-          <p class="text-sm text-parish-ink/70 mt-0.5">{{ offer.offerer.display_name }}{% if offer.category_id != need.category_id %} &middot; {{ offer.category.name }}{% endif %}</p>
+          <p class="text-sm text-parish-ink/70 mt-0.5">{{ offer.offerer.display_name }}{% if offer.category_id != need.category_id %} &middot; {{ offer.category.name }}{% endif %}{% if offer.neighborhood %} &middot; {{ offer.neighborhood }}{% endif %}</p>
         </div>
         {% if not is_own_need %}
         <form method="post" action="{% url 'match-propose' community.slug %}">

@@ -1,5 +1,6 @@
 from django import forms
 
+from apps.communities.areas import fit_area_field
 from apps.communities.validators import sanitize_text_field
 
 from .models import Offer
@@ -10,7 +11,7 @@ INPUT = "umi-input"
 class OfferForm(forms.ModelForm):
     class Meta:
         model = Offer
-        fields = ["category", "title", "description", "contact_pref"]
+        fields = ["category", "title", "description", "neighborhood", "contact_pref"]
         widgets = {
             "category": forms.HiddenInput(),
             "title": forms.TextInput(
@@ -19,6 +20,7 @@ class OfferForm(forms.ModelForm):
             "description": forms.Textarea(
                 attrs={"class": INPUT, "rows": 4, "placeholder": "Describe your experience..."}
             ),
+            "neighborhood": forms.TextInput(attrs={"class": INPUT, "placeholder": "e.g., Westside, near the park"}),
             "contact_pref": forms.RadioSelect(),
         }
 
@@ -36,6 +38,7 @@ class OfferForm(forms.ModelForm):
         self.member = member
         if community:
             self.fields["category"].queryset = community.categories.filter(is_active=True)
+        fit_area_field(self, community, {"class": INPUT})
 
     def save(self, commit=True):
         offer = super().save(commit=False)

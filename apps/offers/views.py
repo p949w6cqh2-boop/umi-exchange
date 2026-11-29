@@ -112,9 +112,11 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
         # and asks from neighbours the viewer has blocked.
         # Since #210 (his keys "86a" and "86c", 2026-11-29): related categories too
         # (apps/communities/related.py), and the most urgent ask first; at equal urgency the
-        # same category comes first, then the newest.
+        # same category comes first, then the same area, a bordering one, the rest ("90a"/"90b",
+        # apps/communities/areas.py), then the newest. A pool of 50 is ranked in Python.
         from django.db.models import Case, IntegerField, Value, When
 
+        from apps.communities.areas import area_rank, bordering_map
         from apps.communities.related import related_category_ids
         from apps.moderation.services import blocked_member_ids
 
@@ -130,7 +132,7 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
         same_first = Case(
             When(category_id=offer.category_id, then=Value(0)), default=Value(1), output_field=IntegerField()
         )
-        ctx["matching_needs"] = (
+        pool = list(
             Need.objects.filter(
                 community=offer.community,
                 category_id__in=[offer.category_id, *related_ids],
@@ -140,8 +142,18 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
             .exclude(requester=member)
             .exclude(requester_id__in=blocked_member_ids(member))
             .select_related("requester", "category")
-            .order_by(most_urgent_first, same_first, "-created_at")[:5]
+            .order_by(most_urgent_first, same_first, "-created_at")[:50]
         )
+        urgency_rank = {"critical": 0, "high": 1, "medium": 2}
+        borders = bordering_map(offer.community)
+        pool.sort(
+            key=lambda n: (
+                urgency_rank.get(n.urgency, 3),
+                n.category_id != offer.category_id,
+                area_rank(offer.neighborhood, n.neighborhood, borders),
+            )
+        )
+        ctx["matching_needs"] = pool[:5]
         return ctx
 
 

@@ -5,6 +5,12 @@
 
 ## Unreleased
 
+- **Your community can name its own areas, and help nearby is suggested first.** Coordinators can
+  now list the community's areas in its settings, say which ones are next to each other, and choose
+  whether posts ask for an area at all. With a list, asks and offers pick their area from it instead
+  of typing one, so "Westside" and "west side" are no longer two places. Offers can carry an area
+  now too, like asks. Suggestions put help from the same area first, then from a neighbouring one.
+  If the area is set to required, a post now really needs one; if it is turned off, none is saved.
 - **Suggestions now reach close categories, and the most urgent asks come first.** On an ask, the
   offers box used to list offers from that exact category only, so a Meals ask never showed a
   Groceries offer. It now also lists offers from a few close categories (food, meals and groceries;
