@@ -3,11 +3,15 @@
 
 STATE.md opens with a line of the form::
 
-    > Reflects `main` @ `abc1234` (merged 2026-08-18 UTC).
+    > Reflects `main` @ `abc1234` (merged 2026-08-18 EST).
 
 That stamp exists so a reader pasting the file into a fresh chat knows which
 ``main`` it describes. It has gone stale three times (see the header's own note),
 most recently by 13 commits and 18 days.
+
+The date is the day the commit was made on EST (UTC-5), the founder's clock,
+whatever timezone the committer's own clock was in. Until 2026-11-29 it printed
+the committer's own date and called it UTC (the founder's call that night: use EST).
 
 **What this check does NOT do, said plainly:** it cannot keep the stamp current
 after a merge. Every PR stamps the sha it branched from, and that sha is stale the
@@ -36,14 +40,20 @@ import argparse
 import re
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATE_FILE = REPO_ROOT / "STATE.md"
 
-# Matches: > Reflects `main` @ `abc1234` (merged 2026-08-18 UTC).
+# Eastern Standard Time as a fixed UTC-5, so the label is true all year. A summer
+# merge between midnight and 1 a.m. EDT is stamped with the day before.
+EST = timezone(timedelta(hours=-5), "EST")
+
+# Matches: > Reflects `main` @ `abc1234` (merged 2026-08-18 EST).
 # The trailing period is part of the match on purpose. Without it, re.sub replaces
-# up to the closing paren and leaves the old "." behind, producing "UTC)..".
+# up to the closing paren and leaves the old "." behind, producing "EST)..".
+# Older stamps that say UTC still match: the label is not part of the pattern.
 STAMP_RE = re.compile(
     r"^>\s*Reflects\s+`main`\s+@\s+`(?P<sha>[0-9a-f]{7,40})`\s*\((?P<rest>[^)]*)\)\.?",
     re.MULTILINE,
@@ -87,7 +97,7 @@ def parse_stamp(text: str) -> tuple[str, str]:
     if match is None:
         raise StampError(
             f"no stamp line found in the first {HEADER_LINES} lines of STATE.md.\n"
-            "Expected a line like:  > Reflects `main` @ `abc1234` (merged 2026-08-18 UTC)."
+            "Expected a line like:  > Reflects `main` @ `abc1234` (merged 2026-08-18 EST)."
         )
     return match.group("sha"), match.group("rest")
 
@@ -123,8 +133,20 @@ def is_ancestor(maybe_ancestor: str, descendant: str) -> bool:
     return result.returncode == 0
 
 
+def merge_date(sha: str) -> str:
+    """The day ``sha`` was committed, on EST, whatever clock the committer used.
+
+    git's %cs prints the committer's OWN date: e2403ee0, merged at 19:30 EST on
+    2026-11-29, is 00:30 UTC on 11-30, and a committer on Tokyo time would have
+    stamped it 11-30 as well. %ct is the instant itself, so it is read and then
+    put on EST.
+    """
+    seconds = int(git("show", "-s", "--format=%ct", sha))
+    return datetime.fromtimestamp(seconds, tz=EST).date().isoformat()
+
+
 def build_stamp_line(sha: str, date: str) -> str:
-    return f"> Reflects `main` @ `{sha}` (merged {date} UTC)."
+    return f"> Reflects `main` @ `{sha}` (merged {date} EST)."
 
 
 def restamp(text: str, sha: str, date: str) -> str:
@@ -195,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.write:
         merge_base = git("merge-base", args.base, "HEAD")
         short = git("rev-parse", "--short", merge_base)
-        date = git("show", "-s", "--format=%cs", merge_base)
+        date = merge_date(merge_base)
         text = STATE_FILE.read_text(encoding="utf-8")
         STATE_FILE.write_text(restamp(text, short, date), encoding="utf-8")
         print(f"STATE.md stamped: {build_stamp_line(short, date)}")
