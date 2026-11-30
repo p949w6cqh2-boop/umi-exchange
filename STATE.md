@@ -2,7 +2,7 @@
 
 > Authoritative project snapshot. Paste this into a fresh chat (or share the
 > file) so an assistant compares against ground truth instead of guessing.
-> Reflects `main` @ `a59edd3e` (merged 2026-11-24 UTC).
+> Reflects `main` @ `e2403ee0` (merged 2026-11-29 UTC).
 >
 > ⚠️ **Honest scope of this stamp.** The body is kept current **merge-by-merge by the PRs that
 > touch it**, and **a full line-by-line sweep against `main` was run on 2026-10-08**, the first
@@ -23,6 +23,8 @@
 > 🔴 **Corrected 2026-09-11: "fictional demo data only" was too broad and this file said it for weeks.**
 > The *content* is seeded and casework is **empty** (verified by row count). The *accounts* are not —
 > several real people have registered and their email addresses are stored in plaintext by design.
+> Since #256 (2026-11-29) an account may also hold a ZIP code, in plaintext too and never shown to
+> anyone: added while the gate is open, on the founder's call, recorded in that PR.
 > See `docs/ethics-and-safety.md` Part 4.
 >
 > ✅ **The stamp above is now checked — `scripts/check_state_stamp.py`, wired into CI and
@@ -86,6 +88,7 @@
   revelation is the model; chat only ships with reporting/retention/moderation around it).
 - **Match state machine:** `proposed → accepted | cancelled | expired`; `accepted → fulfilled | unfulfilled | cancelled`. Terminal states enforced via `transition_to()`, which now opens a transaction, locks the row and re-checks committed state — a stale snapshot raises `TransitionConflict` (409); `expire_stale_needs` likewise locks + re-checks per row, so a mid-sweep accept is never overwritten (#110).
 - **Needs and offers expire (spec §10.6):** needs by `expire_stale_needs`; offers 90 days after posting by `expire_stale_offers` (#218, `offers 0005`), registered with the needs schedule, so the deploy checklist's schedule step must be re-run before it starts. An expiring offer's waiting proposals expire with it, and its owner is told.
+- **Suggestions put help that fits, and help nearby, first (#254, #255, #256; merged 2026-11-29 and deployed the same evening, migrations `offers 0007` and `accounts 0011` applied on the box).** An ask's suggested offers reach related categories too (fixed name groups in `apps/communities/related.py`, e.g. Food, Meals, Groceries; no migration), and an offer's matching asks put the most urgent first. A coordinator can list the community's areas, say which ones border each other, and choose whether a post asks for one (optional, required or not asked; held in `Community.settings`, audited as `community.areas_set`). With a list, both forms pick from it, offers carry an area too (`Offer.neighborhood`), and suggestions rank the same area first, then a bordering one. A member may give a ZIP code in account settings (`User.postal_code`, never shown); when both people have one, the nearest help comes first, measured between Census 2024 ZIP-area centres (`apps/communities/data/`, public domain), and an offer's "how far" in miles drops asks beyond it from the suggestions. An offer's area never crosses federation (`apps/federation/tests/test_discovery.py`).
 - **Security / consent rules enforced in code:**
   - Contact info revealed only after acceptance (§8.2), to participants/coordinators; every disclosure is audited. A volunteer who proposed without an offer counts as participant.
   - **A helper needs their community's vouch before an asker's details reach them (#244, merged and deployed 2026-11-23, migration `communities 0007` applied on the box; `/health/` names the commit production runs).** Offer or not, the asker's email or phone reaches the helper only once THAT community has vouched for them (`communities.Vouch`, one per person per community) or they hold a vouching role there (`Member.can_vouch`); otherwise the helper sees the name, `vouch_pending`, and a coordinator introduces. Per community because a site-wide mark could be minted in a community nobody else is in. Held only when it withholds something (an asker who shares nothing, or left, keeps the usual line). Spec: `docs/specs/vouch-before-volunteer-reveal.md`.
@@ -298,7 +301,11 @@
   (`tests/test_template_comments.py` caught the wrapped form, which would have rendered as visible text).
 
 ## Testing / CI / Deploy
-- **2018 passed** on **Postgres 16 + Redis** in #245's gate (2026-11-23; count read from its file;
+- **2117 passed** on **Postgres 16 + Redis** in #256's gate (2026-11-29; count read from its file;
+  0 failed, 0 errors), and CI 3/3 green on #256's head `aa1b6131` (`main` merged in, tree unchanged),
+  merged as `e2403ee0`, whose tree is the tested tree (merge-tree checked). *Before it:* **2099
+  passed** in #255's gate and **2064 passed** in #254's, each the tree it merged as.
+  *Before those:* **2018 passed** on **Postgres 16 + Redis** in #245's gate (2026-11-23; count read from its file;
   0 failed, 0 errors), and CI 3/3 green on #245's head `b48601ea`, merged as `6f6e1ec2`, whose tree
   is the tested tree (merge-tree checked). *Before it:* **2015 passed** in #244's gate (`5e435056`,
   merged as `eacde77c`) and **1998 passed** in #243's (`a9a0036d`, merged as `ea453c8b`).
