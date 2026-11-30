@@ -186,7 +186,7 @@ class ProfileForm(forms.ModelForm):
                 "autocomplete": "postal-code",
             }
         ),
-        help_text="Never shown to anyone. It only puts help near you first.",
+        help_text="Never shown to anyone else. It only puts help near you first.",
     )
 
     class Meta:
