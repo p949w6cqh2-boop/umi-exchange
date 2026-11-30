@@ -19,6 +19,7 @@
   <div class="flex items-center gap-2 mt-3 text-sm text-parish-ink/70 flex-wrap">
     <span>{{ offer.offerer.display_name }}</span>
     {% include "tags/_badges_inline.html" with badges=offer.poster_badges %}
+    {% if offer.neighborhood %}<span>&middot;</span><span>{{ offer.neighborhood }}</span>{% endif %}
     <span>&middot;</span>
     <span>{{ offer.created_at|timesince }} ago</span>
   </div>

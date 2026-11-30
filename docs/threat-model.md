@@ -28,7 +28,7 @@
 
 1. **Casework PII** (`CaseFile.summary`, `CaseNote.body`, `Person.display_name`/`contact`/`dob`, `FollowUp`, `WarmHandoff`) — envelope-encrypted; gated by `case_access()`; 4-hr re-auth.
 2. **Match contact-revelation** (`Match.get_contact_info_for`, §8.2) — contact revealed **only** after an accepted match, to participants/coordinators; every reveal audited. Need/offer detail discloses contact to **coordinators only** (audited), members stay match-gated.
-3. **Household / location data** — `neighborhood` (free text, "general area", shown publicly by design), household codes (CSPRNG). A DV survivor's *precise* location must never be entered; the form guidance says "general area, not your street address."
+3. **Household / location data** — `neighborhood` on asks and, since #210, on offers ("general area", shown publicly by design, never sent to a federated peer), household codes (CSPRNG). A DV survivor's *precise* location must never be entered; the form guidance says "general area, not your street address." When a coordinator lists the community's areas (`apps/communities/areas.py`), posts pick from that list, so a street address cannot be typed there at all; without a list the field stays free text.
 4. **Verified-authority (clergy) tags** — `admin_verified` tier; a verified "priest" is public + accountable. The lure risk is a predator *impersonating* verified clergy.
 
 ## 3. Control map — does each hold?
