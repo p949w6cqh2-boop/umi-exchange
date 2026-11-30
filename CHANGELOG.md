@@ -6,7 +6,7 @@
 ## Unreleased
 
 - **You can give your ZIP code, and the nearest help is suggested first.** In account settings there
-  is now a place for your ZIP code. Nobody else ever sees it. When you and a neighbour have both given
+  is now a place for your ZIP code. The board never shows it to anyone else. When you and a neighbour have both given
   one, suggestions put the closest help first. An offer can also say how far its helper can go, in
   miles; asks farther away than that are not suggested for it. This works for US ZIP codes, and
   everything else about matching is the same.
