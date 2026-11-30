@@ -9,6 +9,15 @@ INPUT = "umi-input"
 
 
 class OfferForm(forms.ModelForm):
+    # #210 (the founder's key "91"): how far the helper will go, asked in miles and kept in km in
+    # Offer.radius, which federation already sends as radius_km. Empty means any distance.
+    radius_miles = forms.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=500,
+        widget=forms.NumberInput(attrs={"class": INPUT, "inputmode": "numeric", "placeholder": "e.g., 5"}),
+    )
+
     class Meta:
         model = Offer
         fields = ["category", "title", "description", "neighborhood", "contact_pref"]
@@ -41,9 +50,13 @@ class OfferForm(forms.ModelForm):
         fit_area_field(self, community, {"class": INPUT})
 
     def save(self, commit=True):
+        from apps.communities.nearby import miles_to_km
+
         offer = super().save(commit=False)
         offer.community = self.community
         offer.offerer = self.member
+        miles = self.cleaned_data.get("radius_miles")
+        offer.radius = miles_to_km(miles) if miles else None
         if commit:
             offer.save()
         return offer

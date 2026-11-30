@@ -135,10 +135,13 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         # Since #210 (his key "86a", 2026-11-29) both branches also reach RELATED categories
         # (apps/communities/related.py), same category first. Both filters above still apply.
         # Then the area (his keys "90a"/"90b"): same area, a bordering one, the rest
-        # (apps/communities/areas.py). A pool of 50 is ranked in Python; ties keep newest first.
+        # (apps/communities/areas.py), then the distance between ZIP codes ("91",
+        # apps/communities/nearby.py), and an offer whose radius the ask lies beyond is left out.
+        # A pool of 50 is ranked in Python; ties keep newest first.
         from django.db.models import Case, IntegerField, Value, When
 
         from apps.communities.areas import area_rank, bordering_map
+        from apps.communities.nearby import beyond_radius, distance_rank
         from apps.communities.related import related_category_ids
         from apps.moderation.services import blocked_member_ids
 
@@ -148,11 +151,16 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
             When(category_id=need.category_id, then=Value(0)), default=Value(1), output_field=IntegerField()
         )
         borders = bordering_map(community)
+        asker_zip = need.requester.user.postal_code
 
         def nearest(pool):
-            pool = list(pool)
+            pool = [o for o in pool if not beyond_radius(o.radius, asker_zip, o.offerer.user.postal_code)]
             pool.sort(
-                key=lambda o: (o.category_id != need.category_id, area_rank(need.neighborhood, o.neighborhood, borders))
+                key=lambda o: (
+                    o.category_id != need.category_id,
+                    area_rank(need.neighborhood, o.neighborhood, borders),
+                    distance_rank(asker_zip, o.offerer.user.postal_code),
+                )
             )
             return pool[:5]
 
@@ -166,7 +174,7 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                 )
                 .exclude(offerer=member)
                 .exclude(offerer_id__in=blocked_member_ids(member))
-                .select_related("offerer", "category")
+                .select_related("offerer__user", "category")
                 .order_by(same_first, "-created_at")[:50]
             )
         elif blocked_with_poster:
@@ -180,7 +188,7 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                     moderation_hidden=False,
                     offerer=member,
                 )
-                .select_related("offerer", "category")
+                .select_related("offerer__user", "category")
                 .order_by(same_first, "-created_at")[:50]
             )
         # Active matches on this need

@@ -133,7 +133,8 @@ Habits that served the build and will hurt real people if they carry over.
   PII. Speed is a virtue in a prototype and a hazard next to a survivor's address.
 - **"The code enforces the promise, so we're safe."** The code enforces a lot, and it does not enforce
   everything the marketing of it might imply. Member display names, account emails and phone numbers,
-  and the free-text titles and descriptions of needs are stored in plain columns, not encrypted
+  account ZIP codes (never shown to anyone, since #210), and the free-text titles and descriptions of
+  needs are stored in plain columns, not encrypted
   (`apps/communities/models.py`, `apps/accounts/models.py`, `apps/needs/models.py`). The
   key-encryption key lives in a file on the same machine as the database. Enforcement is partial, and
   believing it is total is its own risk.
