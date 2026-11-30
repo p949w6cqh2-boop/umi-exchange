@@ -68,8 +68,19 @@ def test_decoy_login_field_does_not_bypass_account_throttle():
 
 
 # ------------------------------------------------------------------------- #6
-def test_admin_login_is_rate_limited():
+def test_admin_login_is_rate_limited(monkeypatch):
     """The admin login surface must be brute-force throttled (#6)."""
+    # The limiter counts in fixed one-minute windows (apps/accounts/ratelimit.py). Six posts that
+    # straddled a minute boundary fell into two windows and the sixth got 302: CI on #261 hit it at
+    # 20:20:00Z on 2026-11-30, the same flake test_reauth_returns_429_after_five_attempts had until
+    # 2026-10-13. Pin the limiter's clock inside a single window far from real time, and start from
+    # an empty cache, so the count is this test's alone.
+    import types
+
+    from django.core.cache import cache
+
+    monkeypatch.setattr("apps.accounts.ratelimit.time", types.SimpleNamespace(time=lambda: 1_000_000_030.0))
+    cache.clear()
     last = None
     for _ in range(AUTH_IP_LIMIT + 1):  # 6 attempts from one IP
         last = Client().post(reverse("admin:login"), {"username": "root", "password": "x"}, REMOTE_ADDR="10.6.6.6")
