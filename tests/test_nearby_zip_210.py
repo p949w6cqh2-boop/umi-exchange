@@ -1,6 +1,6 @@
 """#210, nearby help first by ZIP code (the founder's key "91", 2026-11-29).
 
-A person may give a ZIP code once, in account settings. It is never shown to anyone and never leaves
+A person may give a ZIP code once, in account settings. It is never shown to anyone else and never leaves
 the server: it only puts the nearest help first in the two suggestion panels, and lets an offer say
 how far its helper will go. Distances run between ZIP-area centres (U.S. Census Bureau 2024 ZCTA
 Gazetteer, public domain), so they are coarse by construction. US ZIPs only.
@@ -119,6 +119,15 @@ def test_the_owner_sees_their_zip_in_settings(town):
     _zip(m["ada"], MIDTOWN)
     body = _client(m["ada"]).get(reverse("account-settings")).content.decode()
     assert 'value="10001"' in body
+
+
+def test_settings_say_the_zip_is_never_shown_to_anyone_else(town):
+    # The owner sees their own ZIP on this very page, so "Never shown to anyone." was false where it
+    # was printed, and the column is plaintext. The true claim: the board shows it to nobody else.
+    _c, _f, m = town
+    body = _client(m["ada"]).get(reverse("account-settings")).content.decode()
+    assert "Never shown to anyone else." in body
+    assert "Never shown to anyone." not in body
 
 
 def test_nobody_else_ever_sees_a_zip(town):
