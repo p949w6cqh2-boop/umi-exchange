@@ -63,6 +63,8 @@ def test_someone_with_no_offer_is_never_told_nobody_is_offering():
 
     body = _page(bystander, community, need)
 
-    assert "No offers in this category yet." not in body
-    assert "You have no offers in this category." in body
+    # Groceries is related to the default Food category since #210, so the line names the related one
+    # too; what this test guards is unchanged: it never says nobody is offering.
+    assert "No offers in this category" not in body
+    assert "You have no offers in this category or a related one." in body
     assert "Neighbours already offering" not in body
