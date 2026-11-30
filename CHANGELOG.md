@@ -5,6 +5,12 @@
 
 ## Unreleased
 
+- **Suggestions now reach close categories, and the most urgent asks come first.** On an ask, the
+  offers box used to list offers from that exact category only, so a Meals ask never showed a
+  Groceries offer. It now also lists offers from a few close categories (food, meals and groceries;
+  home repair and yard work; tutoring and tech help), with the exact category first and the other
+  one's name shown beside each. On an offer, the asks it could answer now also come from those
+  close categories, and the most urgent are listed first. Everything else about matching is the same.
 - **Behind the scenes, the board now says which version of itself is running.** Its health check,
   the page our uptime monitor watches, names the exact update it was built from. After an update
   goes out, we can now confirm from anywhere that it is really the one running. Nothing you can
