@@ -10,6 +10,8 @@ class User(AbstractUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(blank=True, null=True, unique=True)
     phone = models.CharField(max_length=20, blank=True)
+    # Never shown to anyone: used only to put nearby help first (apps/communities/nearby.py, #210).
+    postal_code = models.CharField(max_length=5, blank=True, default="")
     # Consent for email: on by default for anyone who gives an address, but
     # always honoured — a neighbour can turn off notification emails from
     # account settings and the adapter stops sending to them.
