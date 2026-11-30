@@ -142,3 +142,32 @@ def test_offer_redaction_shape(client, fed_settings, remote, active_link, world)
     assert set(row) == {"kind", "remote_uuid", "category", "locality", "freshness", "radius_km", "receipt_jws"}
     assert row["kind"] == "offer"
     assert row["radius_km"] == 10
+
+
+def test_an_offers_area_never_crosses(client, fed_settings, remote, active_link, world):
+    """Offers carry an area since #210, like asks. Like an ask's, it stays home: the peer sees the
+    community's own coarse locality, never the post's area."""
+    cat = Category.objects.create(community=world.community, name="Rides")
+    offer = Offer.objects.create(
+        community=world.community,
+        offerer=world.plain,
+        category=cat,
+        title="secret",
+        neighborhood="Westside by the old mill",
+        expires_at=timezone.now() + timezone.timedelta(days=7),
+    )
+    Consent.objects.create(
+        participant=world.plain_u,
+        granted_to="Peer Board",
+        grantee_type="community",
+        grantee_id=active_link.remote_community_uuid,
+        scope=["federated_share"],
+        purpose="fed",
+        method="digital",
+    )
+    sharing.share_record(offer, active_link, actor_user=world.admin_u)
+    sig = remote.sign("GET", _site_url(), b"", fed_settings.instance_id)
+    resp = client.get(DISCOVERY_URL_PATH, HTTP_X_UMI_SIGNATURE=sig)
+    row = resp.json()["listings"][0]
+    assert set(row) == {"kind", "remote_uuid", "category", "locality", "freshness", "radius_km", "receipt_jws"}
+    assert "old mill" not in resp.content.decode()
