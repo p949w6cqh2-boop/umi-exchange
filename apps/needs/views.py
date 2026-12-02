@@ -191,6 +191,13 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                 .select_related("offerer__user", "category")
                 .order_by(same_first, "-created_at")[:50]
             )
+        # "Ask this neighbor" (key 156a): which suggested offers the asker has already asked.
+        if ctx["is_own_need"]:
+            from apps.matches.models import OfferAsk
+
+            ctx["asked_offer_ids"] = set(OfferAsk.objects.filter(need=need).values_list("offer_id", flat=True))
+        else:
+            ctx["asked_offer_ids"] = set()
         # Active matches on this need
         matches = need.matches.select_related("offer", "proposed_by", "federated").order_by("-proposed_at")
         if member and need.requester != member and not member.is_coordinator:

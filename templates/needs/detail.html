@@ -86,8 +86,16 @@
           <input type="hidden" name="offer_id" value="{{ offer.id }}">
           <button type="submit" class="btn-primary text-sm">Propose Match</button>
         </form>
+        {% elif offer.id in asked_offer_ids %}
+        <span class="text-sm text-parish-ink/70 shrink-0">Asked</span>
         {% else %}
-        <span class="text-sm text-parish-ink/70 shrink-0">This is your need</span>
+        {# Key 156a: a notice to the offerer only; they still propose, so Protocol 8.6 stands. #}
+        <form method="post" action="{% url 'match-ask' community.slug %}">
+          {% csrf_token %}
+          <input type="hidden" name="need_id" value="{{ need.id }}">
+          <input type="hidden" name="offer_id" value="{{ offer.id }}">
+          <button type="submit" class="btn-primary text-sm">Ask this neighbor</button>
+        </form>
         {% endif %}
       </div>
       {% empty %}
