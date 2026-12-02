@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django.views import View
 from django.views.generic import DetailView
 
@@ -19,13 +20,14 @@ from apps.audit.models import AuditLog
 from apps.audit.services import emit
 from apps.common.ids import uuid_or_404
 from apps.communities.models import Community, Member
+from apps.communities.related import related_category_ids
 from apps.communities.validators import sanitize_text_field
 from apps.moderation.services import flag_listed_words, is_blocked_between, review_note
 from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
 from apps.offers.models import Offer
 
-from .models import Match
+from .models import Match, OfferAsk
 
 
 def _reject(request, slug, pk, message, status):
@@ -147,6 +149,57 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
 
         messages.success(request, "Match proposed! Both parties will be notified.")
         return redirect("match-detail", slug=slug, pk=match.id)
+
+
+class MatchAskView(LoginRequiredMixin, VerifiedRequiredMixin, View):
+    """POST: the person who posted a need asks an offer's owner to help (the founder's key 156a).
+
+    A notice and nothing more. No Match is made and nothing is shared, so the offerer still
+    proposes with the button already on the need's page, and Protocol §8.6 ("Proposer MUST NOT
+    equal requester") stands as written. The guards are the proposal's own.
+    """
+
+    def post(self, request, slug):
+        community = get_object_or_404(Community, slug=slug, is_active=True)
+        member = get_object_or_404(Member, user=request.user, community=community, is_active=True)
+        need = get_object_or_404(Need, id=uuid_or_404(request.POST.get("need_id")), community=community)
+        offer = get_object_or_404(Offer, id=uuid_or_404(request.POST.get("offer_id")), community=community)
+
+        if need.moderation_hidden or offer.moderation_hidden:
+            return _reject(request, slug, need.id, "This post is no longer available.", 404)
+        if need.requester_id != member.id or need.requester.user_id != request.user.id:
+            return _reject(request, slug, need.id, "Only the person who posted this can ask.", 403)
+        if offer.offerer_id == member.id or offer.offerer.user_id == request.user.id:
+            return _reject(request, slug, need.id, "That offer is your own.", 400)
+        # The words never say "block": telling a blocked person they were blocked is its own harm.
+        if is_blocked_between(member, offer.offerer):
+            return _reject(request, slug, need.id, "This can't be sent.", 409)
+        # A page left open can go stale: answer the way a proposal does, back to the need with a
+        # message, never a bare-text dead end (final review I1).
+        if need.status != "open":
+            messages.error(request, "This need is not accepting matches.")
+            return redirect("need-detail", slug=slug, pk=need.pk)
+        if offer.status != "active":
+            messages.error(request, "That offer is no longer available.")
+            return redirect("need-detail", slug=slug, pk=need.pk)
+        if offer.category_id not in {need.category_id, *related_category_ids(need.category)}:
+            return _reject(request, slug, need.id, "That offer doesn't fit this ask.", 400)
+
+        with transaction.atomic():
+            _ask, created = OfferAsk.objects.get_or_create(need=need, offer=offer)
+            if created:
+                NotificationAdapter.send(
+                    offer.offerer.user,
+                    "match_requested",
+                    f"{member.display_name} asked about your offer",
+                    f"Could '{offer.title}' help with their ask, '{need.title}'? If so, open it and offer it.",
+                    link=reverse("need-detail", args=[slug, need.pk]),
+                )
+        if created:
+            messages.success(request, "Asked. They'll get a notice.")
+        else:
+            messages.info(request, "You've already asked them.")
+        return redirect("need-detail", slug=slug, pk=need.pk)
 
 
 class MatchDetailView(LoginRequiredMixin, DetailView):
