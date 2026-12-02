@@ -149,3 +149,33 @@ def test_the_asker_still_cannot_propose(client, w):
     )
 
     assert resp.status_code == 400
+
+
+def _need_page(client, w, member):
+    client.force_login(member.user)
+    return client.get(reverse("need-detail", args=[w.c.slug, w.need.pk])).content.decode()
+
+
+def test_your_own_need_offers_ask_this_neighbor(client, w):
+    body = _need_page(client, w, w.a)
+
+    assert "Ask this neighbor" in body
+    assert reverse("match-ask", args=[w.c.slug]) in body
+
+
+def test_after_asking_the_row_reads_asked(client, w):
+    from apps.matches.models import OfferAsk
+
+    OfferAsk.objects.create(need=w.need, offer=w.offer)
+
+    body = _need_page(client, w, w.a)
+
+    assert ">Asked<" in body
+    assert "Ask this neighbor" not in body
+
+
+def test_someone_elses_need_shows_no_ask(client, w):
+    body = _need_page(client, w, w.b)
+
+    assert "Ask this neighbor" not in body
+    assert "Propose Match" in body
