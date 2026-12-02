@@ -4,10 +4,16 @@
 <div class="max-w-2xl mx-auto">
   <div class="flex items-center justify-between py-4">
     <h1 class="font-serif text-2xl font-semibold tracking-tight text-parish-ink">Notifications</h1>
-    <form method="post" action="{% url 'notifications-mark-read' %}">
-      {% csrf_token %}
-      <button type="submit" class="text-sm text-umi-primary hover:text-umi-primary-hover min-h-[44px]">Mark all read</button>
-    </form>
+    <div class="flex items-center gap-4">
+      <form method="post" action="{% url 'notifications-mark-read' %}">
+        {% csrf_token %}
+        <button type="submit" class="text-sm text-umi-primary hover:text-umi-primary-hover min-h-[44px]">Mark all read</button>
+      </form>
+      <form method="post" action="{% url 'notifications-clear-read' %}">
+        {% csrf_token %}
+        <button type="submit" class="text-sm text-umi-primary hover:text-umi-primary-hover min-h-[44px]">Clear read</button>
+      </form>
+    </div>
   </div>
   <div class="space-y-3">
     {% for n in notifications %}
