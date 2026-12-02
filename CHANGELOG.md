@@ -15,6 +15,10 @@
   one, suggestions put the closest help first. An offer can also say how far its helper can go, in
   miles; asks farther away than that are not suggested for it. This works for US ZIP codes, and
   everything else about matching is the same.
+- **You can clear the notifications you've read.** The notifications page has a "Clear read" button
+  next to "Mark all read". It takes the ones you have already read off your list, out of the bell
+  menu and off your hub, and leaves the unread ones where they are. Nothing is deleted: they are
+  only hidden from you.
 - **Your community can name its own areas, and help nearby is suggested first.** Coordinators can
   now list the community's areas in its settings, say which ones are next to each other, and choose
   whether posts ask for an area at all. With a list, asks and offers pick their area from it instead
