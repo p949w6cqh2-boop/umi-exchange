@@ -91,18 +91,30 @@ def test_cannot_ask_your_own_offer(client, w):
 
 
 def test_cannot_ask_an_inactive_offer(client, w):
+    """A stale page (the offer went while it sat open) gets the proposal's answer: back to the need
+    with a message, never a bare-text dead end (final review I1)."""
+    from apps.matches.models import OfferAsk
+
     w.offer.status = "withdrawn"
     w.offer.save()
 
-    assert _ask(client, w).status_code == 409
+    resp = _ask(client, w)
+
+    assert resp.status_code == 302
+    assert resp.url == reverse("need-detail", args=[w.c.slug, w.need.pk])
     assert _notices(w).count() == 0
+    assert OfferAsk.objects.count() == 0
 
 
 def test_cannot_ask_on_a_closed_need(client, w):
     w.need.status = "matched"
     w.need.save()
 
-    assert _ask(client, w).status_code == 409
+    resp = _ask(client, w)
+
+    assert resp.status_code == 302
+    assert resp.url == reverse("need-detail", args=[w.c.slug, w.need.pk])
+    assert _notices(w).count() == 0
 
 
 @pytest.mark.parametrize("which", ["need", "offer"])
@@ -140,15 +152,46 @@ def test_unverified_asker_is_sent_to_verify(client, w):
     assert resp.url == reverse("verify-pending")
 
 
-def test_the_asker_still_cannot_propose(client, w):
-    client.force_login(w.a.user)
+SECTION_8_6 = "You cannot propose a match on your own need."
 
-    resp = client.post(
-        reverse("match-propose", args=[w.c.slug]),
-        {"need_id": str(w.need.id), "offer_id": str(w.offer.id)},
-    )
+
+def _propose_as(client, w, member, offer_id=None):
+    client.force_login(member.user)
+    data = {"need_id": str(w.need.id)}
+    if offer_id is not None:
+        data["offer_id"] = str(offer_id)
+    return client.post(reverse("match-propose", args=[w.c.slug]), data)
+
+
+def test_the_asker_still_cannot_propose(client, w):
+    """Pins §8.6 by its own message: the "only an offer you own" rule also answers 400 here, so a
+    status alone would stay green with §8.6 deleted (final review I2)."""
+    resp = _propose_as(client, w, w.a, offer_id=w.offer.id)
 
     assert resp.status_code == 400
+    assert SECTION_8_6 in resp.content.decode()
+    assert Match.objects.count() == 0
+
+
+def test_the_asker_cannot_propose_themselves_as_volunteer(client, w):
+    """An offer-less proposal on your own need: only §8.6 stands between this and a self-match."""
+    resp = _propose_as(client, w, w.a)
+
+    assert resp.status_code == 400
+    assert SECTION_8_6 in resp.content.decode()
+    assert Match.objects.count() == 0
+
+
+def test_a_coordinator_cannot_propose_on_their_own_need(client, w):
+    """A coordinator may broker another member's offer, so only §8.6 stops one doing it on their own need."""
+    w.a.role = "coordinator"
+    w.a.save()
+
+    resp = _propose_as(client, w, w.a, offer_id=w.offer.id)
+
+    assert resp.status_code == 400
+    assert SECTION_8_6 in resp.content.decode()
+    assert Match.objects.count() == 0
 
 
 def _need_page(client, w, member):
