@@ -44,9 +44,10 @@ def recent_notifications(user):
 
     Uses the ``notifications`` related_name on ``Notification.recipient``;
     ordering stays explicit so the panel doesn't silently follow a future
-    change to the model's default ordering.
+    change to the model's default ordering. Cleared ones stay hidden here too
+    (key 157), matching the list and the header dropdown.
     """
-    return list(user.notifications.order_by("-created_at")[:RECENT_NOTIFICATIONS_CAP])
+    return list(user.notifications.filter(cleared_at__isnull=True).order_by("-created_at")[:RECENT_NOTIFICATIONS_CAP])
 
 
 def own_tags(member):

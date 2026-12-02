@@ -27,6 +27,9 @@ class Notification(models.Model):
     is_read = models.BooleanField(default=False)
     channels_sent = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
+    # "Clear read" hides a read notification from every list without deleting it (key 157:
+    # archive, not delete). Null = still shown.
+    cleared_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "notifications_notification"
