@@ -290,3 +290,22 @@ class Match(models.Model):
             if info and not info.get("left") and not info.get("email") and not info.get("phone"):
                 seeing.append(participant)
         return seeing
+
+
+class OfferAsk(models.Model):
+    """An asker asked an offer's owner to help with their need (the founder's key 156a).
+
+    A notice and nothing more: no Match, no contact shared, the offer not bound. The offerer
+    still proposes, so Protocol §8.6 stands. One row per need and offer, so the page can say
+    "Asked" and a second tap sends nothing.
+    """
+
+    need = models.ForeignKey("needs.Need", on_delete=models.CASCADE, related_name="asks")
+    offer = models.ForeignKey("offers.Offer", on_delete=models.CASCADE, related_name="asks")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["need", "offer"], name="offer_ask_once_per_pair")]
+
+    def __str__(self):
+        return f"ask {self.need_id} -> {self.offer_id}"

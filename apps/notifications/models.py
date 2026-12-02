@@ -9,6 +9,7 @@ from django.db import models
 class Notification(models.Model):
     TYPE_CHOICES = [
         ("match_proposed", "Match Proposed"),
+        ("match_requested", "Match Requested"),
         ("match_accepted", "Match Accepted"),
         ("match_fulfilled", "Match Fulfilled"),
         ("match_cancelled", "Match Cancelled"),

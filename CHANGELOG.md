@@ -19,6 +19,10 @@
   next to "Mark all read". It takes the ones you have already read off your list, out of the bell
   menu and off your hub, and leaves the unread ones where they are. Nothing is deleted: they are
   only hidden from you.
+- **You can ask a neighbor whose offer fits your ask.** On your own ask, each offer listed under
+  "Neighbours already offering" now has an "Ask this neighbor" button. They get a notice and can offer
+  it to you with one tap, and you say yes the way you do today. Asking shares nobody's contact details
+  and doesn't tie up their offer.
 - **Your community can name its own areas, and help nearby is suggested first.** Coordinators can
   now list the community's areas in its settings, say which ones are next to each other, and choose
   whether posts ask for an area at all. With a list, asks and offers pick their area from it instead
