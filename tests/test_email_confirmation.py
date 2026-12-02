@@ -256,6 +256,22 @@ def test_password_reset_answers_identically_either_way(client):
     assert r1.url == r2.url
 
 
+def test_reset_page_says_the_link_only_goes_to_a_confirmed_email(client):
+    """The founder's own reset sent nothing (2026-12-01) and neither page said why: since #172 a
+    link goes only to a confirmed address. Static copy, the same for everyone, so no oracle."""
+    body = client.get(reverse("password_reset")).content.decode()
+
+    assert "the email you confirmed" in body
+    assert reverse("recovery-code-redeem") in body
+
+
+def test_reset_done_page_says_why_nothing_may_arrive(client):
+    body = client.get(reverse("password_reset_done")).content.decode()
+
+    assert "confirmed on an account" in body
+    assert reverse("recovery-code-redeem") in body
+
+
 def test_username_recovery_sends_nothing_to_an_unconfirmed_address(client):
     _user("hidden", "hidden@example.org", confirmed=False)
 
