@@ -5,6 +5,11 @@
 
 ## Unreleased
 
+- **The password reset pages now say a link only goes to a confirmed email.** Since September a
+  reset link is sent only to an email its owner has confirmed, but the pages never said so, and a
+  person who had never confirmed one waited for an email that was not coming. Both pages now say it,
+  and point to the way back in without one: a recovery code, or one from your coordinator. They
+  read the same for everyone, so they still say nothing about who has an account.
 - **You can give your ZIP code, and the nearest help is suggested first.** In account settings there
   is now a place for your ZIP code. The board never shows it to anyone else. When you and a neighbour have both given
   one, suggestions put the closest help first. An offer can also say how far its helper can go, in
