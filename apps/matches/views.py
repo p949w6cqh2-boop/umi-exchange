@@ -174,10 +174,14 @@ class MatchAskView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         # The words never say "block": telling a blocked person they were blocked is its own harm.
         if is_blocked_between(member, offer.offerer):
             return _reject(request, slug, need.id, "This can't be sent.", 409)
+        # A page left open can go stale: answer the way a proposal does, back to the need with a
+        # message, never a bare-text dead end (final review I1).
         if need.status != "open":
-            return _reject(request, slug, need.id, "This need is not accepting matches.", 409)
+            messages.error(request, "This need is not accepting matches.")
+            return redirect("need-detail", slug=slug, pk=need.pk)
         if offer.status != "active":
-            return _reject(request, slug, need.id, "That offer is no longer available.", 409)
+            messages.error(request, "That offer is no longer available.")
+            return redirect("need-detail", slug=slug, pk=need.pk)
         if offer.category_id not in {need.category_id, *related_category_ids(need.category)}:
             return _reject(request, slug, need.id, "That offer doesn't fit this ask.", 400)
 
