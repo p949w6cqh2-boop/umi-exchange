@@ -20,6 +20,7 @@ from apps.audit.models import AuditLog
 from apps.audit.services import emit
 from apps.common.ids import uuid_or_404
 from apps.communities.models import Community, Member
+from apps.communities.nearby import beyond_radius
 from apps.communities.related import related_category_ids
 from apps.communities.validators import sanitize_text_field
 from apps.moderation.services import flag_listed_words, is_blocked_between, review_note
@@ -184,10 +185,18 @@ class MatchAskView(LoginRequiredMixin, VerifiedRequiredMixin, View):
             return redirect("need-detail", slug=slug, pk=need.pk)
         if offer.category_id not in {need.category_id, *related_category_ids(need.category)}:
             return _reject(request, slug, need.id, "That offer doesn't fit this ask.", 400)
+        # The page never suggests an offer whose radius leaves the asker out (NeedDetailView's
+        # nearest()), so neither does the ask (final review M1).
+        if beyond_radius(offer.radius, need.requester.user.postal_code, offer.offerer.user.postal_code):
+            return _reject(request, slug, need.id, "That offer doesn't fit this ask.", 400)
 
         with transaction.atomic():
             _ask, created = OfferAsk.objects.get_or_create(need=need, offer=offer)
             if created:
+                # A proposal leaves an audit row; so does an ask (M3). Ids only, never a name.
+                AuditLog.log(
+                    member.user, "create", "offer_ask", offer.id, details={"need_id": str(need.id)}, request=request
+                )
                 NotificationAdapter.send(
                     offer.offerer.user,
                     "match_requested",
@@ -195,10 +204,10 @@ class MatchAskView(LoginRequiredMixin, VerifiedRequiredMixin, View):
                     f"Could '{offer.title}' help with their ask, '{need.title}'? If so, open it and offer it.",
                     link=reverse("need-detail", args=[slug, need.pk]),
                 )
+        # A repeat says nothing: the row already reads "Asked", and a second message beside the
+        # first is what a double tap used to show (M5).
         if created:
             messages.success(request, "Asked. They'll get a notice.")
-        else:
-            messages.info(request, "You've already asked them.")
         return redirect("need-detail", slug=slug, pk=need.pk)
 
 

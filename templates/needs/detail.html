@@ -94,7 +94,7 @@
           {% csrf_token %}
           <input type="hidden" name="need_id" value="{{ need.id }}">
           <input type="hidden" name="offer_id" value="{{ offer.id }}">
-          <button type="submit" class="btn-primary text-sm">Ask this neighbor</button>
+          <button type="submit" class="btn-primary text-sm" aria-label="Ask {{ offer.offerer.display_name }} about {{ offer.title }}">Ask this neighbor</button>
         </form>
         {% endif %}
       </div>
