@@ -28,8 +28,9 @@ stranger's offer and revealing its owner's contact with no action from them. **T
    and contact is shared under the usual rules, the vouch rule included.
 4. **Guards, the same ones a proposal has:** your own need only (Member and User identity), the need
    still open, the offer active, in this community, not hidden, not your own, not blocked either way,
-   and only an offer in the need's own or related categories. One ask per need and offer: asking again
-   sends nothing.
+   only an offer in the need's own or related categories, and only one whose radius reaches the asker
+   (the same rule the page uses to suggest it). One ask per need and offer: asking again sends nothing
+   and shows no second message.
 
 ## As built
 - `OfferAsk` in `apps/matches/models.py`: need, offer, created_at, unique per pair
@@ -37,7 +38,9 @@ stranger's offer and revealing its owner's contact with no action from them. **T
 - `MatchAskView` in `apps/matches/views.py`, route `match-ask` (`/c/<slug>/matches/ask/`).
 - Notice type `match_requested` (`apps/notifications/models.py`, migration `notifications/0004`).
 - `NeedDetailView` supplies `asked_offer_ids`; the own-need branch of the template shows the button or
-  "Asked".
+  "Asked". Each button carries an `aria-label` naming the neighbor and the offer.
+- Each ask writes one audit row (`create` / `offer_ask`, keyed on the offer's id, the need's id in
+  `details`), as a proposal does. Ids only.
 - Tests: `tests/test_ask_this_neighbor.py`, including one that pins §8.6 (the asker still cannot
   propose).
 
