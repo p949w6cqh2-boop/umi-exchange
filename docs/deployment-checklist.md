@@ -56,7 +56,9 @@ docker compose -f docker/docker-compose.prod.yml exec db psql -U umi -d umi_exch
 docker compose -f docker/docker-compose.prod.yml up -d app
 
 # Run migrations — AS THE OWNER (umi), with AUDIT_DB_APP_ROLE pointing at the
-# runtime role so audit migration 0002's REVOKE lands on umi_app:
+# runtime role so audit migration 0002's REVOKE lands on umi_app.
+# (The deploy rig, scripts/deploy-with-keys.sh, does this itself on every deploy
+# since 2026-12-07, so this command is for an instance deployed without it.)
 docker compose -f docker/docker-compose.prod.yml exec \
   -e DATABASE_URL=postgres://umi:${DB_PASSWORD}@db:5432/umi_exchange \
   -e AUDIT_DB_APP_ROLE=umi_app \
