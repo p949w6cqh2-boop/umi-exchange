@@ -12,10 +12,12 @@ and against throwaway age keypairs in tmp. Skipped wholesale when `age` is absen
 (CI runners don't carry it; the rig is laptop-side tooling, not app code).
 """
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
 
+import environ
 import pytest
 
 pytestmark = pytest.mark.skipif(shutil.which("age") is None, reason="age binary not installed")
@@ -404,7 +406,7 @@ def test_deploy_migrates_after_up_and_after_the_shred(age_home):
     assert up < shred < migrate
     # The container id is resolved on the droplet, not expanded on the laptop.
     assert "app_id=$(" in plan
-    assert 'docker exec "$app_id"' in plan
+    assert 'docker exec -e DATABASE_URL "$app_id"' in plan
     # A failed migrate must say what state it left behind, not just exit non-zero.
     assert "MIGRATE FAILED" in plan
 
@@ -612,10 +614,24 @@ def _fake_chown(bindir, calls=None):
 #   * `docker run ... <ref>` refuses any reference that is not exactly one image name.
 # A stub that echoes the expectation proves nothing about the tool. These echo the tool.
 REAL_COMPOSE_IMAGES = '  *"config --images"*) printf "%s\\n" postgres:16-alpine redis:7-alpine umi-exchange:local ;;\n'
-REAL_COMPOSE_JSON = (
-    '  *"config --format json"*) echo \'{"services": {"app": {"image": "umi-exchange:local"},'
-    ' "worker": {"image": "umi-exchange:local"}}}\' ;;\n'
-)
+# The db service's environment, as compose resolves it, MEASURED 2026-12-07 on compose v5.1.3
+# with a canary .env: a mapping, {"POSTGRES_DB": "umi_exchange", "POSTGRES_PASSWORD":
+# <DB_PASSWORD>, "POSTGRES_USER": "umi"}. The rig reads the database owner from it.
+OWNER_PASSWORD = "canary-owner-pw-0001"  # a canary, never a real secret
+MIGRATE_ENV = "migrate-env.txt"
+
+
+def _compose_json(owner_password=OWNER_PASSWORD):
+    db_env = {"POSTGRES_DB": "umi_exchange", "POSTGRES_PASSWORD": owner_password, "POSTGRES_USER": "umi"}
+    services = {
+        "app": {"image": "umi-exchange:local"},
+        "worker": {"image": "umi-exchange:local"},
+        "db": {"image": "postgres:16-alpine", "environment": db_env},
+    }
+    return f"  *\"config --format json\"*) echo '{json.dumps({'services': services})}' ;;\n"
+
+
+REAL_COMPOSE_JSON = _compose_json()
 REAL_DOCKER_RUN_ID = (
     '  *"--entrypoint id"*) [ "$5" = umi-exchange:local ] '
     '|| { echo "docker: invalid reference format" >&2; exit 125; }; echo 10001 ;;\n'
@@ -736,8 +752,13 @@ def _run_remote(
     live_keys=None,
     dirty_env=False,
     stream=KEYS_SAMPLE,
+    owner_password=OWNER_PASSWORD,
 ):
-    """Run the real remote script against a fake droplet whose `docker` records every call."""
+    """Run the real remote script against a fake droplet whose `docker` records every call.
+
+    The migrate call also writes the DATABASE_URL it was handed to tmp_path / MIGRATE_ENV:
+    `docker exec -e NAME` passes the caller's variable of that name into the container.
+    """
     shm, repo, bindir = tmp_path / "shm", tmp_path / "repo", tmp_path / "bin"
     for d in (shm, repo, bindir):
         d.mkdir()
@@ -758,11 +779,12 @@ def _run_remote(
         # The runtime uid of the image, read before `up` so the bind-mounted key
         # file can be chowned to the non-root user the container runs as.
         + REAL_COMPOSE_IMAGES
-        + REAL_COMPOSE_JSON
+        + _compose_json(owner_password)
         + REAL_DOCKER_RUN_ID
         + '  *" ps -q app") echo appid123 ;;\n'
         f'  *" ps -a -q worker") echo "{worker_id}" ;;\n'
-        f'  "exec appid123 python manage.py migrate --noinput") exit {migrate_rc} ;;\n'
+        f'  "exec "*"appid123 python manage.py migrate --noinput")'
+        f' printf "%s\\n" "$DATABASE_URL" > {tmp_path / MIGRATE_ENV}; exit {migrate_rc} ;;\n'
         "esac\n"
         "exit 0\n"
     )
@@ -1007,3 +1029,58 @@ def test_encrypt_refuses_to_replace_a_ciphertext_it_cannot_check(age_home):
     assert r.returncode != 0
     assert "nothing was replaced" in r.stderr
     assert target.read_text() == previous
+
+
+# ── Migrations run as the database owner (2026-12-07) ─────────────────────────
+# With APP_DB_USER set (docs/deployment-checklist.md, "Database roles"), the app's own
+# DATABASE_URL names a runtime role that owns nothing, so a migrate through it cannot create
+# or alter a table, and a deploy carrying a migration would stop with the new code on the
+# old schema. The checklist migrates as the owner by hand; the rig now does the same.
+
+
+def test_a_deploy_migrates_as_the_database_owner(age_home, tmp_path):
+    r, _, _ = _run_remote(age_home, tmp_path)
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (tmp_path / MIGRATE_ENV).read_text().strip() == f"postgres://umi:{OWNER_PASSWORD}@db:5432/umi_exchange"
+
+
+def test_the_owner_password_stays_off_every_command_line_and_out_of_the_output(age_home, tmp_path):
+    """The URL reaches migrate by NAME (`docker exec -e DATABASE_URL`), from the rig's own
+    environment, so the password is in no argv that `ps` shows and in nothing printed."""
+    r, log, _ = _run_remote(age_home, tmp_path)
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    migrate = next(call for call in log if "manage.py migrate" in call)
+    assert migrate.startswith("exec -e DATABASE_URL "), migrate
+    assert not any(OWNER_PASSWORD in call for call in log)
+    assert OWNER_PASSWORD not in r.stdout + r.stderr
+
+
+def test_an_owner_password_with_url_characters_reaches_the_settings_intact(age_home, tmp_path):
+    """A plain substitution, like the one compose uses for the app's own URL, breaks on a
+    password holding @, :, / or %. The rig escapes it, and the settings library reads it back."""
+    awkward = "p@ss:w/rd%41"
+    r, _, _ = _run_remote(age_home, tmp_path, owner_password=awkward)
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    parsed = environ.Env.db_url_config((tmp_path / MIGRATE_ENV).read_text().strip())
+    seen = (parsed["USER"], parsed["PASSWORD"], parsed["HOST"], parsed["NAME"])
+    assert seen == ("umi", awkward, "db", "umi_exchange")
+
+
+def test_no_owner_password_refuses_before_anything_changes(age_home, tmp_path):
+    """Without one, migrate would fail only AFTER the app was recreated, leaving the new code
+    on the old schema. Refuse while nothing has changed instead."""
+    r, log, shm = _run_remote(age_home, tmp_path, live_keys=LIVE_KEYS, owner_password="")
+
+    _assert_refused_untouched(r, log, shm)
+    assert "owner" in r.stdout
+
+
+def test_the_owner_is_read_while_compose_can_still_read_its_env_file(age_home):
+    """Compose resolves the owner's password from the merged env file, which is shredded
+    after `up`, and a failure must come before the swap, while nothing has changed."""
+    plan = _dry_run_plan(age_home)
+    owner = plan.index("owner_url=$(")
+    assert owner < plan.index("mv -f /run/umi-keys/keys.env.new") < plan.index("\nshred -u /run/umi-keys/full.env\n")
