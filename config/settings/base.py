@@ -28,8 +28,13 @@ if env_file.exists():
 # Only these names are honoured. The file is NOT a general env file: read_env()
 # would let anything that could write it set DATABASE_URL or
 # DJANGO_SETTINGS_MODULE too, which turns key disclosure into config injection.
-# An allowlist keeps the blast radius exactly the keys.
-SECRET_FILE_NAMES = frozenset({"SECRET_KEY", "ENCRYPTION_KEY", "ENCRYPTION_KEYS", "BLIND_INDEX_KEY"})
+# An allowlist keeps the blast radius exactly the keys. FEDERATION_PRIVATE_KEY is
+# one of them (2026-12-06): the instance's federation identity is a key like the
+# others, and without it here production had no safe place to keep it, since the
+# droplet's .env would put it on disk and in each container's config.
+SECRET_FILE_NAMES = frozenset(
+    {"SECRET_KEY", "ENCRYPTION_KEY", "ENCRYPTION_KEYS", "BLIND_INDEX_KEY", "FEDERATION_PRIVATE_KEY"}
+)
 
 
 def _load_secrets_file(path_str):

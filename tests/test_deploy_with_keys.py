@@ -171,6 +171,45 @@ def test_check_passes_clean_env_file(age_home):
     assert r.returncode == 0, r.stderr
 
 
+# ── The federation key is a key (2026-12-06) ──────────────────────────────────
+# In the droplet's .env it would sit in plaintext on disk and in each container's
+# on-disk config, like the others, so the rig looks for it wherever it looks for them.
+
+
+def test_check_flags_a_federation_key_in_env_file(age_home):
+    dirty = age_home["dir"] / "droplet.env"
+    dirty.write_text('DEBUG=False\nFEDERATION_ENABLED=1\nFEDERATION_PRIVATE_KEY=\'{"kty": "OKP"}\'\n')
+    r = run(["check", "--local-file", str(dirty)])
+    assert r.returncode != 0
+    assert "FEDERATION_PRIVATE_KEY" in r.stdout + r.stderr
+
+
+def test_check_passes_federation_settings_that_are_not_keys(age_home):
+    """Only the key is flagged: the switch and the locality belong in .env."""
+    clean = age_home["dir"] / "droplet.env"
+    clean.write_text("DEBUG=False\nFEDERATION_ENABLED=1\nFEDERATION_LOCALITY=Somewhere-North\n")
+    r = run(["check", "--local-file", str(clean)])
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_deploy_refuses_a_droplet_env_carrying_the_federation_key(age_home):
+    plan = _dry_run_plan(age_home)
+    refusal = next(line for line in plan.splitlines() if "REFUSING: droplet .env still carries" in line)
+    assert "FEDERATION_PRIVATE_KEY" in refusal
+
+
+def test_encrypt_still_wants_one_of_the_three_deploy_keys(age_home):
+    """A file holding only the federation key is not a key file a deploy can use."""
+    only_federation = age_home["dir"] / "federation-only.env"
+    only_federation.write_text('FEDERATION_PRIVATE_KEY=\'{"kty": "OKP"}\'\n')
+    r = run(
+        ["encrypt", str(only_federation)],
+        env={"UMI_AGE_RECIPIENTS": str(age_home["recipients"]), "UMI_KEYS_AGE": str(age_home["dir"] / "x.age")},
+    )
+    assert r.returncode != 0
+    assert "carries none of" in r.stderr
+
+
 # ── The two defects the first real rehearsal found, 2026-09-11 ────────────────
 #
 # The suite above proved encrypt, the refusals, check, and the TEXT of the dry-run
