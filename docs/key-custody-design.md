@@ -178,7 +178,7 @@ exists to end. 2026-10-18 doubled it: the worker took the same block.
 
 | part | change |
 |---|---|
-| `config/settings/base.py` | reads `UMI_SECRETS_FILE` and lets it win over the environment, so a stale `.env` key cannot win a rotation. **Only the four key names are honoured** (allowlist). Refused outright: set-but-missing, a **symlink**, anything not a regular file, a file **readable beyond its owner**, and a file carrying **no** key — the dangerous state is always the one that looks configured |
+| `config/settings/base.py` | reads `UMI_SECRETS_FILE` and lets it win over the environment, so a stale `.env` key cannot win a rotation. **Only the four key names are honoured** (allowlist; five since 2026-12-06, when `FEDERATION_PRIVATE_KEY` joined them so the federation key travels with the others). Refused outright: set-but-missing, a **symlink**, anything not a regular file, a file **readable beyond its owner**, and a file carrying **no** key — the dangerous state is always the one that looks configured |
 | `docker/docker-compose.prod.yml` | **no key material in `environment:` at all**; app **and** worker carry `UMI_SECRETS_FILE=/run/umi/keys.env` and bind-mount `/run/umi-keys/keys.env` **read-only** |
 | `scripts/deploy-with-keys.sh` | writes into **`/run/umi-keys`, made root-owned `0700` before any plaintext lands**; removes any existing file before writing; the key file **survives** a successful deploy; chowned to the image's runtime uid, **discovered from the image** |
 

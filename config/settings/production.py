@@ -44,7 +44,8 @@ if BLIND_INDEX_KEY == ENCRYPTION_KEY or BLIND_INDEX_KEY in ENCRYPTION_KEYS:
 if FEDERATION_ENABLED and not FEDERATION_PRIVATE_KEY:
     raise ImproperlyConfigured(
         "FEDERATION_ENABLED=True requires FEDERATION_PRIVATE_KEY (an Ed25519 private JWK; "
-        "generate one with `manage.py federation_keygen`). Refusing to start with an "
+        "generate one with `manage.py federation_keygen`). Under key custody it belongs in the "
+        "key file (UMI_SECRETS_FILE) with the other keys, not in .env. Refusing to start with an "
         "unsigned federation identity."
     )
 _USING_LOCMEM = "locmem" in CACHES["default"]["BACKEND"].lower()  # noqa: F405
