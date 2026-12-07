@@ -50,7 +50,11 @@ REMOTE_KEYS_COPY="${UMI_REMOTE_KEYS_COPY:-/var/backups/umi/keys.env.age}"
 COMPOSE="docker compose --env-file /run/umi-keys/full.env -f docker/docker-compose.prod.yml"
 
 # The names that must never sit in plaintext on the droplet (key-custody design).
-KEY_NAMES='ENCRYPTION_KEYS?|BLIND_INDEX_KEY|SECRET_KEY'
+# BASE_KEY_NAMES are the three every deploy needs. The federation key joins them
+# wherever the rig looks for plaintext (check, and the deploy's .env refusal), but
+# not in encrypt's sanity check: a file holding only it is still the wrong file.
+BASE_KEY_NAMES='ENCRYPTION_KEYS?|BLIND_INDEX_KEY|SECRET_KEY'
+KEY_NAMES="$BASE_KEY_NAMES|FEDERATION_PRIVATE_KEY"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
@@ -70,7 +74,7 @@ cmd_encrypt() {
   [ -f "$plain" ] || die "plaintext file not found: $plain"
   [ -f "$RECIPIENTS" ] || die "recipients file not found: $RECIPIENTS (age-keygen first; see docs/key-custody-design.md)"
   need_age
-  grep -Eq "^($KEY_NAMES)=" "$plain" || die "$plain carries none of: ENCRYPTION_KEYS, BLIND_INDEX_KEY, SECRET_KEY — wrong file?"
+  grep -Eq "^($BASE_KEY_NAMES)=" "$plain" || die "$plain carries none of: ENCRYPTION_KEYS, BLIND_INDEX_KEY, SECRET_KEY — wrong file?"
   case "$plain" in
     "$PWD"/secrets/*|secrets/*) : ;;  # allowed staging spot (gitignored)
     *) : ;;
