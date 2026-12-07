@@ -31,7 +31,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 COMPOSE = (REPO / "docker" / "docker-compose.prod.yml").read_text()
 
-KEY_NAMES = ["SECRET_KEY", "ENCRYPTION_KEY", "ENCRYPTION_KEYS", "BLIND_INDEX_KEY"]
+KEY_NAMES = ["SECRET_KEY", "ENCRYPTION_KEY", "ENCRYPTION_KEYS", "BLIND_INDEX_KEY", "FEDERATION_PRIVATE_KEY"]
 
 KEYS_FILE_BODY = 'SECRET_KEY="{secret}"\nENCRYPTION_KEYS="{fernet}"\nBLIND_INDEX_KEY="{bidx}"\n'
 
@@ -105,6 +105,43 @@ def test_the_secrets_file_wins_over_a_stale_environment_key(keys_file):
             "SECRET_KEY": "dev-only-insecure-key-change-in-production-please",
         }
     )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def _federation_key_line():
+    """A real instance key, made the way `manage.py federation_keygen` makes one."""
+    import json
+
+    from apps.federation import crypto
+
+    return f"FEDERATION_PRIVATE_KEY='{json.dumps(crypto.generate_private_jwk())}'\n"
+
+
+def test_the_federation_key_arrives_from_the_key_file(keys_file):
+    """Production keeps every key out of the droplet's .env, so the instance's
+    federation identity has to come from this file too, and still parse as a JWK
+    once the quotes are stripped."""
+    keys_file.write_text(keys_file.read_text() + _federation_key_line())
+    keys_file.chmod(0o600)
+
+    result = _settings_probe(
+        {"UMI_SECRETS_FILE": str(keys_file)},
+        "import json; from django.conf import settings; "
+        "k = json.loads(settings.FEDERATION_PRIVATE_KEY); print('KTY=' + k['kty'] + ' D=' + str('d' in k))",
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "KTY=OKP D=True" in result.stdout
+
+
+def test_federation_boots_with_its_key_only_in_the_key_file(keys_file):
+    """Federation on, and the key nowhere but the file: production must boot. Before
+    the allowlist named it, the file's line was skipped and boot was refused."""
+    keys_file.write_text(keys_file.read_text() + _federation_key_line())
+    keys_file.chmod(0o600)
+
+    result = _check_deploy({"UMI_SECRETS_FILE": str(keys_file), "FEDERATION_ENABLED": "1"})
 
     assert result.returncode == 0, result.stdout + result.stderr
 
