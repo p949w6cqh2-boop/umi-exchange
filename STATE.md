@@ -2,7 +2,7 @@
 
 > Authoritative project snapshot. Paste this into a fresh chat (or share the
 > file) so an assistant compares against ground truth instead of guessing.
-> Reflects `main` @ `207c09c5` (merged 2026-11-30 EST).
+> Reflects `main` @ `20af51cf` (merged 2026-12-07 EST).
 >
 > ⚠️ **Honest scope of this stamp.** The body is kept current **merge-by-merge by the PRs that
 > touch it**, and **a full line-by-line sweep against `main` was run on 2026-10-08**, the first
@@ -96,6 +96,12 @@
   - **Acceptance takes both people's yes (#215, 2026-10-07).** `Match.record_yes()` stamps `asker_yes_at` / `helper_yes_at`; only when both have said yes does the match move to `accepted` and contact open. A helper who proposed (their own offer, or volunteering directly) said yes by proposing; a coordinator-brokered match waits for both, in either order; **a coordinator can never say yes for anyone** (§4.1). Before #215 one yes (the asker, the helper, or a coordinator alone) accepted the match and opened both people's details, while the front page already promised both.
   - **Communion at home (#202, #205):** a category flagged `coordinators_only_contact` shows the helper the asker's name and never their number; a coordinator calls to arrange the visit. The board never asks for a home address.
   - Self-match prevention (§8.6): proposer ≠ requester **and** offer-owner ≠ requester.
+  - **Ask this neighbor (#265, #266, 2026-12-02).** On their own need, an asker can ask the owner of a listed offer to help (`MatchAskView`, route `match-ask`). The ask is a notice and nothing more: no Match, no contact shared, the offer not bound. So §8.6 stands, and the offerer still proposes with the existing button. An ask passes a proposal's guards:
+    - an open need, and an active offer in this community;
+    - neither post hidden, and no block either way;
+    - a matching category, and a radius that reaches the asker.
+
+    It writes one audit row of ids and is kept once per need and offer (`OfferAsk`, `offer_ask_once_per_pair`), so a second tap sends nothing. Spec: `docs/specs/ask-this-neighbor.md`.
   - Match-update authz: requester / offer-owner / proposer / coordinator only; others **403**.
   - Race handling (§8.7): match accept locks the **Match** row (`select_for_update(of=("self",))`, Postgres-safe with the nullable `offer` outer join) **and** the **Need**; second concurrent accept → **409**. Every match write now locks the Need, then the Match: the view and the hourly sweep took them in opposite orders until #218, a deadlock reproduced on Postgres.
   - Append-only audit (§8.3): model-level `save`/`delete` blocks + Postgres `REVOKE`; **IPs salted-SHA-256** (`SECRET_KEY`); client IP read from the trusted `X-Real-IP`, never the spoofable left-most `X-Forwarded-For`. Deployment checklist provisions **separate owner/runtime DB roles** (`AUDIT_DB_APP_ROLE`) so the append-only REVOKE binds the app's own role.
@@ -141,7 +147,9 @@
   add-email-later both write the address only when its link is clicked, so nobody can squat an
   address or swap their own in, and sign-up answers the same way whether or not an address is
   taken. Every sender reads `User.deliverable_email`, so reset links, username reminders,
-  notifications and the casework digest go only to a proven address. Addresses already on the
+  notifications and the casework digest go only to a proven address. Since #263 (2026-12-02) both
+  reset pages say so, in the same words for everyone, and point someone who never confirmed an
+  address to a recovery code or their coordinator. Addresses already on the
   board started unconfirmed. Username recovery and the `send_smoke` delivery check: #144. Since #218
   a change of address takes the current password and is limited to 10 an hour, an older link dies once
   a newer address is confirmed, and the proven address it replaces is told.
@@ -256,7 +264,7 @@
 - **Communities:** per-community theming (presets + hex overrides → CSS custom properties), admin-gated **setup wizard** (join code + printable QR, colours, coordinators, first ask), coordinator-curated **resources directory** (archive-not-delete), two-doors welcome. Since the first coordinator's sit-down (#200): own colours apply only when "Use my own colours instead" is ticked, with a preview; long names and titles wrap on a phone; each request shows the day it was posted and the day it was done. The join code's QR loads for coordinators too, not only admins, and never for someone who has left (#214). Since #218 a closed community stays closed (its pages, asks, offers and settings no longer open from an old link), and leaving or a role change takes the community's lock, so two admins leaving at once leave one.
 - **Public `/contact/` page (#241, deployed 2026-11-21):** a signpost to the steward's routes (`CONTACT_ROUTES`, `ContactView` in `apps/communities/views.py`), read-only, no form, stores nothing; linked in every footer as "Start one where you are" (`templates/base.html`).
 - **Demo parish (`seed_demo_parish`):** twelve made-up members who can all use the board (#158); invented 555-01xx numbers, shared, so a demo connect opens onto a real-looking number (#214); off its public password since 2026-09-28, and every reseed rotates it (`manage.py rotate_demo_password`, password on stdin from the steward's private file, #180). Since #218 the seeder refuses to adopt a real account by username. Since #243 (2026-11-22) a second made-up parish, **St. Kateri's** (`--parish st-kateris`, ten members, 555-0161..0170), seeds beside it on the recording machine only (same `DEBUG` refusal; `rotate_demo_password` does not cover it), with a `broll` set of seven 9:16 recorder scenes. Since #244 each seeded parish vouches for its own members, so a demo connect still opens onto a number.
-- **Notifications:** in-app always; **consented email delivery** — SMTP auto-enables in production when creds exist, per-user `email_notifications` opt-out honored everywhere, console backend is the safe-fail default. Production mail is **live since 2026-09-11** through Resend on port 2587 (`docs/email-delivery-runbook.md` §3), and every sender reads `deliverable_email`, so mail goes only to an address its owner has proven (#174).
+- **Notifications:** in-app always; **consented email delivery** — SMTP auto-enables in production when creds exist, per-user `email_notifications` opt-out honored everywhere, console backend is the safe-fail default. Production mail is **live since 2026-09-11** through Resend on port 2587 (`docs/email-delivery-runbook.md` §3), and every sender reads `deliverable_email`, so mail goes only to an address its owner has proven (#174). Since #264 (2026-12-02) a member can clear their read notifications (`notifications-clear-read`): each row is kept and gains `cleared_at`, unread ones are never touched, and the list and the hub show only uncleared rows.
 - **Rate limiting:** fixed-window limiter (`apps/accounts/ratelimit.py`); auth POSTs per trusted IP + per account (buckets scoped per path, `/admin/login/` covered, #107); the OTP login step carries its own 5/m IP throttle (#117); flag POSTs 10/hr per user. Since #218 a known-device cookie passes the per-account sign-in bucket, and IPv6 is counted by its /64.
 - **Migrations:** all model apps; backfills batched, idempotent, resumable (`atomic=False`), reversible.
 
