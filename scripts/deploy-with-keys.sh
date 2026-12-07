@@ -190,6 +190,16 @@ cat .env /run/umi-keys/keys.env.new > /run/umi-keys/full.env
 app_image=\$($COMPOSE config --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["app"]["image"])')
 app_uid=\$(docker run --rm --entrypoint id "\$app_image" -u)
 case "\$app_uid" in ''|*[!0-9]*) echo "REFUSING: could not read a numeric runtime uid from the app image (got '\$app_uid')"; exit 1;; esac
+# Migrations run as the database OWNER (2026-12-07). With APP_DB_USER set
+# (docs/deployment-checklist.md, "Database roles") the app's own DATABASE_URL names a role
+# that owns nothing, so a migrate through it could not create or alter a table, and a deploy
+# carrying a migration would stop with the new code on the old schema. The owner is read
+# here, as compose resolves it for the db service: compose cannot read its env file after
+# the shred, and a failure here comes before anything has changed. Each part is escaped,
+# since a plain substitution breaks on @ : / or % in a password. Until APP_DB_USER is set,
+# this is the URL the app already uses.
+owner_url=\$($COMPOSE config --format json | python3 -c 'import json, sys; from urllib.parse import quote; e = json.load(sys.stdin)["services"].get("db", {}).get("environment") or {}; u, p, d = (e.get(k) or "" for k in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB")); print("postgres://" + quote(u, safe="") + ":" + quote(p, safe="") + "@db:5432/" + quote(d, safe="") if u and p and d else "")')
+[ -n "\$owner_url" ] || { echo "REFUSING: the compose config names no database owner (the db service's POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB), so migrations could not run as the owner. Nothing was changed."; exit 1; }
 chown "\$app_uid" /run/umi-keys/keys.env.new
 # Mode stays 0600 from the umask above. No chmod 400: the ':ro' on the bind mount is
 # what stops the container writing its own key file, and dropping the owner's write
@@ -216,7 +226,9 @@ worker_id=
 shred -u /run/umi-keys/full.env
 echo 'tmpfs merge file shredded; the mounted key file stays while the containers live'
 [ -n "\$app_id" ] || { echo 'MIGRATE FAILED: no app container after up, so nothing was migrated and the worker was not started. Check: docker ps'; exit 3; }
-docker exec "\$app_id" python manage.py migrate --noinput || { echo 'MIGRATE FAILED: the new app is running on a schema it does not match. The worker was left stopped, so no scheduled job runs against it. Read the error above, fix it, re-run: docker exec <app container> python manage.py migrate, then: docker start <worker container>. The backup taken before this deploy is the fallback.'; exit 3; }
+# As the owner read above. -e names the variable only, so docker takes its value from this
+# command's environment and the password is in no argv.
+DATABASE_URL="\$owner_url" docker exec -e DATABASE_URL "\$app_id" python manage.py migrate --noinput || { echo 'MIGRATE FAILED: the new app is running on a schema it does not match. The worker was left stopped, so no scheduled job runs against it. Read the error above, fix it, re-run: docker exec <app container> python manage.py migrate, then: docker start <worker container>. The backup taken before this deploy is the fallback.'; exit 3; }
 echo 'migrations applied'
 if [ "\$has_worker" = no ]; then echo 'this compose file has no worker service (a commit from before 2026-10-18), so no worker was started; deploy done'; exit 0; fi
 [ -n "\$worker_id" ] || { echo 'WORKER NOT STARTED: no worker container exists, so no scheduled job runs. The app is deployed and migrated. Check: docker ps -a'; exit 4; }
