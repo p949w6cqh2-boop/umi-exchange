@@ -212,6 +212,7 @@ Containment posture carried over and made **load-bearing**: default-OFF at three
 per-link human approval (§3.3), data minimization (§2.2), short-TTL shadows (§4.4). The pre-pilot
 must-fix list stays binding: federation ships only after must-fix #1 (audit-table role) and #4
 (DV→restricted) are operationally confirmed, and PR #34 (join throttle + IDOR suite) is merged.
+*(2026-12-08: must-fix #1 is operationally confirmed in production; see `docs/threat-model.md` §7.)*
 
 | Threat | Scenario | Mitigations (all DESIGNED unless noted) |
 |---|---|---|
