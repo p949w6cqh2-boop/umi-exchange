@@ -165,6 +165,12 @@ def send_email_changed_notice(user, old_address, new_address):
 # where the link went and the resend button can reach it.
 PENDING_EMAIL_KEY = "pending_email"
 
+# A join link's code (the parish flyer's QR), kept in the SESSION while its holder signs in,
+# signs up and confirms their email, so the join page can offer it again and the confirmation
+# link can bring them back to it (JoinCommunityView, ConfirmAddEmailView). Only the code is
+# kept, never a URL: nothing redirects anywhere a visitor typed.
+PENDING_JOIN_CODE_KEY = "pending_join_code"
+
 
 def send_registration_email(request, user, email):
     """The confirm link, or, when the address already belongs to another account, a notice
