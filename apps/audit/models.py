@@ -10,7 +10,14 @@ from django.db import models
 
 class AuditLog(models.Model):
     id = models.BigAutoField(primary_key=True)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    # Append-only (§8.3): deleting an account never writes to this table. SET_NULL cleared the
+    # link with an UPDATE, which production's runtime role may not do, so the admin's "delete user"
+    # failed there (option 266, 2026-12-09). The row keeps the account's number instead, with no
+    # database constraint, so the number can outlive its account. Read `user_id`: `user` raises
+    # once the account is gone (the admin shows it as empty).
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.DO_NOTHING, db_constraint=False
+    )
     # Dotted event names (e.g. "match.contact_revealed", "case.opened_emergency").
     # Legacy create/read/update/delete values remain valid. (§10.1)
     action = models.CharField(max_length=32)

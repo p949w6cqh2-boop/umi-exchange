@@ -75,7 +75,9 @@ Deletion order is deliberate — `Need.category`, `CommunityPage.created_by`, `R
 and `Flag.reporter` are `on_delete=PROTECT`, so a bare `community.delete()` raises
 `ProtectedError`. Children go first, then the community cascade, then the demo users
 (their emails all end in `@demo.invalid` — old usernames `tomas`/`sile` are swept up too).
-Audit history survives: `AuditLog.user` is `SET_NULL`, and the append-only table is untouched.
+Audit history survives untouched: `AuditLog.user` is `DO_NOTHING` with no database constraint
+(since 2026-12-09, option 266), so a deleted account's audit rows keep its number, and deleting
+an account never writes to the append-only table.
 
 ```bash
 docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T app \

@@ -95,7 +95,7 @@ This is a **standalone Django app, not self-propagating** — there is no worm/l
 - **Cross-community IDOR (parametrised):** for each object route, a member of community A → 404/403 on community B's `pk`. (The #2 must-fix.)
 - **Self-reported clergy never endorsed:** a `self_reported` clergy tag renders with the self-reported style, never the verified badge, anywhere it appears (feed + detail).
 - **Clergy verification is admin-only:** a coordinator cannot verify an `admin_verified`-tier tag (queue filter + the action both reject).
-- **Audit immutability under a non-superuser role:** UPDATE/DELETE on `audit_auditlog` raises (model) and is denied (DB) — assert against a non-superuser test role.
+- **Audit immutability under a non-superuser role:** UPDATE/DELETE on `audit_auditlog` raises (model) and is denied (DB) — assert against a non-superuser test role. ✅ Built: the model half in `tests/test_audit.py`; the database half in `tests/test_audit_delete_user.py` (2026-12-09), as a role shaped like production's (`restrict_audit_permissions` applied), which also deletes an account without writing to the table.
 - **Restricted case excludes coordinators:** `case_access(coordinator, restricted_case) == NONE`; `== CONTRIBUTOR` only for admin/assigned/opened, and assigned/opened only while that person still coordinates (L13).
 - **Contact stays gated:** `get_contact_info_for` returns None pre-acceptance; need/offer detail reveals contact to coordinators only, audited.
 - **Join-code redemption is rate-limited:** N failed codes from one IP → throttled.
