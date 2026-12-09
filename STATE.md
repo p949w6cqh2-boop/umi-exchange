@@ -104,7 +104,7 @@
     It writes one audit row of ids and is kept once per need and offer (`OfferAsk`, `offer_ask_once_per_pair`), so a second tap sends nothing. Spec: `docs/specs/ask-this-neighbor.md`.
   - Match-update authz: requester / offer-owner / proposer / coordinator only; others **403**.
   - Race handling (§8.7): match accept locks the **Match** row (`select_for_update(of=("self",))`, Postgres-safe with the nullable `offer` outer join) **and** the **Need**; second concurrent accept → **409**. Every match write now locks the Need, then the Match: the view and the hourly sweep took them in opposite orders until #218, a deadlock reproduced on Postgres.
-  - Append-only audit (§8.3): model-level `save`/`delete` blocks + Postgres `REVOKE`; **IPs salted-SHA-256** (`SECRET_KEY`); client IP read from the trusted `X-Real-IP`, never the spoofable left-most `X-Forwarded-For`. Deployment checklist provisions **separate owner/runtime DB roles** (`AUDIT_DB_APP_ROLE`) so the append-only REVOKE binds the app's own role.
+  - Append-only audit (§8.3): model-level `save`/`delete` blocks + Postgres `REVOKE`; **IPs salted-SHA-256** (`SECRET_KEY`); client IP read from the trusted `X-Real-IP`, never the spoofable left-most `X-Forwarded-For`. Deployment checklist provisions **separate owner/runtime DB roles** (`AUDIT_DB_APP_ROLE`) so the append-only REVOKE binds the app's own role. **Production has run that way since 2026-12-08:** the app and the worker connect as `umi_app`, and an `UPDATE` on `audit_auditlog` as `umi_app` is refused (threat-model must-fix #1, `docs/threat-model.md` §7).
   - Federated sharing is **owner-only** (coordinators cannot consent on a member's behalf); only redacted outline fields cross (category, urgency, coarse locality, week bucket) until an accepted match.
   - **Consent grantor is the subject, never the coordinator (§4.1, #120):** `Consent.subject_person` names a person with no account (`participant` now nullable; a `CheckConstraint` enforces exactly one grantor); the coordinator who heard it is `recorded_by` — a **witness** — and can see/withdraw it (`ConsentListView`/`ConsentRevokeView`). Casework renders a not-yet-asked subject as **initials + a plain "not asked directly" line** until an active consent names them (`apps/casework/access.py::subject_display()`); a revoked consent takes the name back down. Migration `consent/0004` moved the dead `on_behalf_person_id` breadcrumb rows onto the real field; intake "paper" consent stores the valid `written` enum and `consent/0005_repair_paper_method` repaired old rows (#128).
   - **The board states its limits (#120):** public `/terms/` page (`templates/pages/terms.html`, footer-linked) — brokers introductions, does **not** vet people, run background checks, supervise meetings, or guarantee safety — with the same sentence on the connect screen and accept dialog, **before** contact is exchanged.
@@ -451,10 +451,14 @@ overdue-follow-up digest (`apps/casework/tasks.py::register_schedule`, django-q)
   · federation crypto robustness (#119, "closes the 35-bug adversarial hunt", `674991d`). Gate grew
   **1039 (batch 1) → 1155 (batch 13)**; every batch commit records its own gate count, red-first tests,
   and semgrep/bandit-clean. All federation fixes are default-OFF fix-before-enabling.
-- **Ethics gate: 5 of 6 boxes CHECKED (boxes 1, 2, 4, 5, 6; box 2 closed 2026-07-29) — boxes 1 and 6
-  ON THE STEWARD'S WORD, `ATTESTED (unverified)`.** *(Box 6, governance, ticked 2026-11-23 on his
-  word; its appointment checklist in `docs/governance.md` is not individually attested, and its
-  key-custody leg waits on the same sealed envelope as box 3. Open: 3 key custody.)* *(Box 1 was ticked 2026-08-18 (#153), re-opened
+- **Ethics gate: ~~5 of 6 boxes CHECKED (boxes 1, 2, 4, 5, 6; box 2 closed 2026-07-29)~~ 6 of 6 boxes
+  CHECKED since 2026-12-08 (box 2 closed 2026-07-29, box 3 on 2026-12-08) — boxes 1, 3 and 6
+  ON THE STEWARD'S WORD, `ATTESTED (unverified)`.** *(Box 3, key custody, ticked 2026-12-08 on the
+  steward's decision: the envelope is sealed and in the parish safe (his report), without the named
+  trustee's signature on the outside, which the trustee will not give (his report); see the box.)* *(Box 6, governance, ticked
+  2026-11-23 on his word; its appointment checklist in `docs/governance.md` is not individually
+  attested, and its key-custody leg waits on the same sealed envelope as box 3. ~~Open: 3 key
+  custody.~~)* *(Box 1 was ticked 2026-08-18 (#153), re-opened
   2026-09-11 (#159), and ticked again 2026-11-02 by the steward — his alert e-mail reaches his phone —
   with ~~two of its three legs~~ **one of its three legs** still open, named in the box itself: the
   unannounced trip test. ~~and a running liveness check (`scripts/monitor_liveness.sh`, built, not yet
@@ -531,8 +535,9 @@ overdue-follow-up digest (`apps/casework/tasks.py::register_schedule`, django-q)
   offer-less volunteer match DOES reveal contact to an unvouched volunteer — not yet guarded; guarded
   for every helper by #244, merged and deployed 2026-11-23).
 - **Ethics & safety gate (2026-07-18):** `docs/ethics-and-safety.md` — honest harm analysis + a hard
-  precondition gate. **5 of 6 since 2026-11-23** (see the dated gate bullet above; only key custody
-  is open). *As of 2026-09-11, before boxes 1 and 6 were ticked on the steward's word:*
+  precondition gate. ~~**5 of 6 since 2026-11-23**~~ **6 of 6 since 2026-12-08** (see the dated gate
+  bullet above; ~~only key custody is open~~ box 3 was ticked on the steward's decision without the named
+  trustee's signature, which the trustee will not give). *As of 2026-09-11, before boxes 1 and 6 were ticked on the steward's word:*
   ~~**Now 4 of 6 boxes checked**~~ **3 of 6 since 2026-09-11** (breach/legal-demand
   plan #121, on-behalf consent #120, tested restore + verified retention #131; ~~**monitoring + alerts
   #153**~~ re-opened by #159 — see the dated bullets above);
