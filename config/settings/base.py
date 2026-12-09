@@ -121,6 +121,12 @@ DEBUG = env.bool("DEBUG", default=False)
 # back to the connection's USER (single-role setups keep today's behavior).
 AUDIT_DB_APP_ROLE = env("AUDIT_DB_APP_ROLE", default="")
 
+# The ethics bright line (docs/ethics-and-safety.md Part 4). `manage.py bright_line` fails on any
+# row in the people, households, casework or federation apps until this instance's own gate
+# (Part 3) is met. Set True only once it is: the check then reports those rows instead of failing.
+# Default False, so no instance inherits an open line by upgrading.
+BRIGHT_LINE_OPEN = env.bool("BRIGHT_LINE_OPEN", default=False)
+
 # ── Federation (Stage A — docs/federation-design.md; default OFF at every level) ──
 FEDERATION_ENABLED = env.bool("FEDERATION_ENABLED", default=False)
 FEDERATION_PRIVATE_KEY = env("FEDERATION_PRIVATE_KEY", default="")  # Ed25519 private JWK (manage.py federation_keygen)
