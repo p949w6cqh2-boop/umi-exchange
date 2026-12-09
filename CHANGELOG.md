@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **"Join a community" now starts with an account.** If you are signed out, "Join a community" and
+  "Start one" now take you to sign-up first, instead of a sign-in page that said "Welcome back".
+  "Sign in" is still at the top of every page.
 - **A link to the board now shows a preview.** Share reciprocalaid.network in a message or a post and
   it shows the board's own line and a card, not a bare title.
 - **The password reset pages now say a link only goes to a confirmed email.** Since September a
