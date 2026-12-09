@@ -9,6 +9,8 @@ Two halves, deliberately different:
     anti-control);
   - sensitive rows — people, households, casework, federation — are FAILED ON (exit 2), because
     they are zero today and must stay zero until the gate closes.
+Once an instance's own gate is met (BRIGHT_LINE_OPEN, default off), sensitive rows are reported,
+not failed on.
 Counts only. The output never carries a username or an address.
 """
 
@@ -68,6 +70,39 @@ def test_exits_2_the_moment_a_sensitive_row_exists():
     assert code == 2
     assert "BRIGHT LINE: CROSSED" in text
     assert "households 1" in text
+
+
+def test_the_line_holds_by_default():
+    """An instance opens its line on purpose, once its own gate is met. Nobody inherits an open
+    line by upgrading: the setting must exist and default to False."""
+    from django.conf import settings
+
+    assert getattr(settings, "BRIGHT_LINE_OPEN", None) is False
+
+
+def test_open_line_reports_sensitive_rows_without_failing(settings):
+    """Once the gate is met (BRIGHT_LINE_OPEN), real rows are the point, not a violation: the
+    count is still printed, and the check stays green so its weekly reader keeps trusting it."""
+    settings.BRIGHT_LINE_OPEN = True
+    u = UserFactory(username="steward", email="s@example.org")
+    Household.objects.create(name="A family", created_by=u)
+
+    code, text = run()
+
+    assert code == 0
+    assert "BRIGHT LINE: OPEN" in text
+    assert "households 1" in text
+    assert "CROSSED" not in text
+
+
+def test_open_line_with_no_sensitive_rows_says_open_not_holding(settings):
+    settings.BRIGHT_LINE_OPEN = True
+
+    code, text = run()
+
+    assert code == 0
+    assert "BRIGHT LINE: OPEN" in text
+    assert "HOLDING" not in text
 
 
 def test_output_never_carries_pii():

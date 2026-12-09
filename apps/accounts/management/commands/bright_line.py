@@ -14,6 +14,10 @@ check, in two halves that are deliberately treated differently:
   person's casework, need, household or identity enters the live system"). Zero today, so the
   check is green today, and it goes red on the real violation and nothing else. Exit code 2.
 
+  ONCE THIS INSTANCE'S OWN GATE IS MET, it sets BRIGHT_LINE_OPEN (settings, default False) and
+  sensitive rows stop being a violation: they are still counted and printed, and the check reports
+  OPEN and exits 0, so its weekly reader keeps trusting a green line.
+
 Counts only. This command never prints a username, an address, or a name — it runs against
 production and its output lands in a ledger.
 
@@ -25,6 +29,7 @@ Usage (read-only, on the droplet):
 import sys
 
 from django.apps import apps
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
@@ -61,6 +66,15 @@ class Command(BaseCommand):
             f"other {other} ({other_with_email} with email, {other_without} without)"
         )
         self.stdout.write(f"sensitive rows {sensitive:>3}   " + " · ".join(f"{k} {v}" for k, v in per_app.items()))
+
+        if settings.BRIGHT_LINE_OPEN:
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"BRIGHT LINE: OPEN — this instance's gate is met; {sensitive} sensitive row(s), "
+                    "reported, not failed on. docs/ethics-and-safety.md Part 4."
+                )
+            )
+            return
 
         if sensitive:
             self.stdout.write(

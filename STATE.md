@@ -18,8 +18,11 @@
 >
 > This repo = **Lake 1 (Parish Aid Board)** + **Lake 2 (Case Notes / casework)** of the UMI
 > Protocol, plus **Federation v1** between instances.
-> **LIVE in production at reciprocalaid.network, serving FICTIONAL demo CONTENT** (St. Brigid's).
-> Real casework PII does NOT onboard until the `docs/ethics-and-safety.md` gate passes — that line is policy.
+> **LIVE in production at reciprocalaid.network.** ~~serving FICTIONAL demo CONTENT (St. Brigid's).~~
+> ~~Real casework PII does NOT onboard until the `docs/ethics-and-safety.md` gate passes — that line is policy.~~
+> ⚖️ **2026-12-09: the gate passed (6 of 6, #272) and the demo is gone.** That night, after a backup,
+> every account and the seeded St. Brigid's content were deleted (373 rows), so the real community
+> starts on an empty instance. `bright_line` reports real rows once `BRIGHT_LINE_OPEN` is set.
 > 🔴 **Corrected 2026-09-11: "fictional demo data only" was too broad and this file said it for weeks.**
 > The *content* is seeded and casework is **empty** (verified by row count). The *accounts* are not —
 > several real people have registered and their email addresses are stored in plaintext by design.
@@ -190,7 +193,9 @@
   show-password eye inside every password box.
 - **`manage.py bright_line` (#166):** the check behind `docs/ethics-and-safety.md` Part 4. Real
   registrations are reported, never failed on; any row in the people, households, casework or
-  federation apps fails it (exit 2). Counts only, never a name or an address.
+  federation apps fails it (exit 2). Counts only, never a name or an address. Since 2026-12-09 an
+  instance whose own gate is met sets `BRIGHT_LINE_OPEN` (default off), and those rows are reported
+  instead of failed on.
 
 ## Encryption (crypto-shred) — A–E complete
 - `apps/people/crypto.py`: **direct-KEK** (`encrypt_str`/`decrypt_str`, MultiFernet over `ENCRYPTION_KEYS`, rotation-ready) **and envelope** (per-record DEK wrapped by the KEK list → crypto-shred: null the ciphertext **and** its `*_enc_dek` together. Deleting the DEK alone leaves a ciphertext that every read fails loud on, a 500 on the case page, and for a name a blind index that still matches; the key-rotation runbook said to do exactly that until #218).
