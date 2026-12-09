@@ -342,6 +342,12 @@ because they are not yet true. Each item names how you know it is done.
   true, but two forgotten copies of `.env` in `/root` still held live keys in plaintext until that
   same night's rotation, and were only removed on 2026-11-09. The design's done-when list carries
   the correction.
+  ⚖️ **2026-12-08: the envelope is sealed, and the box stays open on its second keeper.** It was
+  sealed with the flap signed by the pastor and the steward (reported by the steward). Before
+  sealing, the identity sheet, typed back in by hand, opened the key file on the stick and matched
+  the keys the live site runs on (the steward's report), and the stick's copy was checked byte for
+  byte against the steward's. The named trustee was not there. The box stays open until the trustee
+  has signed the outside and the envelope is in the parish safe; it is not reopened for that.
 
 - [x] **There is a written incident, breach, and legal-request response plan.** Done when a document
   exists that names who is notified and within what timebox when data is exposed, who decides to refuse
@@ -393,6 +399,9 @@ because they are not yet true. Each item names how you know it is done.
     pastor accepting halt and refusal in those words; the envelope sealed and its keepers named in
     writing; the coordinator's naming in writing; the page and the incident plan cross-checked).
     Each stays unticked there until its own receipt is recorded.
+    *2026-12-08: the first of the four, the pastor accepting halt and refusal, is ticked there on
+    the steward's word (`ATTESTED (unverified)`). The envelope is sealed, and its line stays open
+    on its second keeper (the box above).*
   - ⚠️ **One leg is shared with key custody, which is still open.** "Custody of the keys" is part
     of this box's done-when, and the box above still waits on the sealed envelope. Until the
     envelope is in the safe, this box's own definition is not fully met. Its receipt is the key

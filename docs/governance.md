@@ -84,14 +84,22 @@ exists for cannot honestly tick.
 
 ## Appointment checklist (done-when for the gate box)
 
-- [ ] Pastor's halt + refusal roles stated to him in these words and accepted (Sept 15
+- [x] Pastor's halt + refusal roles stated to him in these words and accepted (Sept 15
       board meeting is the natural moment).
+      *2026-12-08: stated to him and accepted, at the meeting where the envelope was sealed
+      (reported by the steward; ticked on his word, not independently checked).*
 - [ ] Envelope sealed and in the safe; keeper(s) named in writing.
       *2026-10-01: trustee proposed; contents and printed instructions written
       (`docs/envelope-instructions.md`); not yet sealed.*
       *2026-10-02: the trustee said yes and the pastor agreed (reported by the steward); sealing
       planned for the week of 2026-10-05. Still open: the seal itself, and the keepers named in
       writing.*
+      *2026-12-08: sealed, the flap signed by the pastor and the steward (reported by the steward).
+      Tested before sealing: the identity sheet, typed back in by hand, opened the key file on the
+      stick and matched the keys the live site runs on (the steward's report), and the stick's copy
+      was checked byte for byte against the steward's. The named trustee was not there. This line
+      stays open until the trustee has signed the outside and the envelope is in the safe; it is not
+      reopened for that.*
 - [ ] At least one coordinator beyond the steward appointed and holding a real coordinator
       seat on the live instance.
       *2026-10-01: first coordinator named by the steward; the seat waits for their own sign-up
