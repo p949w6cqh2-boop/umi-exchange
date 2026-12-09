@@ -23,7 +23,12 @@ class TestLandingStructure:
         assert html.count("<h1") == 1, "landing should have exactly one H1 (the masthead)"
         assert "<main" in html, "landing needs a <main> landmark"
         assert "umi-masthead" in html, "landing H1 should use the editorial masthead"
-        assert reverse("community-join") in html, "the one obvious primary action (Join) must be present"
+        # Signed out, the Join action starts at sign-up (option 270, 2026-12-09); signed-in
+        # destinations are pinned in tests/test_newcomer_funnel.py.
+        assert f'href="{reverse("register")}" class="btn-primary' in html, (
+            "the one obvious primary action (Join) must be present"
+        )
+        assert "Join a community" in html
 
     def test_landing_inherits_themed_chrome(self):
         txt = (REPO_ROOT / "templates" / "pages" / "landing.html").read_text()
