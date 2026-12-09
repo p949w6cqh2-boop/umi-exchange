@@ -7,6 +7,10 @@
   <div>
     <span class="umi-kicker">{{ community.name }}</span>
     <h1 class="umi-display mt-2">The board</h1>
+    {# The community's own description (Settings), as text: escaped, line breaks kept. Option 290. #}
+    {% if community.description %}
+    <p class="mt-2 max-w-prose text-sm text-parish-ink/80" data-community-description>{{ community.description|linebreaksbr }}</p>
+    {% endif %}
     {% if week_stats %}
     <a href="{% url 'hub:community' community.slug %}"
        class="inline-flex items-center gap-2 mt-3 text-sm text-parish-ink/70 hover:text-umi-primary transition-colors duration-300 focus-ring rounded-lg">
