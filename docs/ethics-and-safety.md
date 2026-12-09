@@ -412,6 +412,9 @@ because they are not yet true. Each item names how you know it is done.
     of this box's done-when, and the box above still waits on the sealed envelope. Until the
     envelope is in the safe, this box's own definition is not fully met. Its receipt is the key
     custody box closing.
+    *2026-12-08: that receipt is in. The key custody box is ticked, on the steward's decision, with
+    the envelope sealed and in the parish safe and without the named trustee's signature, which the
+    trustee will not give (both reported by the steward).*
 
 ---
 
@@ -494,7 +497,31 @@ to a stranger.
 
 ## What this document claims, in one honest paragraph
 
+⚖️ *Rewritten 2026-12-08 to match the six boxes of Part 3. The paragraph as first written on
+2026-07-18 is kept below it, struck through, so the change shows.*
+
 Enforced today, and checked against the code: envelope encryption with crypto-shred over the
+subject-of-care identity fields, casework narratives, on-behalf-of names, and federation payloads; an
+append-only audit log that stores IP addresses only as salted hashes; owner-only consent on the
+federation sharing path; an emergency case-opening path that is flagged, justified, audited, and
+constrained at the database; consent that can name a person with no account, with the coordinator
+recorded as a witness and never as the grantor; a person named in someone else's case shown only by
+initials until a consent naming them exists; and casework mail sent only to an address its owner has
+proven. In operation, by the gate's own receipts: an outage alert reaches a person; a backup has been
+restored for real and its retention checked; a written plan covers a breach, a demand for data and a
+meeting gone wrong; more than one person holds authority over the live board; and no key sits in a
+file on the server's disk, because deploys decrypt them on the steward's laptop, with a sealed spare
+in the parish safe (reported by the steward) for the pastor and the named trustee to open together.
+Not yet true, and named here as gaps: a verbal yes recorded by a coordinator is only as good as the
+person who heard it; consent under duress is indistinguishable from free consent; revoking consent
+does not itself shred data; while the server runs, the keys are in its memory, and a full compromise
+of the running host can still read them (`docs/key-custody-design.md`); several fields including
+member names and account contact details remain in plaintext; and it all runs on one machine. The
+gate in Part 3 reads six of six. Three boxes rest on the steward's word: box 1, with its unannounced
+trip test still to run; box 6; and box 3, ticked on his decision without the named trustee's signature
+on the envelope, which the trustee will not give. Each box says how it is known to be done.
+
+~~Enforced today, and checked against the code: envelope encryption with crypto-shred over the
 subject-of-care identity fields, casework narratives, on-behalf-of names, and federation payloads; an
 append-only audit log that stores IP addresses only as salted hashes; owner-only consent on the
 federation sharing path; and an emergency case-opening path that is flagged, justified, audited, and
@@ -504,4 +531,4 @@ duress is indistinguishable from free consent; revoking consent does not itself 
 key-encryption key sits beside the data with no separate custody; several fields including member
 names and account contact details remain in plaintext; and the operational posture, one machine, one
 person, untested backups, no written breach or refusal plan, is not yet ready for real people. The
-gate in Part 3 is the list of what has to change first.
+gate in Part 3 is the list of what has to change first.~~
