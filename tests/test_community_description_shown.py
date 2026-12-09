@@ -1,10 +1,11 @@
-"""A community's description reaches its members (option 290, the steward's key 2026-12-09).
+"""A community's description reaches its members (options 290 and 291, the steward's keys 2026-12-09).
 
 A coordinator writes the description when creating the community, or later in Settings, but
 the only template that ever read it was the Settings form itself, so nobody else saw it. The
-board, the first page a new member sees after joining, now shows it as text: escaped, with
-its line breaks kept. (The setup guide was named too, but it is admin-only by design, so it
-could never show members anything.)"""
+board (the first page a new member sees after joining, 290) and the members' home page (where
+a returning member lands, 291) now show it as text: escaped, with its line breaks kept. (The
+setup guide was named too, but it is admin-only by design, so it could never show members
+anything.)"""
 
 import pytest
 from django.urls import reverse
@@ -13,7 +14,7 @@ from tests.conftest import CommunityFactory, MemberFactory
 
 pytestmark = pytest.mark.django_db
 
-PAGES = ["community-feed"]
+PAGES = ["community-feed", "hub:community"]
 DESCRIPTION = "A notice-board for our parish.\nOffer what you can."
 
 

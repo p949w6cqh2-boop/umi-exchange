@@ -35,6 +35,10 @@
         neighbour{{ season_impact|pluralize }} helped.
       </p>
       {% endif %}
+      {# The community's own description (Settings), as text: escaped, line breaks kept. Option 291. #}
+      {% if community.description %}
+      <p class="mt-2 max-w-prose text-sm text-parish-ink/80" data-community-description>{{ community.description|linebreaksbr }}</p>
+      {% endif %}
     </div>
     <nav class="umi-actions" aria-label="Quick actions">
       <a class="umi-pill" href="{% url 'need-create' slug=community.slug %}">Post a need</a>
