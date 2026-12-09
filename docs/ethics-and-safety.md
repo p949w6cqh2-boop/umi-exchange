@@ -453,6 +453,9 @@ they are zero today and this paragraph's whole claim is that they stay zero unti
 Counts only; the output never carries a name or an address, so it can land in a ledger. **It runs
 in the weekly `/stats-pull` walk and its block goes into that pull's ledger — a number a human reads
 every week, which is the only kind of check this document has learned to trust.**
+⚖️ *2026-12-09: once an instance's own gate is met, it may set `BRIGHT_LINE_OPEN`, and the check then
+reports sensitive rows instead of failing on them. The setting is off by default, so no instance
+inherits an open line by upgrading; unset, the check fails exactly as above.*
 
 ---
 
@@ -461,6 +464,10 @@ side holds nothing at all. It stays that way until every box in Part 3 is checke
 demo is the fictional St. Brigid's parish. **No real person's casework, need, household or identity
 information enters the live system before the gate is met**, and the demo credentials are rotated
 before any real community is onboarded.
+⚖️ *2026-12-09: every box in Part 3 is checked (#272; boxes 1, 3 and 6 on the steward's word). That
+night, after a backup, the reference instance's demo content and every account were deleted, 373
+rows, the seeded parish and its demo credentials with them, so a real community starts on an empty
+instance. Its data may now enter, under the controls Part 3 lists.*
 
 This is policy, not a preference. The line between fictional and real data is the whole safety story
 right now, and it stays bright. If you are unsure whether an action would cross it, treat it as
