@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Link preview card (static/img/og-card.png)</title>
+<!--
+  Source of static/img/og-card.png, the image a shared link shows (option 269, 2026-12-09).
+  1200x630, the size Open Graph and Twitter's large card expect. The site's own fonts and
+  palette (templates/base.html :root defaults) and the site's own words (templates/pages/landing.html).
+  Re-render: open this file in a browser at 1200x630, wait for fonts, screenshot #og to
+  static/img/og-card.png. Nothing here is drawn from outside the repo.
+-->
+<style>
+  @font-face { font-family: "Newsreader"; src: url("../../static/fonts/newsreader-var.woff2") format("woff2"); font-weight: 200 800; }
+  @font-face { font-family: "Schibsted Grotesk"; src: url("../../static/fonts/schibsted-var.woff2") format("woff2"); font-weight: 400 900; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #888; }
+  #og {
+    width: 1200px; height: 630px; overflow: hidden; position: relative;
+    background: #F6F4EE; color: #1F1C18;
+    display: grid; grid-template-rows: 1fr auto;
+    font-family: "Schibsted Grotesk", sans-serif;
+  }
+  .main { padding: 70px 80px 0; display: flex; flex-direction: column; }
+  .kicker { font-size: 21px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #275D4C; }
+  h1 { font-family: "Newsreader", serif; font-weight: 600; font-size: 104px; line-height: .98; letter-spacing: -.015em; margin-top: 26px; }
+  h1 .b { display: block; color: #275D4C; }
+  .rule { width: 120px; height: 6px; border-radius: 3px; background: #9C7A3C; margin: 30px 0 24px; }
+  .sub { font-size: 29px; line-height: 1.36; max-width: 30em; color: rgba(31,28,24,.78); }
+  .band { background: #275D4C; color: #F6F4EE; padding: 24px 80px; display: flex; justify-content: space-between; align-items: baseline; }
+  .band .url { font-family: "Newsreader", serif; font-weight: 600; font-size: 40px; letter-spacing: -.01em; }
+  .band .tag { font-size: 20px; letter-spacing: .04em; color: #E7DFC9; }
+</style>
+</head>
+<body>
+<div id="og">
+  <div class="main">
+    <span class="kicker">A commons for every parish</span>
+    <h1><span>Need a hand?</span><span class="b">Lend one.</span></h1>
+    <div class="rule"></div>
+    <p class="sub">A quiet notice-board where neighbours ask, neighbours answer, and a coordinator makes the introduction.</p>
+  </div>
+  <div class="band"><span class="url">reciprocalaid.network</span><span class="tag">Private by default</span></div>
+</div>
+</body>
+</html>

@@ -6,6 +6,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ community.name|default:"Reciprocal Aid Network" }}{% endblock %}</title>
   {% load static %}
+  {% comment %}What a shared link shows (option 269, 2026-12-09): the site's own line and one card,
+     the image absolute from SITE_URL because a scraper does not resolve a relative path. A page
+     may override the whole block. Source of the image: docs/assets/og-card.html.{% endcomment %}
+  {% block link_preview %}
+  {% static 'img/og-card.png' as og_image_path %}
+  {% with preview_title="Reciprocal Aid Network" preview_description="A quiet notice-board where neighbours ask, neighbours answer, and a coordinator makes the introduction." %}
+  <meta name="description" content="{{ preview_description }}">
+  <meta property="og:site_name" content="Reciprocal Aid Network">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ preview_title }}">
+  <meta property="og:description" content="{{ preview_description }}">
+  <meta property="og:image" content="{{ site_url }}{{ og_image_path }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Need a hand? Lend one. Reciprocal Aid Network, reciprocalaid.network">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ preview_title }}">
+  <meta name="twitter:description" content="{{ preview_description }}">
+  <meta name="twitter:image" content="{{ site_url }}{{ og_image_path }}">
+  {% endwith %}
+  {% endblock %}
   <link rel="preload" href="{% static 'fonts/newsreader-var.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{% static 'fonts/schibsted-var.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/output.css' %}">
@@ -119,7 +140,7 @@
           <a href="{% url 'about' %}" class="hidden sm:flex text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] items-center focus-ring rounded-lg px-2">Our story</a>
           <a href="{% url 'why-umi' %}" class="hidden md:flex text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] items-center focus-ring rounded-lg px-2">Why UMI</a>
           <a href="{% url 'login' %}" class="text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] flex items-center whitespace-nowrap focus-ring rounded-lg px-2">Sign in</a>
-          <a href="{% url 'community-join' %}" class="btn-primary text-sm !min-h-[42px] !px-5 !py-2">Join a community</a>
+          <a href="{% url 'register' %}" class="btn-primary text-sm !min-h-[42px] !px-5 !py-2">Join a community</a>
         {% endif %}
       </div>
     </div>

@@ -156,13 +156,14 @@
           door for that.
         </p>
         <div class="mt-7 flex flex-wrap justify-center gap-4">
-          <a href="{% url 'community-join' %}" class="btn-primary">Join a community</a>
+          <a href="{% if user.is_authenticated %}{% url 'community-join' %}{% else %}{% url 'register' %}{% endif %}" class="btn-primary">Join a community</a>
           <a href="{% url 'beliefs' %}" class="btn-secondary">What we believe</a>
         </div>
       </div>
     </div>
   </section>
 
-  {% include "components/_chapter_next.html" with next_url="/join/" next_kicker="The door" next_title="Find your community" %}
+  {% if user.is_authenticated %}{% url 'community-join' as door_url %}{% else %}{% url 'register' as door_url %}{% endif %}
+  {% include "components/_chapter_next.html" with next_url=door_url next_kicker="The door" next_title="Find your community" %}
 </article>
 {% endblock %}
