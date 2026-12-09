@@ -321,7 +321,7 @@ because they are not yet true. Each item names how you know it is done.
   migration state rather than the script. Fixed in #137. Nothing short of running it would have
   found either. **A backup verified by reasoning is not a verified backup.**
 
-- [ ] **Key custody is separated from root and is not all held by one person.** Done when the
+- [x] **Key custody is separated from root and is not all held by one person.** Done when the
   key-encryption key no longer sits in a plaintext file beside the database under the same root
   account, so that compromising the host alone does not hand over the key, and when at least two
   distinct roles are required to reach it. Today the key and the data it protects live on the same
@@ -348,6 +348,12 @@ because they are not yet true. Each item names how you know it is done.
   the keys the live site runs on (the steward's report), and the stick's copy was checked byte for
   byte against the steward's. The named trustee was not there. The box stays open until the trustee
   has signed the outside and the envelope is in the parish safe; it is not reopened for that.
+  ⚖️ **2026-12-08, later that day: ticked on the steward's decision, without the trustee's
+  signature.** The envelope went into the parish safe that day (reported by the steward). The named
+  trustee will not sign the outside (reported by the steward the same night), and the steward ticked
+  this box without that signature. The envelope's written rule for opening it is unchanged: two
+  people together, the pastor and the named trustee (`docs/envelope-instructions.md`). The envelope
+  line in the appointment checklist of `docs/governance.md` stays open.
 
 - [x] **There is a written incident, breach, and legal-request response plan.** Done when a document
   exists that names who is notified and within what timebox when data is exposed, who decides to refuse
