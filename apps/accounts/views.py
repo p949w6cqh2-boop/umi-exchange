@@ -49,6 +49,7 @@ from .models import RecoveryCredential
 from .ratelimit import check as rate_check
 from .verification import (
     PENDING_EMAIL_KEY,
+    PENDING_JOIN_CODE_KEY,
     email_state,
     honeypot_timestamp,
     mail_quietly,
@@ -337,6 +338,10 @@ class ConfirmAddEmailView(View):
             mail_quietly(send_email_changed_notice, user, old_address, email)
 
         messages.success(request, "Email confirmed — you can now reset your password by email.")
+        if request.user.is_authenticated and request.user.pk == user.pk and request.session.get(PENDING_JOIN_CODE_KEY):
+            # They came by a join link (the parish flyer's QR) and confirming was the last step
+            # before joining: back to the join page, which has their code ready (option 289).
+            return redirect("community-join")
         return redirect("account-settings" if request.user.is_authenticated else "login")
 
 
