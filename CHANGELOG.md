@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **A join link now keeps its code while you sign up.** If you scan a community's QR code or open
+  its join link before you have an account, the code waits for you: sign up, confirm your email on
+  the same phone or computer, and the join page has it filled in. Before, the code got lost along
+  the way and you had to type it in.
 - **An administrator can delete an account again.** Deleting an account from the admin pages had
   failed since the audit log was locked against changes. It works again, and deleting an account
   no longer changes the audit log at all: past entries keep the account's number, so "Who did

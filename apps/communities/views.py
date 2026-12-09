@@ -28,7 +28,7 @@ from django_ratelimit.decorators import ratelimit
 from apps.accounts.credentials import issue as issue_credential
 from apps.accounts.models import RecoveryCredential
 from apps.accounts.ratelimit import rate_limit
-from apps.accounts.verification import VerifiedRequiredMixin
+from apps.accounts.verification import PENDING_JOIN_CODE_KEY, VerifiedRequiredMixin
 from apps.audit.services import emit
 from apps.common.ids import parse_uuid, uuid_or_404
 from apps.communities.identity import SCENE_LABELS, SCENE_SLUGS, SCENE_SURFACES, parse_identity_post
@@ -54,12 +54,26 @@ class LandingView(TemplateView):
 class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
     template_name = "communities/join.html"
     form_class = JoinForm
+    # What a join code can look like (generate_join_code makes 8 of these; the field allows 12).
+    CODE_SHAPE = re.compile(r"[A-Z0-9]{1,12}")
+
+    def dispatch(self, request, *args, **kwargs):
+        # The parish flyer's QR opens this page with ?code=. A newcomer is sent on from here to
+        # sign in, then to sign up, then to confirm their email, and every hop used to drop the
+        # code. Keep a well-formed one in the session BEFORE the guards below send them away, so
+        # the form can offer it when they come back (option 289, 2026-12-09).
+        code = request.GET.get("code", "").strip().upper()
+        if self.CODE_SHAPE.fullmatch(code):
+            request.session[PENDING_JOIN_CODE_KEY] = code
+        return super().dispatch(request, *args, **kwargs)
 
     def get_initial(self):
         initial = super().get_initial()
         code_from_url = self.request.GET.get("code", "")
         if code_from_url:
             initial["join_code"] = code_from_url.upper()
+        elif self.request.session.get(PENDING_JOIN_CODE_KEY):
+            initial["join_code"] = self.request.session[PENDING_JOIN_CODE_KEY]
         return initial
 
     def form_valid(self, form):
@@ -69,6 +83,8 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
         except Community.DoesNotExist:
             form.add_error("join_code", "This code does not match any community. Please check and try again.")
             return self.form_invalid(form)
+        # The code found its community: whatever happens next, it has done its job.
+        self.request.session.pop(PENDING_JOIN_CODE_KEY, None)
 
         existing = Member.objects.filter(user=self.request.user, community=community).first()
         if existing is not None:
