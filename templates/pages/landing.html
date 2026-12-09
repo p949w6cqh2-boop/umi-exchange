@@ -17,7 +17,7 @@
         coordinator makes the introduction.
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-5">
-        <a href="{% url 'community-join' %}" class="btn-primary text-base !px-7">
+        <a href="{% if user.is_authenticated %}{% url 'community-join' %}{% else %}{% url 'register' %}{% endif %}" class="btn-primary text-base !px-7">
           Join a community
           <span class="w-7 h-7 -mr-2 rounded-full bg-white/15 inline-flex items-center justify-center transition-transform duration-300 ease-physical group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
         </a>
@@ -138,8 +138,8 @@
       <p class="text-parish-ink/65 mt-3 max-w-md mx-auto">Ready to begin? Ask your coordinator for the
         community code, or start a board for your own parish.</p>
       <div class="mt-7 flex flex-wrap justify-center gap-4">
-        <a href="{% url 'community-join' %}" class="btn-primary">Join a community</a>
-        <a href="{% url 'community-create' %}" class="btn-secondary">Start one</a>
+        <a href="{% if user.is_authenticated %}{% url 'community-join' %}{% else %}{% url 'register' %}{% endif %}" class="btn-primary">Join a community</a>
+        <a href="{% if user.is_authenticated %}{% url 'community-create' %}{% else %}{% url 'register' %}{% endif %}" class="btn-secondary">Start one</a>
       </div>
       <p class="mt-8 text-sm text-parish-ink/70">
         Running a diocese or a network?
