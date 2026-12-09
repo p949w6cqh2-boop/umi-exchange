@@ -16,6 +16,8 @@
         "Database roles" step below; keeps the append-only audit REVOKE binding
   - [ ] `ALLOWED_HOSTS`: Your domain
   - [ ] `SITE_URL`: `https://yourdomain.org`
+  - [ ] `BRIGHT_LINE_OPEN`: leave unset until this instance's ethics gate (`docs/ethics-and-safety.md`
+        Part 3) is met; then `true`, and `bright_line` reports real rows instead of failing on them
   - [ ] `SENTRY_DSN`: From sentry.io project settings (optional)
   - [ ] `DJANGO_SETTINGS_MODULE`: `config.settings.production`
   - [ ] `DEBUG`: `False`
