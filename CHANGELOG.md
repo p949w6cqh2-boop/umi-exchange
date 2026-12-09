@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **An administrator can delete an account again.** Deleting an account from the admin pages had
+  failed since the audit log was locked against changes. It works again, and deleting an account
+  no longer changes the audit log at all: past entries keep the account's number, so "Who did
+  what" now shows a deleted coordinator's actions as "a former member" instead of "the system".
 - **"Join a community" now starts with an account.** If you are signed out, "Join a community" and
   "Start one" now take you to sign-up first, instead of a sign-in page that said "Welcome back".
   "Sign in" is still at the top of every page.
