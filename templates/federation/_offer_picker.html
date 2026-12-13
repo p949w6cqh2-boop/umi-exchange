@@ -20,7 +20,7 @@
   <div class="flex gap-2 pt-1">
     <button type="submit" class="btn-primary flex-1 min-h-[44px]">Send this offer</button>
     <button type="button" class="btn-secondary min-h-[44px]"
-            onclick="this.closest('[id^=picker-]').innerHTML=''"
+            data-action="clear-closest" data-target="[id^='picker-']"
             aria-label="Close the offer picker">Not now</button>
   </div>
   <p class="text-xs text-parish-ink/70">

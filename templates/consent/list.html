@@ -39,7 +39,7 @@
       <form method="post" action="{% url 'consent-revoke' c.pk %}">
         {% csrf_token %}
         <button type="submit" class="text-sm text-red-700 hover:text-red-800 font-medium min-h-[44px] focus-ring rounded-lg px-2"
-                onclick="return confirm('Stop sharing this? Nothing new is shared from now on.')">Stop sharing</button>
+                data-confirm="Stop sharing this? Nothing new is shared from now on.">Stop sharing</button>
       </form>
       {% endif %}
     </div>

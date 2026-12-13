@@ -5,6 +5,11 @@
 
 ## Unreleased
 
+- **Pages now block one common kind of attack.** Browsers are told to run only the scripts the
+  site itself put on each page, each marked with a code that changes on every visit, so a script
+  or click handler slipped into a page's text no longer runs. Confirm prompts, the Print and Go
+  back buttons, and the offer picker's Not now button work as before. One more step of the same
+  kind is still to come.
 - **Browser tabs and bookmarks now show the site's icon.** A small evergreen square with the
   "r" of reciprocalaid.network in it, the same colours as the strip along the foot of a shared
   link's preview. Before, the tab showed a blank page.

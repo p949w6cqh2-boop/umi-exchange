@@ -8,6 +8,7 @@ import stat
 from pathlib import Path
 
 import environ
+from csp.constants import NONCE
 from django.core.exceptions import ImproperlyConfigured
 
 env = environ.Env()
@@ -227,23 +228,22 @@ if ENABLE_2FA:
 # prod-only policy is exactly what silently no-op'd before (untested until prod,
 # and it never emitted at all).
 #
-# script-src carries 'unsafe-inline' + 'unsafe-eval' because the app currently
-# needs them: several inline <script> blocks (the app-wide toast system in
-# base.html, htmx/alpine CDN fallbacks, tag pages) and Alpine.js, which
-# evaluates x-* expressions via the Function constructor. The original policy
-# ('self' + unpkg only) never emitted, so this incompatibility was invisible;
-# enforcing it verbatim blocks the toast system and breaks Alpine (verified in a
-# real browser). Loosening script-src to the app's reality lets the OTHER eight
-# directives (frame-ancestors, base-uri, form-action, default-src, …) actually
-# enforce and protect NOW. TIGHTENING script-src back to 'self'+unpkg is the
-# tracked hardening follow-up: externalize the inline scripts / add per-response
-# nonces (request.csp_nonce) and adopt Alpine's @alpinejs/csp build.
+# script-src, stage 1 of tightening it (option 303, 2026-12-12): 'unsafe-inline'
+# is gone. Each response gets its own nonce (django-csp adds it to the header only
+# when a page reads request.csp_nonce), every inline <script> carries it, and the
+# inline handlers and javascript: links became data- attributes that
+# static/js/actions.js answers. An injected <script> or onclick= no longer runs.
+# tests/test_csp_script_nonces.py holds that line: every inline script nonce'd,
+# no template with an inline handler.
+# Stage 2 is still owed: 'unsafe-eval' stays because Alpine.js evaluates x-*
+# expressions with the Function constructor, so injected HTML carrying Alpine
+# directives would still run. Alpine's @alpinejs/csp build removes that.
 CONTENT_SECURITY_POLICY = {
     "DIRECTIVES": {
         "default-src": ["'self'"],
-        # 'unsafe-inline' (inline <script> blocks) + 'unsafe-eval' (Alpine's
-        # Function()-based expression eval). Re-tighten via nonces — see above.
-        "script-src": ["'self'", "https://unpkg.com", "'unsafe-inline'", "'unsafe-eval'"],
+        # NONCE: inline <script> blocks. 'unsafe-eval': Alpine's Function()-based
+        # expression eval, until stage 2. unpkg: the integrity-pinned CDN fallback.
+        "script-src": ["'self'", NONCE, "https://unpkg.com", "'unsafe-eval'"],
         "style-src": ["'self'", "'unsafe-inline'"],  # Tailwind inline styles
         "img-src": ["'self'", "data:"],  # data: for inline QR codes
         "font-src": ["'self'"],
