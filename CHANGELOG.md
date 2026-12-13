@@ -5,6 +5,11 @@
 
 ## Unreleased
 
+- **The admin area asks for your authenticator code, and the site has one address.** Staff who
+  open the admin area now need the code from their authenticator app, the same second step the
+  sign-in page already offers; anyone without one is taken to set it up first.
+  www.reciprocalaid.network now forwards to reciprocalaid.network, and the sign-in pages' titles
+  name the site.
 - **A community's description now shows to its members.** What a coordinator writes in the
   community's Description box now appears at the top of the board and on the community's home
   page. Before, only coordinators could see it, in Settings.

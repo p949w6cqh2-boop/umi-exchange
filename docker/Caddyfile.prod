@@ -1,6 +1,8 @@
 # Production Caddyfile — reciprocalaid.network (live).
 # This reflects the deployed configuration (see docs/deploy/vps-runbook.md §5):
-#   - domain hardcoded (apex + www); certs auto-provisioned by Let's Encrypt
+#   - domain hardcoded; certs auto-provisioned by Let's Encrypt for both names
+#   - www forwards to the main address (308, path and query kept), so the site has one
+#     address (site scan 2026-12-12)
 #   - NO /static/* file_server: static is served by the app's WhiteNoise, and
 #     /srv/static is not mounted into the Caddy container (an old /static block
 #     404'd every asset)
@@ -8,7 +10,11 @@
 #     and Caddy errors trying to write it)
 #   - header_up X-Real-IP {remote_host}: load-bearing for Django's audit-log IP
 #     hashing + rate limiting; safe only while Caddy is the edge proxy.
-reciprocalaid.network, www.reciprocalaid.network {
+www.reciprocalaid.network {
+    redir https://reciprocalaid.network{uri} permanent
+}
+
+reciprocalaid.network {
     encode gzip zstd
 
     log {
