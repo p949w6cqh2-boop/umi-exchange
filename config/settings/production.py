@@ -92,6 +92,11 @@ USE_X_FORWARDED_PORT = True
 # system check passes.
 
 # ── Sentry (optional: only active if SENTRY_DSN is set) ──
+# The admin asks staff for a verified second factor (apps/accounts/admin_site.py). On unless the
+# environment says otherwise: ADMIN_REQUIRE_2FA=false in the droplet's .env is the way back in if
+# the authenticator is lost and its recovery codes with it.
+ADMIN_REQUIRE_2FA = env.bool("ADMIN_REQUIRE_2FA", default=True)  # noqa: F405
+
 # Options live in config/sentry.py, with the reasoning: send_default_pii=False on
 # its own does NOT mean "no PII" — request bodies and frame locals are sent by
 # default, and those are where decrypted casework narrative sits. Off in this
