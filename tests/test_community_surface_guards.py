@@ -6,6 +6,9 @@ Community-surface regressions (bug-hunt batch 4, #7 #18 #33 #35).
     parser entity-decodes back to a live quote before the handler compiles as
     JS — so a community named `'+alert(1)+'` is stored XSS against any member
     who clicks "Leave this community" (CSP carries 'unsafe-inline').
+    Since CSP stage 1 (option 303) the prompt is a data-confirm attribute that
+    static/js/actions.js hands to window.confirm() as a string: the name is data,
+    never compiled, and the guard checks it arrives as HTML-escaped text.
 #18 JoinCodeQRView authorised on role='admin' with no is_active=True, and
     leaving preserves the role. An admin who left kept serving the live join-code
     PNG — rotation by the remaining admin no longer locked them out.
@@ -36,26 +39,28 @@ def _client(member):
     return c
 
 
-def _onsubmit(body):
-    """The leave-form's onsubmit attribute, as the browser would receive it."""
-    match = re.search(r'onsubmit="([^"]*)"', body)
-    assert match, "the feed's leave form should carry an onsubmit confirm"
+def _confirm_prompt(body):
+    """The leave-form's data-confirm attribute, as the browser would receive it."""
+    match = re.search(r'data-confirm="([^"]*)"', body)
+    assert match, "the feed's leave form should carry a data-confirm prompt"
     return match.group(1)
 
 
 # ------------------------------------------------------------------------- #7
-def test_leave_confirm_escapes_community_name_for_javascript():
-    """A community name that breaks out of the JS string must land escaped for
-    the JS context, not merely HTML-escaped (&#x27; decodes back to a quote)."""
+def test_leave_confirm_carries_the_community_name_as_text_not_script():
+    """The name is data for window.confirm(), so a name built to break out of a
+    JavaScript string has nothing to break out of. It needs HTML escaping only:
+    the browser shows &#x27; as a quote, and JS escaping here would show the
+    member a literal \\u0027 instead."""
     community = CommunityFactory(name="'+alert(1)+'", slug="xss-community")
     member = MemberFactory(community=community, role="member")
 
     body = _client(member).get(reverse("community-feed", args=[community.slug])).content.decode()
-    attr = _onsubmit(body)
+    prompt = _confirm_prompt(body)
 
-    assert "alert(1)" in attr, "the name should still be shown to the member"
-    assert "&#x27;" not in attr, "an HTML entity decodes back to a live quote inside the handler"
-    assert "\\u0027" in attr, "the quote must be escaped for the JavaScript string"
+    assert "onsubmit=" not in body, "no inline handler: CSP refuses them since stage 1"
+    assert "&#x27;+alert(1)+&#x27;" in prompt, "the name, HTML-escaped, shown as written"
+    assert "\\u0027" not in prompt, "JS escaping would put a literal \\u0027 in the prompt"
 
 
 # ------------------------------------------------------------------------ #18

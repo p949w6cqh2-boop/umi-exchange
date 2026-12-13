@@ -1,0 +1,72 @@
+// Page actions that used to be inline onclick / onsubmit attributes. CSP stage 1 (option 303,
+// 2026-12-12) took 'unsafe-inline' out of script-src, and a browser then refuses every inline
+// handler and every javascript: link. One delegated listener per event covers the whole page,
+// including content htmx swaps in later (the offer picker).
+//
+//   data-confirm="..."   on a form: ask before it submits. On a button: ask before its click
+//                        does anything. Cancel stops the submit.
+//   data-action="print"  print the page.
+//   data-action="back"   go back a page; with no history to go back to, follow the link's href.
+//   data-action="clear-closest" data-target="<selector>"
+//                        empty the nearest enclosing element that matches the selector.
+//
+// Without JavaScript a confirm is skipped and the form posts, as before; the back link goes to
+// its href and the print button does nothing.
+(function () {
+  "use strict";
+
+  function refuse(event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  // Both listeners run in the capture phase, so a cancelled confirm stops the event before any
+  // listener on the element itself (htmx's included) sees it.
+  document.addEventListener(
+    "submit",
+    function (event) {
+      var form = event.target;
+      var message = form && form.getAttribute ? form.getAttribute("data-confirm") : null;
+      if (message && !window.confirm(message)) refuse(event);
+    },
+    true
+  );
+
+  document.addEventListener(
+    "click",
+    function (event) {
+      var start = event.target;
+      var el = start && start.closest ? start.closest("[data-confirm], [data-action]") : null;
+      // A form's own data-confirm is asked on submit, above, not on every click inside it.
+      if (!el || el.tagName === "FORM") return;
+
+      var message = el.getAttribute("data-confirm");
+      if (message && !window.confirm(message)) {
+        refuse(event);
+        return;
+      }
+
+      var box;
+      switch (el.getAttribute("data-action")) {
+        case "print":
+          event.preventDefault();
+          window.print();
+          break;
+        case "back":
+          // A modified click (a new tab or window) keeps the link's ordinary meaning.
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) break;
+          if (window.history.length > 1) {
+            event.preventDefault();
+            window.history.back();
+          }
+          break;
+        case "clear-closest":
+          event.preventDefault();
+          box = el.closest(el.getAttribute("data-target"));
+          if (box) box.textContent = "";
+          break;
+      }
+    },
+    true
+  );
+})();
