@@ -50,7 +50,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Remove resolved item from queue list
 document.body.addEventListener("queueItemResolved", function(e) {
   var id = e.detail && e.detail.id;

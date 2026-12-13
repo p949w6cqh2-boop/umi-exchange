@@ -136,7 +136,9 @@ def test_wrong_code_and_unknown_user_get_the_same_answer():
     issue(user, PURPOSE)
     wrong = Client().post(reverse("recovery-code-redeem"), {"username": "agnes", "code": "AAAA-BBBB-CCCC"})
     nobody = Client().post(reverse("recovery-code-redeem"), {"username": "nobody-here", "code": "AAAA-BBBB-CCCC"})
-    strip = lambda r: re.sub(r'name="csrfmiddlewaretoken" value="[^"]+"', "", r.content.decode())  # noqa: E731
+    # The CSRF token and the CSP nonce differ on every response by design; the rest must match.
+    per_response = r'name="csrfmiddlewaretoken" value="[^"]+"|nonce="[^"]+"'
+    strip = lambda r: re.sub(per_response, "", r.content.decode())  # noqa: E731
     assert strip(wrong).replace("agnes", "X") == strip(nobody).replace("nobody-here", "X")
     assert "/auth/password/reset/" not in strip(wrong)
 
