@@ -1,8 +1,9 @@
 # Production Caddyfile — reciprocalaid.network (live).
 # This reflects the deployed configuration (see docs/deploy/vps-runbook.md §5):
 #   - domain hardcoded; certs auto-provisioned by Let's Encrypt for both names
-#   - www forwards to the main address (308, path and query kept), so the site has one
-#     address (site scan 2026-12-12)
+#   - www forwards to the main address with a 301 (Caddy's `permanent`; a 308 would
+#     need the code written out), path and query kept, so the site has one address
+#     (site scan 2026-12-12)
 #   - NO /static/* file_server: static is served by the app's WhiteNoise, and
 #     /srv/static is not mounted into the Caddy container (an old /static block
 #     404'd every asset)

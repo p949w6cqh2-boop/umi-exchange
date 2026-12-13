@@ -378,6 +378,10 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {"staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}}
+# WhiteNoise serves this folder's files at the site root: /favicon.ico (option 302), which
+# browsers and tools ask for by that fixed name. Only fixed-name files belong here; they get no
+# hashed names and no long cache, so everything else stays in static/.
+WHITENOISE_ROOT = BASE_DIR / "root_files"
 
 # ── Email ─────────────────────────────────────────────
 # Console backend for dev; set EMAIL_BACKEND to django.core.mail.backends.smtp.EmailBackend
