@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **A community's description now shows to its members.** What a coordinator writes in the
+  community's Description box now appears at the top of the board and on the community's home
+  page. Before, only coordinators could see it, in Settings.
 - **A join link now keeps its code while you sign up.** If you scan a community's QR code or open
   its join link before you have an account, the code waits for you: sign up, confirm your email on
   the same phone or computer, and the join page has it filled in. Before, the code got lost along
