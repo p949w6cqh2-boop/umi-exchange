@@ -4,8 +4,13 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
+from apps.accounts.admin_site import UMIAdminSite
 from apps.accounts.views import StaffUnlockView
 from apps.communities.views import LandingView, SecurityTxtView
+
+# The admin asks staff for a verified second factor when ADMIN_REQUIRE_2FA is on (site scan
+# 2026-12-12). Swapping the class keeps every admin.site.register() call working unchanged.
+admin.site.__class__ = UMIAdminSite
 
 urlpatterns = [
     path("admin/", admin.site.urls),
