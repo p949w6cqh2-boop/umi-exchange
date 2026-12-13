@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **Browser tabs and bookmarks now show the site's icon.** A small evergreen square with the
+  "r" of reciprocalaid.network in it, the same colours as the strip along the foot of a shared
+  link's preview. Before, the tab showed a blank page.
 - **The admin area asks for your authenticator code, and the site has one address.** Staff who
   open the admin area now need the code from their authenticator app, the same second step the
   sign-in page already offers; anyone without one is taken to set it up first.
