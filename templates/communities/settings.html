@@ -41,7 +41,7 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="regenerate_join_code">
         <button type="submit" class="text-sm text-amber-800 hover:text-amber-900 min-h-[44px]"
-                onclick="return confirm('The old join code and QR stop working right away. Continue?')">
+                data-confirm="The old join code and QR stop working right away. Continue?">
           Regenerate Join Code
         </button>
       </form>

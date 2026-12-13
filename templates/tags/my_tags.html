@@ -178,7 +178,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 // Remove tag row from DOM after successful HTMX remove
 document.body.addEventListener("tagRemoved", function(e) {
   var id = e.detail && e.detail.id;

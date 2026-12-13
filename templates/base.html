@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script>document.documentElement.classList.add("js");</script>
+  <script nonce="{{ request.csp_nonce }}">document.documentElement.classList.add("js");</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ community.name|default:"Reciprocal Aid Network" }}{% endblock %}</title>
@@ -58,13 +58,16 @@
   </style>
   {% comment %}
     Self-hosted first; unpkg only if the local file genuinely fails to load.
-    The fallback is an onerror handler, NOT an inline `window.htmx || document.write(...)`
-    check: with `defer` the local script has not executed by the time an inline script
-    runs during parsing, so that check saw `undefined` every single time and fetched the
-    CDN copy on EVERY page load. On a managed network that blocks unpkg (common in
-    corporate and parish-office filtering) that produced a failed request and a console
-    error on every view, while the local copy was already doing the job.
-    onerror fires only on real failure, so the normal path touches no third party.
+    The fallback answers the local <script>'s own error event, NOT an inline
+    `window.htmx || document.write(...)` check: with `defer` the local script has not executed
+    by the time an inline script runs during parsing, so that check saw `undefined` every
+    single time and fetched the CDN copy on EVERY page load. On a managed network that blocks
+    unpkg (common in corporate and parish-office filtering) that produced a failed request and
+    a console error on every view, while the local copy was already doing the job.
+    The error event fires only on real failure, so the normal path touches no third party.
+    It was an onerror attribute on each tag until CSP stage 1 (option 303), which blocks inline
+    handlers: now one nonce'd listener catches the event in the capture phase (a script's error
+    does not bubble), and each tag names its own fallback in data- attributes.
 
     The fallback carries Subresource Integrity. This board handles vulnerable people's
     data; a CDN script with no integrity check means a compromised unpkg could run
@@ -73,11 +76,27 @@
     the exact versions below and MUST be recomputed if either version is bumped:
       curl -sSL <url> | openssl dgst -sha384 -binary | openssl base64 -A
   {% endcomment %}
+  <script nonce="{{ request.csp_nonce }}">
+    window.addEventListener("error", function (event) {
+      var tag = event.target;
+      if (!tag || tag.tagName !== "SCRIPT" || !tag.dataset.fallbackSrc || tag.dataset.fellBack) return;
+      tag.dataset.fellBack = "yes";
+      var copy = document.createElement("script");
+      copy.src = tag.dataset.fallbackSrc;
+      copy.integrity = tag.dataset.fallbackIntegrity;
+      copy.crossOrigin = "anonymous";
+      copy.defer = true;
+      document.head.appendChild(copy);
+    }, true);
+  </script>
   <script src="{% static 'js/htmx.min.js' %}" defer
-    onerror="this.onerror=null;var s=document.createElement('script');s.src='https://unpkg.com/htmx.org@1.9.11';s.integrity='sha384-0gxUXCCR8yv9FM2b+U3FDbsKthCI66oH5IA9fHppQq9DDMHuMauqq1ZHBpJxQ0J0';s.crossOrigin='anonymous';s.defer=true;document.head.appendChild(s);"></script>
+    data-fallback-src="https://unpkg.com/htmx.org@1.9.11"
+    data-fallback-integrity="sha384-0gxUXCCR8yv9FM2b+U3FDbsKthCI66oH5IA9fHppQq9DDMHuMauqq1ZHBpJxQ0J0"></script>
   <script src="{% static 'js/alpine.min.js' %}" defer
-    onerror="this.onerror=null;var s=document.createElement('script');s.src='https://unpkg.com/alpinejs@3.13.5/dist/cdn.min.js';s.integrity='sha384-BxpSbjbDhVKwnC1UfcjsNEuMuxg4af5IXOaSi1Iq5rASQ/9a7uslhEXbP9UI/fXo';s.crossOrigin='anonymous';s.defer=true;document.head.appendChild(s);"></script>
+    data-fallback-src="https://unpkg.com/alpinejs@3.13.5/dist/cdn.min.js"
+    data-fallback-integrity="sha384-BxpSbjbDhVKwnC1UfcjsNEuMuxg4af5IXOaSi1Iq5rASQ/9a7uslhEXbP9UI/fXo"></script>
   <script src="{% static 'js/password-toggle.js' %}" defer></script>
+  <script src="{% static 'js/actions.js' %}" defer></script>
 </head>
 <body class="font-sans text-base min-h-screen flex flex-col">
   <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 bg-[var(--umi-primary)] text-white px-4 py-2 rounded z-50">Skip to content</a>
@@ -203,7 +222,7 @@
      click to dismiss (slide out). Fed by HTMX `showToast` HX-Triggers and by
      server-rendered Django messages.{% endcomment %}
   <div id="umi-toasts" aria-live="polite" aria-atomic="false"></div>
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     // Scroll reveals: [data-rise] elements fade up as they enter view. The
     // hidden state lives in CSS gated on .js, so this only ever ADDS the
     // reveal — it never hides. A load-time failsafe reveals anything an
@@ -231,7 +250,7 @@
       window.addEventListener("load", function () { setTimeout(revealAll, 1200); });
     })();
   </script>
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     (function () {
       function styleFor(type) {
         if (type === "success") return "bg-white border border-[var(--umi-border)] text-parish-ink shadow-lift border-l-4 !border-l-[var(--umi-primary)]";

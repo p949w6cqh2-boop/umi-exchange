@@ -8,7 +8,7 @@
     should, ask a coordinator and they can sort it out.</p>
   <div class="flex items-center justify-center gap-4">
     <a href="{% url 'landing' %}" class="btn-primary">Go home</a>
-    <a href="javascript:history.back()" class="btn-secondary">Go back</a>
+    <a href="{% url 'landing' %}" data-action="back" class="btn-secondary">Go back</a>
   </div>
 </div>
 {% endblock %}
