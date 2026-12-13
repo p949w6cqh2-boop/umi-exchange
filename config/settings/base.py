@@ -430,6 +430,12 @@ GEO_REGION_LABEL = env("GEO_REGION_LABEL", default="")  # e.g. "the United State
 GEO_GATED_PATHS = ("/auth/register/",)
 GEO_GATE_ADMIN = env.bool("GEO_GATE_ADMIN", default=False)  # opt-in: can lock a travelling admin out
 
+# ── Admin second factor ───────────────────────────────
+# The admin needs a session that passed the second factor (apps/accounts/admin_site.py; site
+# scan 2026-12-12). Off here, so development and the test suite keep a plain admin; production
+# turns it on (config/settings/production.py).
+ADMIN_REQUIRE_2FA = env.bool("ADMIN_REQUIRE_2FA", default=False)
+
 # ── Health Check ──────────────────────────────────────
 HEALTH_CHECK_TOKEN = env("HEALTH_CHECK_TOKEN", default="")
 # The commit the image was built from (docker build --build-arg GIT_SHA=...); /health/ reports it.
