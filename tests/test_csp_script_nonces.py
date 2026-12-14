@@ -76,7 +76,7 @@ def test_every_inline_script_in_the_templates_asks_for_the_nonce():
 
 def test_the_cdn_fallback_scripts_say_where_to_fall_back_to():
     base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
-    for local in ("js/htmx.min.js", "js/alpine.min.js"):
+    for local in ("js/htmx.min.js", "js/alpine-csp.min.js"):
         tag = next(t for t in TAG.findall(base) if local in t)
         assert 'data-fallback-src="https://unpkg.com/' in tag, tag
         assert 'data-fallback-integrity="sha384-' in tag, tag

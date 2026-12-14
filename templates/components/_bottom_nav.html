@@ -21,15 +21,15 @@
   </a>
 
   {# Elevated primary action — opens a small ask/offer sheet #}
-  <div class="umi-bottomnav__post" x-data="{ open: false }">
-    <div x-show="open" x-cloak @click.away="open = false" class="umi-bottomnav__sheet">
+  <div class="umi-bottomnav__post" x-data="disclosure">
+    <div x-show="open" x-cloak @click.away="close" class="umi-bottomnav__sheet">
       <a href="{% url 'need-create' nav_slug %}" class="btn-primary text-sm w-full justify-center">Post an ask</a>
       <a href="{% url 'offer-create' nav_slug %}" class="btn-secondary text-sm w-full justify-center bg-white">Offer something</a>
     </div>
-    <button type="button" @click="open = !open"
-            class="umi-bottomnav__fab" x-bind:aria-expanded="open ? 'true' : 'false'" aria-label="Post an ask or an offer">
+    <button type="button" @click="toggle"
+            class="umi-bottomnav__fab" x-bind:aria-expanded="ariaExpanded" aria-label="Post an ask or an offer">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"
-           class="transition-transform duration-200" x-bind:class="open ? 'rotate-45' : ''"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+           class="transition-transform duration-200" x-bind:class="iconClass"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
     </button>
   </div>
 

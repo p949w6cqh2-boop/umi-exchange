@@ -58,18 +58,18 @@
 
           {# Request verification (self_claimed or rejected, coordinator/admin tiers only) #}
           {% if mt.status == "self_claimed" and mt.tag.tier != "self_serve" %}
-          <div x-data="{ open: false }" class="relative">
-            <button @click="open = !open"
+          <div x-data="disclosure" class="relative">
+            <button @click="toggle"
                     class="text-xs text-[var(--umi-primary)] hover:underline min-h-[36px] px-2"
-                    aria-expanded="false" :aria-expanded="open.toString()">
+                    aria-expanded="false" :aria-expanded="ariaExpanded">
               Request verification
             </button>
-            <div x-show="open" x-cloak @click.away="open = false"
+            <div x-show="open" x-cloak @click.away="close"
                  class="absolute right-0 top-10 z-20 w-72 bg-white rounded-xl shadow-lg border border-[var(--umi-border)] p-4">
               <p class="text-sm font-medium text-parish-ink mb-2">Submit for verification</p>
               <form hx-post="{% url 'tags:request-verify' slug=community.slug pk=mt.id %}"
                     hx-swap="none"
-                    @htmx:after-request="open = false">
+                    @htmx:after-request="close">
                 {% csrf_token %}
                 <div class="mb-3">
                   {{ request_verify_form.evidence_note }}
@@ -83,12 +83,12 @@
 
           {# Re-request after rejection #}
           {% if mt.status == "rejected" and mt.tag.tier != "self_serve" %}
-          <div x-data="{ open: false }" class="relative">
-            <button @click="open = !open"
+          <div x-data="disclosure" class="relative">
+            <button @click="toggle"
                     class="text-xs text-[var(--umi-primary)] hover:underline min-h-[36px] px-2">
               Re-submit
             </button>
-            <div x-show="open" x-cloak @click.away="open = false"
+            <div x-show="open" x-cloak @click.away="close"
                  class="absolute right-0 top-10 z-20 w-72 bg-white rounded-xl shadow-lg border border-[var(--umi-border)] p-4">
               <p class="text-sm font-medium text-parish-ink mb-2">Re-submit for verification</p>
               {% if mt.rejection_reason %}
@@ -96,7 +96,7 @@
               {% endif %}
               <form hx-post="{% url 'tags:request-verify' slug=community.slug pk=mt.id %}"
                     hx-swap="none"
-                    @htmx:after-request="open = false">
+                    @htmx:after-request="close">
                 {% csrf_token %}
                 <div class="mb-3">{{ request_verify_form.evidence_note }}</div>
                 <button type="submit" class="btn-primary w-full text-sm py-2">Re-submit</button>
@@ -133,10 +133,10 @@
   {% if claim_form.fields.tag.queryset.exists %}
   <section aria-label="Add a tag">
     <div class="umi-card p-5"
-         x-data="{ open: false }">
-      <button @click="open = !open"
+         x-data="disclosure">
+      <button @click="toggle"
               class="flex items-center gap-2 text-[var(--umi-primary)] font-medium text-sm min-h-[44px]"
-              :aria-expanded="open.toString()">
+              :aria-expanded="ariaExpanded">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
         </svg>
@@ -146,7 +146,7 @@
       <div x-show="open" x-cloak class="mt-4">
         <form hx-post="{% url 'tags:claim' slug=community.slug %}"
               hx-swap="none"
-              @htmx:after-request="if(event.detail.successful){ open = false; location.reload(); }">
+              @htmx:after-request="closeAndReloadOnSuccess">
           {% csrf_token %}
           <div class="space-y-4">
             <div>
