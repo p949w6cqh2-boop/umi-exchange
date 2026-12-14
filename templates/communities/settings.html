@@ -14,15 +14,15 @@
 
   {# Join Code + QR — FIX: clipboard via Alpine.js data binding, not inline onclick #}
   <div class="umi-card"
-       x-data="{ copied: false, code: '{{ community.join_code|escapejs }}' }">
+       x-data="copyCode" data-code="{{ community.join_code }}">
     <h2 class="font-serif text-lg font-semibold text-parish-ink">Join Code</h2>
     <div class="mt-4 flex items-center gap-4">
       <code class="text-2xl font-mono tracking-[0.3em] bg-parish-soft px-4 py-2 rounded-lg select-all"
             x-text="code"></code>
-      <button @click="navigator.clipboard.writeText(code); copied = true; setTimeout(() => copied = false, 2000)"
+      <button @click="copy"
               class="text-sm text-umi-primary hover:text-umi-primary-hover min-h-[44px]"
-              :aria-label="copied ? 'Copied!' : 'Copy join code'">
-        <span x-show="!copied">Copy code</span>
+              :aria-label="ariaLabel">
+        <span x-show="notCopied">Copy code</span>
         <span x-show="copied" x-cloak class="text-emerald-600">Copied</span>
       </button>
     </div>
@@ -87,7 +87,11 @@
     without it.
   {% endcomment %}
   <form method="post" class="umi-card"
-        x-data="{ custom: {{ theme_custom|yesno:'true,false' }}, pp: '{{ current_preset.primary }}', pa: '{{ current_preset.accent }}', mp: '{{ theme_custom.primary|default:current_preset.primary }}', ma: '{{ theme_custom.accent|default:current_preset.accent }}' }">
+        x-data="themePicker"
+        data-custom="{{ theme_custom|yesno:'true,false' }}"
+        data-preset-primary="{{ current_preset.primary }}" data-preset-accent="{{ current_preset.accent }}"
+        data-custom-primary="{{ theme_custom.primary|default:current_preset.primary }}"
+        data-custom-accent="{{ theme_custom.accent|default:current_preset.accent }}">
     {% csrf_token %}
     <input type="hidden" name="action" value="set_theme">
     <h2 class="text-lg text-parish-ink">Appearance</h2>
@@ -98,7 +102,7 @@
       <label class="cursor-pointer rounded-lg border p-3 flex items-center gap-3 min-h-[44px] has-[:checked]:ring-2 has-[:checked]:ring-[var(--umi-primary)]"
              style="border-color:{{ t.border }}; background:{{ t.bg }};">
         <input type="radio" name="theme" value="{{ key }}" class="sr-only" data-primary="{{ t.primary }}" data-accent="{{ t.accent }}"
-               @change="pp = $el.dataset.primary; pa = $el.dataset.accent" {% if key == current_theme %}checked{% endif %}>
+               @change="pickPreset" {% if key == current_theme %}checked{% endif %}>
         <span class="inline-flex gap-1" aria-hidden="true">
           <span class="w-7 h-7 rounded-full" style="background:{{ t.primary }}"></span>
           <span class="w-7 h-7 rounded-full" style="background:{{ t.accent }}"></span>
@@ -109,24 +113,24 @@
     </div>
 
     <label class="flex items-center gap-3 mt-4 min-h-[44px] cursor-pointer">
-      <input type="checkbox" name="use_custom" x-model="custom" class="w-5 h-5" {% if theme_custom %}checked{% endif %}>
+      <input type="checkbox" name="use_custom" @change="setCustom" class="w-5 h-5" {% if theme_custom %}checked{% endif %}>
       <span class="text-sm text-parish-ink">Use my own colours instead</span>
     </label>
     <div class="mt-2 flex flex-wrap items-end gap-4" x-show="custom">
       <div>
         <label for="custom_primary" class="block text-sm text-parish-ink/70 mb-1">Buttons and links</label>
         <input type="color" id="custom_primary" name="custom_primary" value="{{ theme_custom.primary|default:current_preset.primary }}"
-               @input="mp = $el.value" class="h-11 w-16 rounded border border-parish-border">
+               @input="setCustomPrimary" class="h-11 w-16 rounded border border-parish-border">
       </div>
       <div>
         <label for="custom_accent" class="block text-sm text-parish-ink/70 mb-1">Offer edges</label>
         <input type="color" id="custom_accent" name="custom_accent" value="{{ theme_custom.accent|default:current_preset.accent }}"
-               @input="ma = $el.value" class="h-11 w-16 rounded border border-parish-border">
+               @input="setCustomAccent" class="h-11 w-16 rounded border border-parish-border">
       </div>
     </div>
 
     <div class="mt-4 rounded-xl border border-[var(--umi-border)] p-4" data-theme-preview
-         :style="`--umi-primary: ${custom ? mp : pp}; --umi-accent: ${custom ? ma : pa}`">
+         :style="previewStyle">
       <p class="text-xs text-parish-ink/70">How it looks</p>
       <div class="mt-2 flex flex-wrap items-center gap-4" aria-hidden="true">
         <span class="btn-primary pointer-events-none">Post a need</span>
@@ -167,10 +171,10 @@
                   placeholder="A parish board for asking and answering, quietly.">{{ identity.signin_blurb }}</textarea>
         <p class="text-xs text-parish-ink/70 mt-1">Shows to visitors who aren't members yet, on your community's public front page.{% if community.visibility == 'private' %} Your community is private, so nobody sees it yet.{% endif %}</p>
       </div>
-      <div x-data="{ preview: '{{ scene_preview.hub|escapejs }}' }">
+      <div x-data="scenePreview" data-preview="{{ scene_preview.hub }}">
         <label for="id_scene_hub" class="umi-label">Home page picture</label>
         <select id="id_scene_hub" name="scene_hub" class="umi-input min-h-[44px]"
-                @change="preview = $el.selectedOptions[0].dataset.preview">
+                @change="pick">
           <option value="" data-preview="{% static 'img/scenes/well.webp' %}">The well (the default)</option>
           {% for opt in scene_options %}{% if opt.slug != "well" %}
           <option value="{{ opt.slug }}" data-preview="{{ opt.preview }}" {% if identity.scene_choices.hub == opt.slug %}selected{% endif %}>{{ opt.label }}</option>
@@ -180,17 +184,17 @@
              class="mt-2 w-40 h-auto rounded-lg border border-[var(--umi-border)]" width="160" height="118" loading="lazy" decoding="async">
         <p class="text-xs text-parish-ink/70 mt-1">Shows beside the greeting at the top of your community's home page.</p>
       </div>
-      <div x-data="{ preview: '{{ scene_preview.landing|escapejs }}' }">
+      <div x-data="scenePreview" data-preview="{{ scene_preview.landing }}">
         <label for="id_scene_landing" class="umi-label">Front page picture</label>
         <select id="id_scene_landing" name="scene_landing" class="umi-input min-h-[44px]"
-                @change="preview = $el.selectedOptions[0].dataset.preview">
+                @change="pick">
           <option value="" data-preview="">No picture (the default)</option>
           {% for opt in scene_options %}
           <option value="{{ opt.slug }}" data-preview="{{ opt.preview }}" {% if identity.scene_choices.landing == opt.slug %}selected{% endif %}>{{ opt.label }}</option>
           {% endfor %}
         </select>
         <img data-scene-preview="landing" {% if scene_preview.landing %}src="{{ scene_preview.landing }}"{% else %}hidden{% endif %}
-             :src="preview" :hidden="!preview" alt=""
+             :src="preview" :hidden="noPreview" alt=""
              class="mt-2 w-40 h-auto rounded-lg border border-[var(--umi-border)]" width="160" height="118" loading="lazy" decoding="async">
         <p class="text-xs text-parish-ink/70 mt-1">Shows to visitors on your public front page.{% if community.visibility == 'private' %} Your community is private, so nobody sees it yet.{% endif %}</p>
       </div>

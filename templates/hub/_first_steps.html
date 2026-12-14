@@ -6,15 +6,15 @@
 {% if first_steps %}
 <section class="umi-card umi-rise p-5 sm:p-6"
          aria-labelledby="hub-first-steps-h"
-         x-data="{ dismissed: localStorage.getItem('umi:first-steps:{{ community.slug }}') === '1' }"
-         x-show="!dismissed" x-cloak>
+         x-data="firstSteps" data-slug="{{ community.slug }}"
+         x-show="visible" x-cloak>
   <div class="flex items-start justify-between gap-4">
     <div>
       <h2 id="hub-first-steps-h" class="umi-h2">Your first steps</h2>
       <p class="text-sm text-parish-ink/70 mt-1">Three moves and you'll have met a neighbour. That's the whole point.</p>
     </div>
     <button class="text-sm text-parish-ink/70 hover:text-parish-ink min-h-[44px] px-2 focus-ring rounded-lg shrink-0"
-            @click="dismissed = true; localStorage.setItem('umi:first-steps:{{ community.slug }}', '1')">
+            @click="dismiss">
       I'll explore on my own
     </button>
   </div>

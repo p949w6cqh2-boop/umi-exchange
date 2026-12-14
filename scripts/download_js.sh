@@ -9,8 +9,10 @@ mkdir -p "$JS_DIR"
 echo "Downloading htmx 1.9.11..."
 curl -sL "https://unpkg.com/htmx.org@1.9.11/dist/htmx.min.js" -o "$JS_DIR/htmx.min.js"
 
-echo "Downloading Alpine.js 3.13.5..."
-curl -sL "https://unpkg.com/alpinejs@3.13.5/dist/cdn.min.js" -o "$JS_DIR/alpine.min.js"
+# Alpine's CSP build, not the standard one: the standard build compiles expressions with the
+# Function constructor, which the site's script-src refuses (CSP stage 2, option 303).
+echo "Downloading Alpine.js 3.13.5 (CSP build)..."
+curl -sL "https://unpkg.com/@alpinejs/csp@3.13.5/dist/cdn.min.js" -o "$JS_DIR/alpine-csp.min.js"
 
 echo "Done. Files:"
 ls -lh "$JS_DIR"/*.js

@@ -92,9 +92,15 @@
   <script src="{% static 'js/htmx.min.js' %}" defer
     data-fallback-src="https://unpkg.com/htmx.org@1.9.11"
     data-fallback-integrity="sha384-0gxUXCCR8yv9FM2b+U3FDbsKthCI66oH5IA9fHppQq9DDMHuMauqq1ZHBpJxQ0J0"></script>
-  <script src="{% static 'js/alpine.min.js' %}" defer
-    data-fallback-src="https://unpkg.com/alpinejs@3.13.5/dist/cdn.min.js"
-    data-fallback-integrity="sha384-BxpSbjbDhVKwnC1UfcjsNEuMuxg4af5IXOaSi1Iq5rASQ/9a7uslhEXbP9UI/fXo"></script>
+  {% comment %}
+    Alpine's CSP build (CSP stage 2, option 303): it reads each directive as one name and never
+    compiles code, so script-src refuses 'unsafe-eval'. The components it names are registered in
+    alpine-components.js, which must run first (deferred scripts run in order).
+  {% endcomment %}
+  <script src="{% static 'js/alpine-components.js' %}" defer></script>
+  <script src="{% static 'js/alpine-csp.min.js' %}" defer
+    data-fallback-src="https://unpkg.com/@alpinejs/csp@3.13.5/dist/cdn.min.js"
+    data-fallback-integrity="sha384-wfbZXVysLM94lbXWxD/5B9Ra+UOJEStm4vBKyQsM8SRhLNmWyoP0WzGd3GQY041c"></script>
   <script src="{% static 'js/password-toggle.js' %}" defer></script>
   <script src="{% static 'js/actions.js' %}" defer></script>
 </head>
@@ -138,21 +144,21 @@
           <a href="{% url 'account-settings' %}" class="text-parish-ink/70 hover:text-parish-ink min-h-[44px] flex items-center" aria-label="Account settings">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
           </a>
-          <form method="post" action="{% url 'logout' %}" x-data="{ confirming: false }" class="flex items-center">
+          <form method="post" action="{% url 'logout' %}" x-data="confirmDialog" class="flex items-center">
             {% csrf_token %}
-            <button type="button" @click="confirming = true"
+            <button type="button" @click="show"
                     class="text-parish-ink/70 hover:text-red-600 min-h-[44px] flex items-center transition-colors"
                     aria-label="Sign out" title="Sign out">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
               </svg>
             </button>
-            <div x-show="confirming" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
-              <div class="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6" @click.away="confirming = false">
+            <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+              <div class="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6" @click.away="hide">
                 <h3 class="text-lg font-semibold text-parish-ink">Sign out?</h3>
                 <p class="text-sm text-parish-ink/70 mt-2">Are you sure you want to sign out of the Reciprocal Aid Network?</p>
                 <div class="flex gap-3 mt-6 justify-end">
-                  <button type="button" @click="confirming = false" class="btn-secondary text-sm">Cancel</button>
+                  <button type="button" @click="hide" class="btn-secondary text-sm">Cancel</button>
                   <button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-sm font-medium px-4 py-2 rounded-lg min-h-[44px] transition-colors">Yes, Sign Out</button>
                 </div>
               </div>
