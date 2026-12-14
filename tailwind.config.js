@@ -1,6 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ["./templates/**/*.html", "./apps/**/*.py"],
+  // alpine-components.js returns class names (the count's red, the post button's turn) since CSP stage 2.
+  content: ["./templates/**/*.html", "./apps/**/*.py", "./static/js/alpine-components.js"],
   theme: {
     extend: {
       fontFamily: {

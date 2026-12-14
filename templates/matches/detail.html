@@ -54,13 +54,13 @@
   {% endif %}
   <div class="flex gap-3 mt-6">
     <form method="post" action="{% url 'match-update' community.slug match.id %}"
-          x-data="{ confirm: false }">
+          x-data="confirmDialog">
       {% csrf_token %}
       <input type="hidden" name="status" value="accepted">
-      <button type="button" @click="confirm = true" class="btn-primary">Accept match</button>
+      <button type="button" @click="show" class="btn-primary">Accept match</button>
       {# Confirmation dialog #}
-      <div x-show="confirm" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="confirm = false">
+      <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
           <h3 class="font-serif text-lg font-semibold text-parish-ink">Accept this match?</h3>
           <p class="text-base text-parish-ink/70 mt-2">Your contact details are shared once you have both said yes, with the two of you and your coordinator.</p>
           {# Gate item 5: the limits are stated BEFORE contact is exchanged, not after. #}
@@ -69,7 +69,7 @@
             guarantee anyone's safety. Use the judgement you would with any neighbour you had just
             met. <a href="{% url 'terms' %}" class="underline decoration-1 underline-offset-2 hover:text-parish-ink">What this is</a>.</p>
           <div class="flex gap-3 mt-6 justify-end">
-            <button type="button" @click="confirm = false" class="btn-secondary text-sm">Cancel</button>
+            <button type="button" @click="hide" class="btn-secondary text-sm">Cancel</button>
             <button type="submit" class="btn-primary text-sm">Yes, Accept</button>
           </div>
         </div>
