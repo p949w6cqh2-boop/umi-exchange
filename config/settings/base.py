@@ -235,15 +235,17 @@ if ENABLE_2FA:
 # static/js/actions.js answers. An injected <script> or onclick= no longer runs.
 # tests/test_csp_script_nonces.py holds that line: every inline script nonce'd,
 # no template with an inline handler.
-# Stage 2 is still owed: 'unsafe-eval' stays because Alpine.js evaluates x-*
-# expressions with the Function constructor, so injected HTML carrying Alpine
-# directives would still run. Alpine's @alpinejs/csp build removes that.
+# Stage 2 (option 303, 2026-12-14): 'unsafe-eval' is gone too. The standard
+# Alpine build compiled every x-* expression with the Function constructor, so
+# injected HTML carrying Alpine directives would run. Alpine's CSP build
+# (static/js/alpine-csp.min.js) reads each expression as one name in a component
+# registered in static/js/alpine-components.js; tests/test_csp_alpine_build.py
+# holds that line.
 CONTENT_SECURITY_POLICY = {
     "DIRECTIVES": {
         "default-src": ["'self'"],
-        # NONCE: inline <script> blocks. 'unsafe-eval': Alpine's Function()-based
-        # expression eval, until stage 2. unpkg: the integrity-pinned CDN fallback.
-        "script-src": ["'self'", NONCE, "https://unpkg.com", "'unsafe-eval'"],
+        # NONCE: inline <script> blocks. unpkg: the integrity-pinned CDN fallback.
+        "script-src": ["'self'", NONCE, "https://unpkg.com"],
         "style-src": ["'self'", "'unsafe-inline'"],  # Tailwind inline styles
         "img-src": ["'self'", "data:"],  # data: for inline QR codes
         "font-src": ["'self'"],

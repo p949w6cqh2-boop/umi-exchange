@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **The second step against that kind of attack is in.** The menus, confirm prompts, copy
+  buttons and colour picker now run on a version of their toolkit that never turns text on a page
+  into code, so browsers can refuse that outright. They all work as before. One fix came with it:
+  the letter count under a new ask's title now counts as you type. Before, it sat at 0/200.
 - **Pages now block one common kind of attack.** Browsers are told to run only the scripts the
   site itself put on each page, each marked with a code that changes on every visit, so a script
   or click handler slipped into a page's text no longer runs. Confirm prompts, the Print and Go

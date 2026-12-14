@@ -31,10 +31,10 @@
     </fieldset>
 
     {# Title #}
-    <div x-data="{ count: 0 }">
+    <div x-data="charCount">
       <label for="id_title" class="umi-label">What do you need? *</label>
       {{ form.title }}
-      <span class="text-sm text-right block mt-1" :class="count > 200 ? 'text-red-500' : 'text-parish-ink/70'" x-text="count + '/200'" x-init="count = $refs.title ? $refs.title.value.length : 0"></span>
+      <span class="text-sm text-right block mt-1" :class="countClass" x-text="countText"></span>
       {% if form.title.errors %}<p class="text-sm text-red-600 mt-1">{{ form.title.errors.0 }}</p>{% endif %}
     </div>
 
