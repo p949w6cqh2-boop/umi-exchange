@@ -10,7 +10,9 @@ from types import SimpleNamespace
 import pytest
 from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
+from django.urls import reverse
 
+from apps.offers.models import Offer
 from apps.tags.models import MemberTag, Tag
 from tests.conftest import CategoryFactory, CommunityFactory, MemberFactory
 
@@ -85,3 +87,40 @@ def test_a_tag_from_another_community_is_refused(w):
 def test_a_required_tag_cannot_be_deleted(w):
     with pytest.raises(ProtectedError):
         w.tag.delete()
+
+
+# ── Task 2: the offer form ───────────────────────────────────────────
+
+
+def _offer(client, w, member, category):
+    client.force_login(member.user)
+    return client.post(
+        reverse("offer-create", args=[w.c.slug]),
+        {"category": str(category.id), "title": "Can help", "description": "", "contact_pref": "in_app"},
+    )
+
+
+def test_an_untagged_member_cannot_offer_in_a_gated_category(client, w):
+    resp = _offer(client, w, w.helper, w.gated)
+    assert resp.status_code == 200
+    assert REFUSAL in resp.content.decode()
+    assert not Offer.objects.filter(offerer=w.helper).exists()
+
+
+def test_a_pending_tag_cannot_offer_in_a_gated_category(client, w):
+    _tag(w.helper, w.tag, "pending")
+    _offer(client, w, w.helper, w.gated)
+    assert not Offer.objects.filter(offerer=w.helper).exists()
+
+
+def test_a_verified_member_can_offer_in_a_gated_category(client, w):
+    _tag(w.helper, w.tag, "verified")
+    resp = _offer(client, w, w.helper, w.gated)
+    assert resp.status_code == 302
+    assert Offer.objects.filter(offerer=w.helper, category=w.gated).count() == 1
+
+
+def test_offering_in_an_ungated_category_is_unchanged(client, w):
+    resp = _offer(client, w, w.helper, w.open_cat)
+    assert resp.status_code == 302
+    assert Offer.objects.filter(offerer=w.helper, category=w.open_cat).count() == 1
