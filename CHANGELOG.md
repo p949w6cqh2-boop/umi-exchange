@@ -5,6 +5,13 @@
 
 ## Unreleased
 
+- **A category can now require a tag before anyone helps in it.** Some kinds of help put a
+  helper near children, like childcare and tutoring. A community can now say that only members
+  whose tag a coordinator has verified, for example a Safe Environment tag, can offer or help in
+  that category. Anyone can still ask. Someone without the tag sees a plain line saying what it
+  takes, instead of a button that would be refused, and the person asking is shown only helpers
+  who hold it. The tag is checked again when a match is accepted, so a tag taken away in between
+  stops it. Coordinators set this up in the admin area, on the category.
 - **In the tag review queue, an open box no longer hides the other buttons.** Opening Verify used
   to drop its box right over the Reject button, so you had to click somewhere else first. Each box
   now opens below all of a request's buttons.

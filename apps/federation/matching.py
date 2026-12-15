@@ -102,6 +102,10 @@ def receive_proposal(
             # stale peer can still hold the listing — this is the real gate.
             if need.status != "open" or need.moderation_hidden:
                 return {"status": "rejected", "reason": "gone"}
+            # A category that requires a tag (402): a helper from another community cannot hold
+            # this board's tag, so the ask takes no federated helper. Fails closed.
+            if need.category.required_tag_id:
+                return {"status": "rejected", "reason": "tag_required"}
             if _is_requester_self_match(need, link, blind_token):
                 return {"status": "rejected", "reason": "self_match"}
             # M-4: cap concurrent non-terminal proposals per (need, link) so one

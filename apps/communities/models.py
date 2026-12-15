@@ -5,6 +5,7 @@ import string
 import uuid
 
 from django.conf import settings as django_settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
 
@@ -219,6 +220,17 @@ class Category(models.Model):
     # A request in this category keeps the asker's phone and email from the matched helper:
     # only coordinators see them (Communion at home, the founder's decision 2026-10-02).
     coordinators_only_contact = models.BooleanField(default=False)
+    # Only a member holding this tag, verified, can be the helper here (the founder's key 402,
+    # 2026-12-15: Childcare and Tutoring stay, and a helper "need tag"). Asking stays open to all.
+    # PROTECT, so deleting the tag can never quietly lift the rule.
+    required_tag = models.ForeignKey(
+        "tags.Tag",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="required_by_categories",
+        help_text="Only members holding this tag, verified by a coordinator, can offer or help in this category.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -227,6 +239,24 @@ class Category(models.Model):
 
     def __str__(self):
         return f"{self.icon} {self.name}"
+
+    def clean(self):
+        super().clean()
+        if self.required_tag_id and self.required_tag.community_id != self.community_id:
+            raise ValidationError({"required_tag": "Pick a tag from this category's own community."})
+
+    def helper_allowed(self, member):
+        """Whether `member` may be the helper in this category: always, unless a tag is
+        required, and then only with that tag verified (pending or self-claimed is not enough)."""
+        if not self.required_tag_id:
+            return True
+        from apps.tags.models import MemberTag
+
+        return MemberTag.objects.filter(member=member, tag_id=self.required_tag_id, status="verified").exists()
+
+    def helper_refusal(self):
+        """What a member without the required tag is told, wherever they try to help."""
+        return f"Helping with {self.name} needs a verified {self.required_tag.label} tag. A coordinator can verify it."
 
 
 class Resource(models.Model):
