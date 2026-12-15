@@ -41,6 +41,14 @@ class OfferForm(forms.ModelForm):
         """Trimmed. A listed word flags the saved post for review; it never refuses it."""
         return sanitize_text_field(self.cleaned_data.get("description", ""))
 
+    def clean(self):
+        """A category that requires a tag takes offers only from members holding it, verified (402)."""
+        cleaned = super().clean()
+        category = cleaned.get("category")
+        if category is not None and not category.helper_allowed(self.member):
+            self.add_error("category", category.helper_refusal())
+        return cleaned
+
     def __init__(self, *args, community=None, member=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.community = community

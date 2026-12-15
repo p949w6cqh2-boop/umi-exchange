@@ -165,14 +165,24 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
             return pool[:5]
 
         if ctx["is_own_need"]:
-            ctx["suggested_offers"] = nearest(
-                Offer.objects.filter(
-                    community=community,
-                    category_id__in=[need.category_id, *related_ids],
-                    status="active",
-                    moderation_hidden=False,
+            offers = Offer.objects.filter(
+                community=community,
+                category_id__in=[need.category_id, *related_ids],
+                status="active",
+                moderation_hidden=False,
+            )
+            # 402: on a gated ask, suggest only neighbours who hold the tag, verified; asking anyone
+            # else would end at a refusal.
+            if need.category.required_tag_id:
+                from apps.tags.models import MemberTag
+
+                offers = offers.filter(
+                    offerer_id__in=MemberTag.objects.filter(
+                        tag_id=need.category.required_tag_id, status="verified"
+                    ).values("member_id")
                 )
-                .exclude(offerer=member)
+            ctx["suggested_offers"] = nearest(
+                offers.exclude(offerer=member)
                 .exclude(offerer_id__in=blocked_member_ids(member))
                 .select_related("offerer__user", "category")
                 .order_by(same_first, "-created_at")[:50]
@@ -191,6 +201,12 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                 .select_related("offerer__user", "category")
                 .order_by(same_first, "-created_at")[:50]
             )
+        # A category that requires a tag (402): a member who could not help is told why instead of
+        # being shown buttons that would be refused.
+        ctx["helper_refusal"] = ""
+        if member and not ctx["is_own_need"] and not need.category.helper_allowed(member):
+            ctx["helper_refusal"] = need.category.helper_refusal()
+            ctx["suggested_offers"] = Offer.objects.none()
         # "Ask this neighbor" (key 156a): which suggested offers the asker has already asked.
         if ctx["is_own_need"]:
             from apps.matches.models import OfferAsk
