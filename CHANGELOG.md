@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **In the tag review queue, an open box no longer hides the other buttons.** Opening Verify used
+  to drop its box right over the Reject button, so you had to click somewhere else first. Each box
+  now opens below all of a request's buttons.
 - **The second step against that kind of attack is in.** The menus, confirm prompts, copy
   buttons and colour picker now run on a version of their toolkit that never turns text on a page
   into code, so browsers can refuse that outright. They all work as before. One fix came with it:
