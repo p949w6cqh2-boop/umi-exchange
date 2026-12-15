@@ -12,6 +12,7 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils.html import escape
 from django.views import View
 from django.views.generic import DetailView
 
@@ -102,7 +103,7 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         # filed elsewhere cannot help, and a coordinator brokering gets no exemption for the helper.
         helper = offer.offerer if offer is not None else member
         if not need.category.helper_allowed(helper):
-            return _reject(request, slug, need_id, need.category.helper_refusal(), 403)
+            return _reject(request, slug, need_id, escape(need.category.helper_refusal()), 403)
 
         # The offer, when supplied, must still be available (offer-less
         # "direct volunteer" proposals are allowed and skip this check).
@@ -405,7 +406,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
                     return _reject(request, slug, pk, "This match can't go ahead.", 409)
                 # The required tag (402), checked again: one revoked since the proposal stops it here.
                 if not need.category.helper_allowed(offering_member):
-                    return _reject(request, slug, pk, need.category.helper_refusal(), 403)
+                    return _reject(request, slug, pk, escape(need.category.helper_refusal()), 403)
 
             # Every person says yes (the founder's call, 2026-10-06). Only the two people in
             # the match can say it, never a coordinator for them (spec §4.1), and contact opens

@@ -229,3 +229,52 @@ def test_asking_in_a_gated_category_is_open_to_anyone(client, w):
     )
     assert resp.status_code == 302
     assert Need.objects.filter(requester=w.asker, category=w.gated).count() == 1
+
+
+# ── Task 4: the need page says why ───────────────────────────────────
+
+
+def _need_page(client, w, viewer, need):
+    client.force_login(viewer.user)
+    return client.get(reverse("need-detail", args=[w.c.slug, need.pk])).content.decode()
+
+
+def test_the_need_page_tells_an_untagged_helper_why(client, w):
+    need = _gated_need(w)
+    OfferFactory(community=w.c, offerer=w.helper, category=w.gated)
+    page = _need_page(client, w, w.helper, need)
+    assert REFUSAL in page
+    assert "Propose Match" not in page
+
+
+def test_the_need_page_is_unchanged_for_a_verified_helper(client, w):
+    _tag(w.helper, w.tag, "verified")
+    need = _gated_need(w)
+    OfferFactory(community=w.c, offerer=w.helper, category=w.gated)
+    page = _need_page(client, w, w.helper, need)
+    assert REFUSAL not in page
+    assert "Propose Match" in page
+
+
+def test_the_poster_sees_no_refusal(client, w):
+    need = _gated_need(w)
+    assert REFUSAL not in _need_page(client, w, w.asker, need)
+
+
+def test_an_ungated_need_page_is_unchanged(client, w):
+    need = NeedFactory(community=w.c, requester=w.asker, category=w.open_cat)
+    OfferFactory(community=w.c, offerer=w.helper, category=w.open_cat)
+    page = _need_page(client, w, w.helper, need)
+    assert "Propose Match" in page
+    assert "needs a verified" not in page
+
+
+def test_the_poster_is_shown_only_tagged_neighbours_offers(client, w):
+    need = _gated_need(w)
+    tagged = MemberFactory(community=w.c, display_name="Tagged Neighbour")
+    _tag(tagged, w.tag, "verified")
+    OfferFactory(community=w.c, offerer=tagged, category=w.gated, title="Verified sitter")
+    OfferFactory(community=w.c, offerer=w.helper, category=w.gated, title="Untagged sitter")
+    page = _need_page(client, w, w.asker, need)
+    assert "Verified sitter" in page
+    assert "Untagged sitter" not in page

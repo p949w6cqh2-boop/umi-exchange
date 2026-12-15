@@ -72,6 +72,10 @@
     {# On your own ask this lists other neighbours' offers; on someone else's it lists only YOURS, so #}
     {# the heading and empty line say whose they are, never that nobody is offering (2026-11-22). #}
     <h2 class="font-serif text-lg font-semibold text-parish-ink">{% if is_own_need %}Neighbours already offering{% else %}Your offers that could help{% endif %}</h2>
+    {% if helper_refusal %}
+    {# 402: this category requires a tag the viewer does not hold, verified. Say why, not a dead button. #}
+    <p class="mt-4 text-sm text-parish-ink/80" role="note">{{ helper_refusal }}</p>
+    {% else %}
     <div class="mt-4 space-y-3">
       {% for offer in suggested_offers %}
       <div class="umi-card umi-offer-card !p-4 flex items-center justify-between gap-3">
@@ -102,6 +106,7 @@
       <p class="text-sm text-parish-ink/70">{% if is_own_need %}No offers in this category{% if has_related_categories %} or a related one{% endif %} yet.{% else %}You have no offers in this category{% if has_related_categories %} or a related one{% endif %}.{% endif %}</p>
       {% endfor %}
     </div>
+    {% endif %}
   </div>
   {% endif %}
 
