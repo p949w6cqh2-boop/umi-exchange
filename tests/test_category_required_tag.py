@@ -12,9 +12,11 @@ from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
 from django.urls import reverse
 
+from apps.matches.models import Match
+from apps.needs.models import Need
 from apps.offers.models import Offer
 from apps.tags.models import MemberTag, Tag
-from tests.conftest import CategoryFactory, CommunityFactory, MemberFactory
+from tests.conftest import CategoryFactory, CommunityFactory, MemberFactory, NeedFactory, OfferFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -124,3 +126,106 @@ def test_offering_in_an_ungated_category_is_unchanged(client, w):
     resp = _offer(client, w, w.helper, w.open_cat)
     assert resp.status_code == 302
     assert Offer.objects.filter(offerer=w.helper, category=w.open_cat).count() == 1
+
+
+# ── Task 3: propose and accept ───────────────────────────────────────
+
+
+def _propose(client, by, w, need, offer=None):
+    client.force_login(by.user)
+    data = {"need_id": str(need.id)}
+    if offer is not None:
+        data["offer_id"] = str(offer.id)
+    return client.post(reverse("match-propose", args=[w.c.slug]), data)
+
+
+def _gated_need(w):
+    return NeedFactory(community=w.c, requester=w.asker, category=w.gated)
+
+
+def test_an_untagged_volunteer_cannot_propose(client, w):
+    need = _gated_need(w)
+    resp = _propose(client, w.helper, w, need)
+    assert resp.status_code == 403
+    assert REFUSAL in resp.content.decode()
+    assert not Match.objects.filter(need=need).exists()
+
+
+def test_a_verified_volunteer_can_propose(client, w):
+    _tag(w.helper, w.tag, "verified")
+    need = _gated_need(w)
+    resp = _propose(client, w.helper, w, need)
+    assert resp.status_code == 302
+    assert Match.objects.filter(need=need, proposed_by=w.helper).count() == 1
+
+
+def test_a_coordinator_cannot_broker_an_untagged_helper(client, w):
+    need = _gated_need(w)
+    offer = OfferFactory(community=w.c, offerer=w.helper, category=w.gated)
+    resp = _propose(client, w.coord, w, need, offer)
+    assert resp.status_code == 403
+    assert not Match.objects.filter(need=need).exists()
+
+
+def test_a_coordinator_can_broker_a_verified_helper(client, w):
+    _tag(w.helper, w.tag, "verified")
+    need = _gated_need(w)
+    offer = OfferFactory(community=w.c, offerer=w.helper, category=w.gated)
+    resp = _propose(client, w.coord, w, need, offer)
+    assert resp.status_code == 302
+    assert Match.objects.filter(need=need, offer=offer).count() == 1
+
+
+def test_an_offer_from_another_category_cannot_help_a_gated_need(client, w):
+    need = _gated_need(w)
+    offer = OfferFactory(community=w.c, offerer=w.helper, category=w.open_cat)
+    resp = _propose(client, w.helper, w, need, offer)
+    assert resp.status_code == 403
+    assert not Match.objects.filter(need=need).exists()
+
+
+def test_accept_refuses_after_the_tag_is_revoked(client, w):
+    held = _tag(w.helper, w.tag, "verified")
+    need = _gated_need(w)
+    _propose(client, w.helper, w, need)
+    match = Match.objects.get(need=need)
+    MemberTag.objects.filter(pk=held.pk).update(status="revoked")
+
+    client.force_login(w.asker.user)
+    resp = client.post(reverse("match-update", args=[w.c.slug, match.pk]), {"status": "accepted"})
+
+    assert resp.status_code == 403
+    assert REFUSAL in resp.content.decode()
+    match.refresh_from_db()
+    need.refresh_from_db()
+    assert match.status == "proposed"
+    assert need.status == "open"
+
+
+def test_accept_still_works_for_a_verified_helper(client, w):
+    _tag(w.helper, w.tag, "verified")
+    need = _gated_need(w)
+    _propose(client, w.helper, w, need)
+    match = Match.objects.get(need=need)
+
+    client.force_login(w.asker.user)
+    client.post(reverse("match-update", args=[w.c.slug, match.pk]), {"status": "accepted"})
+
+    match.refresh_from_db()
+    assert match.status == "accepted"
+
+
+def test_asking_in_a_gated_category_is_open_to_anyone(client, w):
+    client.force_login(w.asker.user)
+    resp = client.post(
+        reverse("need-create", args=[w.c.slug]),
+        {
+            "category": str(w.gated.id),
+            "title": "Someone to watch the kids Saturday",
+            "description": "",
+            "urgency": "medium",
+            "contact_pref": "in_app",
+        },
+    )
+    assert resp.status_code == 302
+    assert Need.objects.filter(requester=w.asker, category=w.gated).count() == 1
