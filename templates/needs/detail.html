@@ -58,7 +58,7 @@
   {% if is_own_need and need.status == "open" %}
   <div class="umi-card p-4 text-sm text-parish-ink/70 flex items-start gap-2.5">
     <svg class="w-4 h-4 mt-0.5 text-[var(--umi-primary)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-    <span>It's on the board. You'll get a notification the moment a neighbour offers, and a coordinator may connect you too. Nothing about you is shared until you accept a match.</span>
+    <span>It's on the board. You'll get a notification the moment a neighbor offers, and a coordinator may connect you too. Nothing about you is shared until you accept a match.</span>
   </div>
   {% endif %}
   {% include "federation/_share_panel.html" %}
@@ -69,9 +69,9 @@
   {# Suggested offers. Not shown to a coordinator who shares a block with the asker: they are never matched. #}
   {% if need.status == "open" and not blocked_with_poster %}
   <div class="mt-10">
-    {# On your own ask this lists other neighbours' offers; on someone else's it lists only YOURS, so #}
+    {# On your own ask this lists other neighbors' offers; on someone else's it lists only YOURS, so #}
     {# the heading and empty line say whose they are, never that nobody is offering (2026-11-22). #}
-    <h2 class="font-serif text-lg font-semibold text-parish-ink">{% if is_own_need %}Neighbours already offering{% else %}Your offers that could help{% endif %}</h2>
+    <h2 class="font-serif text-lg font-semibold text-parish-ink">{% if is_own_need %}Neighbors already offering{% else %}Your offers that could help{% endif %}</h2>
     {% if helper_refusal %}
     {# 402: this category requires a tag the viewer does not hold, verified. Say why, not a dead button. #}
     <p class="mt-4 text-sm text-parish-ink/80" role="note">{{ helper_refusal }}</p>

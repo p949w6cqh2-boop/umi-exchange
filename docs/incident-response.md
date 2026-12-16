@@ -2,7 +2,7 @@
 
 > STATUS: policy, written 2026-07-27 to close gate item 4 of `docs/ethics-and-safety.md`. It names
 > who is told, in what time, who decides to refuse an unlawful demand for data, and how affected
-> neighbours are told. Companion docs it points to rather than repeats: `docs/threat-model.md`
+> neighbors are told. Companion docs it points to rather than repeats: `docs/threat-model.md`
 > (what can go wrong at the application layer), `docs/privacy-retention.md` (what we keep and for
 > how long), `docs/network-security-addendum.md` (the infrastructure), `SECURITY.md` (how someone
 > reports a hole to us).
@@ -13,7 +13,7 @@
 
 ## Why this document exists
 
-The people whose data this system holds are poor and vulnerable neighbours. Some of them are
+The people whose data this system holds are poor and vulnerable neighbors. Some of them are
 plausibly undocumented. Some are leaving someone dangerous. The day a demand arrives, or a laptop
 goes missing, is the day it becomes clear whether the promises in `docs/ethics-and-safety.md` were
 real or decorative.
@@ -51,7 +51,7 @@ holding sentence and call the steward. Nothing else is asked of them, and nothin
 Any of these, whether or not anyone acted on it: a database dump or backup leaving our control; the
 key-encryption key being exposed; an account taken over; a coordinator seeing case records they were
 never granted; a laptop or phone with an open session lost or stolen; a bug that showed one
-neighbour another neighbour's private information.
+neighbor another neighbor's private information.
 
 **When in doubt, treat it as exposure.** The cost of over-reacting is an awkward email. The cost of
 under-reacting is someone getting hurt and finding out later that we knew.
@@ -64,7 +64,7 @@ under-reacting is someone getting hurt and finding out later that we knew.
 | **Within 1 hour** | Stop the bleeding: revoke sessions, rotate the key, take the instance offline. Availability is worth less than containment. |
 | **Within 1 hour** | **Freeze deletion.** See Part 2's legal-hold section — the automated sweeps must not run over evidence. |
 | **Within 24 hours** | Write down what is known: what data, whose, how, when it started, whether it is closed. Facts only, no speculation. |
-| **Within 72 hours** | Tell the affected neighbours (below). ⚖️ Some jurisdictions require a specific window and specific wording; this 72 hours is our own floor, not a legal maximum. |
+| **Within 72 hours** | Tell the affected neighbors (below). ⚖️ Some jurisdictions require a specific window and specific wording; this 72 hours is our own floor, not a legal maximum. |
 | **Within 7 days** | Tell the whole community what happened, even those unaffected, and what changed because of it. |
 
 ### Telling the people it happened to
@@ -193,16 +193,16 @@ you need one** — a name in a phone, not a search at 7am.
 
 ## Part 3 — A meeting went wrong
 
-Someone met a neighbour through this board and was hurt, threatened, robbed, or frightened.
+Someone met a neighbor through this board and was hurt, threatened, robbed, or frightened.
 
 1. **Their safety first.** If there is danger now, that is what emergency services are for. This
    board is not an emergency service and never claims to be — the terms at `/terms/` say so.
-2. **They tell a coordinator, or use the report control** on the neighbour's ask or offer, or on
+2. **They tell a coordinator, or use the report control** on the neighbor's ask or offer, or on
    their match.
 3. **The coordinator can act immediately**, and does not need permission: hide the content, and
    remove the member (`apps/moderation` — removal cancels in-flight matches, takes their posts off
    the board, and is reversible by a coordinator, never a silent delete).
-4. **The person harmed can block** that neighbour themselves, from the same screens. Blocking is
+4. **The person harmed can block** that neighbor themselves, from the same screens. Blocking is
    preventative and is never announced to the person blocked.
 5. **The steward is told within 24 hours**, and records it — what happened, what was done. Free
    text about the incident does **not** go into the append-only audit log, which cannot be corrected

@@ -4,7 +4,7 @@
 > founder the same day.
 
 ## Why
-Someone who posts a need sees offers that fit, listed under "Neighbours already offering", and until
+Someone who posts a need sees offers that fit, listed under "Neighbors already offering", and until
 now could do nothing with them: only an offerer could start a match. The own-need branch of
 `templates/needs/detail.html` said "This is your need" where a button would be. Found in the
 founder's own testing of the live site.
@@ -17,7 +17,7 @@ stranger's offer and revealing its owner's contact with no action from them. **T
 §8.6 as written: the offerer stays the one who proposes.**
 
 ## What it does
-1. **On your own need,** each offer listed under "Neighbours already offering" has an **"Ask this
+1. **On your own need,** each offer listed under "Neighbors already offering" has an **"Ask this
    neighbor"** button. After asking, the row reads **"Asked"**.
 2. **The ask is a notice to the offerer and nothing else.** No match is created, no contact is shared,
    the offer is not bound. Title: *"{asker} asked about your offer"*. Body: *"Could '{offer}' help with

@@ -135,11 +135,11 @@ def test_unverified_admin_cannot_vouch_for_someone_else():
 
 def test_verified_coordinator_still_vouches():
     coordinator = MemberFactory(role="coordinator")
-    neighbour = UserFactory(username="metinperson", verified_at=None, verified_via="")
+    neighbor = UserFactory(username="metinperson", verified_at=None, verified_via="")
 
     assert _vouch(coordinator, "metinperson").status_code in (301, 302)
-    neighbour.refresh_from_db()
-    assert neighbour.verified_via == "coordinator"
+    neighbor.refresh_from_db()
+    assert neighbor.verified_via == "coordinator"
 
 
 @override_settings(RATELIMIT_ENABLE=True)

@@ -7,7 +7,7 @@ read surfaces did not:
 
 #16 OfferDetailView.matching_needs and NeedDetailView.suggested_offers filtered
     on status alone — no moderation_hidden=False, no blocked_member_ids exclusion.
-    A coordinator-hidden post, or a post by a neighbour the viewer blocked, was
+    A coordinator-hidden post, or a post by a neighbor the viewer blocked, was
     re-listed with its title and the poster's display_name, and the offer-side
     panel rendered a working Propose Match button on hidden content.
 
@@ -38,7 +38,7 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def neighbours():
+def neighbors():
     community = CommunityFactory()
     category = CategoryFactory(community=community)
     ada = MemberFactory(community=community, display_name="Ada")
@@ -59,8 +59,8 @@ def _client(member):
 
 
 # ------------------------------------------------------------------------ #17
-def test_pulse_hides_a_blocked_neighbours_ask(neighbours):
-    community, category, ada, ben = neighbours
+def test_pulse_hides_a_blocked_neighbors_ask(neighbors):
+    community, category, ada, ben = neighbors
     NeedFactory(community=community, category=category, requester=ben, title="Ben needs a lift")
     _block(community, ada, ben)
 
@@ -70,8 +70,8 @@ def test_pulse_hides_a_blocked_neighbours_ask(neighbours):
     assert "Ben" not in [e["actor"] for e in events]
 
 
-def test_pulse_hides_a_blocked_neighbours_offer(neighbours):
-    community, category, ada, ben = neighbours
+def test_pulse_hides_a_blocked_neighbors_offer(neighbors):
+    community, category, ada, ben = neighbors
     OfferFactory(community=community, category=category, offerer=ben, title="Ben can drive")
     _block(community, ada, ben)
 
@@ -80,10 +80,10 @@ def test_pulse_hides_a_blocked_neighbours_offer(neighbours):
     assert "Ben can drive" not in [e["title"] for e in events]
 
 
-def test_pulse_hides_a_blocked_neighbour_joining(neighbours):
+def test_pulse_hides_a_blocked_neighbor_joining(neighbors):
     """member_joined carries the display_name and nothing else — it is the name
     itself that must not appear."""
-    community, category, ada, ben = neighbours
+    community, category, ada, ben = neighbors
     _block(community, ada, ben)
 
     events = selectors.pulse_events(community, viewer=ada)
@@ -93,9 +93,9 @@ def test_pulse_hides_a_blocked_neighbour_joining(neighbours):
     assert "Ada" in joined, "her own community's life is still visible"
 
 
-def test_pulse_is_symmetric_for_the_blocked_neighbour(neighbours):
+def test_pulse_is_symmetric_for_the_blocked_neighbor(neighbors):
     """A block hides both ways — Ben must not see Ada either."""
-    community, category, ada, ben = neighbours
+    community, category, ada, ben = neighbors
     NeedFactory(community=community, category=category, requester=ada, title="Ada needs a hand")
     _block(community, ada, ben)
 
@@ -104,9 +104,9 @@ def test_pulse_is_symmetric_for_the_blocked_neighbour(neighbours):
     assert "Ada needs a hand" not in [e["title"] for e in events]
 
 
-def test_pulse_still_shows_an_unblocked_neighbour(neighbours):
+def test_pulse_still_shows_an_unblocked_neighbor(neighbors):
     """The guard must not empty the Pulse."""
-    community, category, ada, ben = neighbours
+    community, category, ada, ben = neighbors
     NeedFactory(community=community, category=category, requester=ben, title="Ben needs a lift")
 
     events = selectors.pulse_events(community, viewer=ada)
@@ -114,24 +114,24 @@ def test_pulse_still_shows_an_unblocked_neighbour(neighbours):
     assert "Ben needs a lift" in [e["title"] for e in events]
 
 
-def test_spotlight_skips_a_blocked_neighbours_ask(neighbours):
-    community, category, ada, ben = neighbours
+def test_spotlight_skips_a_blocked_neighbors_ask(neighbors):
+    community, category, ada, ben = neighbors
     NeedFactory(community=community, category=category, requester=ben, title="Ben needs a lift")
     _block(community, ada, ben)
 
     assert selectors.spotlight_need(ada) is None
 
 
-def test_spotlight_still_offers_an_unblocked_neighbours_ask(neighbours):
-    community, category, ada, ben = neighbours
+def test_spotlight_still_offers_an_unblocked_neighbors_ask(neighbors):
+    community, category, ada, ben = neighbors
     need = NeedFactory(community=community, category=category, requester=ben, title="Ben needs a lift")
 
     assert selectors.spotlight_need(ada).pk == need.pk
 
 
 # ------------------------------------------------------------------------ #16
-def test_offer_detail_panel_hides_blocked_and_hidden_needs(neighbours):
-    community, category, ada, ben = neighbours
+def test_offer_detail_panel_hides_blocked_and_hidden_needs(neighbors):
+    community, category, ada, ben = neighbors
     cara = MemberFactory(community=community, display_name="Cara")
     offer = OfferFactory(community=community, category=category, offerer=ada, title="Ada can drive")
     NeedFactory(community=community, category=category, requester=ben, title="Ben needs a lift")
@@ -146,12 +146,12 @@ def test_offer_detail_panel_hides_blocked_and_hidden_needs(neighbours):
 
     body = _client(ada).get(reverse("offer-detail", args=[community.slug, offer.pk])).content.decode()
 
-    assert "Ben needs a lift" not in body, "a blocked neighbour's ask must not be re-listed here"
+    assert "Ben needs a lift" not in body, "a blocked neighbor's ask must not be re-listed here"
     assert "Cara needs a hidden lift" not in body, "a coordinator-hidden ask must not be re-listed here"
 
 
-def test_offer_detail_panel_still_lists_an_ordinary_need(neighbours):
-    community, category, ada, ben = neighbours
+def test_offer_detail_panel_still_lists_an_ordinary_need(neighbors):
+    community, category, ada, ben = neighbors
     offer = OfferFactory(community=community, category=category, offerer=ada, title="Ada can drive")
     NeedFactory(community=community, category=category, requester=ben, title="Ben needs a lift")
 
@@ -160,8 +160,8 @@ def test_offer_detail_panel_still_lists_an_ordinary_need(neighbours):
     assert "Ben needs a lift" in body
 
 
-def test_need_detail_panel_hides_blocked_and_hidden_offers(neighbours):
-    community, category, ada, ben = neighbours
+def test_need_detail_panel_hides_blocked_and_hidden_offers(neighbors):
+    community, category, ada, ben = neighbors
     cara = MemberFactory(community=community, display_name="Cara")
     need = NeedFactory(community=community, category=category, requester=ada, title="Ada needs a lift")
     OfferFactory(community=community, category=category, offerer=ben, title="Ben can drive")
@@ -176,16 +176,16 @@ def test_need_detail_panel_hides_blocked_and_hidden_offers(neighbours):
 
     body = _client(ada).get(reverse("need-detail", args=[community.slug, need.pk])).content.decode()
 
-    assert "Ben can drive" not in body, "a blocked neighbour's offer must not be suggested"
+    assert "Ben can drive" not in body, "a blocked neighbor's offer must not be suggested"
     assert "Cara can drive quietly" not in body, "a coordinator-hidden offer must not be suggested"
 
 
-def test_need_detail_panel_hides_your_own_hidden_offer(neighbours):
+def test_need_detail_panel_hides_your_own_hidden_offer(neighbors):
     """Viewing someone else's ask, the panel lists YOUR offers to propose. One a
     coordinator has hidden must not be among them: propose already 404s on hidden
     content (apps/matches/views.py), so listing it is a dead button — and every
     other surface, including the offer's own detail page, hides it from you too."""
-    community, category, ada, ben = neighbours
+    community, category, ada, ben = neighbors
     need = NeedFactory(community=community, category=category, requester=ben, title="Ben needs a lift")
     OfferFactory(community=community, category=category, offerer=ada, title="Ada can drive", moderation_hidden=True)
 
@@ -194,10 +194,10 @@ def test_need_detail_panel_hides_your_own_hidden_offer(neighbours):
     assert "Ada can drive" not in body
 
 
-def test_need_detail_panel_still_suggests_your_own_visible_offer(neighbours):
+def test_need_detail_panel_still_suggests_your_own_visible_offer(neighbors):
     """The companion that matters most: offerer=member plus a new filter is
     exactly the shape that silently empties a panel with nothing to notice."""
-    community, category, ada, ben = neighbours
+    community, category, ada, ben = neighbors
     need = NeedFactory(community=community, category=category, requester=ben, title="Ben needs a lift")
     OfferFactory(community=community, category=category, offerer=ada, title="Ada can drive")
 
@@ -206,8 +206,8 @@ def test_need_detail_panel_still_suggests_your_own_visible_offer(neighbours):
     assert "Ada can drive" in body
 
 
-def test_need_detail_panel_still_suggests_an_ordinary_offer(neighbours):
-    community, category, ada, ben = neighbours
+def test_need_detail_panel_still_suggests_an_ordinary_offer(neighbors):
+    community, category, ada, ben = neighbors
     need = NeedFactory(community=community, category=category, requester=ada, title="Ada needs a lift")
     OfferFactory(community=community, category=category, offerer=ben, title="Ben can drive")
 

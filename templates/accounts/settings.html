@@ -134,7 +134,7 @@
   {% endif %}
 
   {% comment %}Communities. This is the only card on the page that goes somewhere rather than
-     changing something, so it leads and it carries more weight than its neighbours.
+     changing something, so it leads and it carries more weight than its neighbors.
      It used to sit below Household, which offers "Join household" to anyone not in one —
      an invitation outranking the boards you already belong to (his call, 2026-10-26).{% endcomment %}
   <div class="umi-card">
@@ -144,7 +144,7 @@
       <a href="{% url 'community-feed' m.community.slug %}" class="text-base font-medium text-umi-primary hover:text-umi-primary-hover">{{ m.community.name }}</a>
       <div class="flex items-center gap-3">
         {# Gate item 5: blocking is only half a promise if you can never see or undo it. #}
-        <a href="{% url 'moderation:blocks' m.community.slug %}" class="text-xs text-parish-ink/70 hover:text-parish-ink">Neighbours you've blocked</a>
+        <a href="{% url 'moderation:blocks' m.community.slug %}" class="text-xs text-parish-ink/70 hover:text-parish-ink">Neighbors you've blocked</a>
         <span class="text-xs text-parish-ink/70">{{ m.get_role_display }}</span>
       </div>
     </div>

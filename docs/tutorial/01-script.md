@@ -1,7 +1,7 @@
 # Tutorial video — Stage 1: script
 
 > STATUS: DRAFT awaiting Jasiah's Stage-1 key. Register: `umi-brain/identity/voice.md`
-> (say-it-aloud test governs; contractions are normal speech; no em-dashes; neighbours, never
+> (say-it-aloud test governs; contractions are normal speech; no em-dashes; neighbors, never
 > users). Every claim is checked against the repo — the "true because" column names the source.
 > Narration spells "neighbor" the way Jasiah speaks; on-screen product text keeps its own voice.
 
@@ -9,7 +9,7 @@
 
 | # | Screen (walkthrough) | ~Secs | Say this | True because |
 |---|---|---|---|---|
-| 0 | Landing, top | 0–6 | Let me show you something real quick. This is a board our parish runs on the internet. It works like the corkboard in the back of the church, except it can let you know when someone answers. | Notifications exist: "You'll get a notification the moment a neighbour offers" (`needs/detail.html`) |
+| 0 | Landing, top | 0–6 | Let me show you something real quick. This is a board our parish runs on the internet. It works like the corkboard in the back of the church, except it can let you know when someone answers. | Notifications exist: "You'll get a notification the moment a neighbor offers" (`needs/detail.html`) |
 | 1 | Landing, hero + notices | 6–14 | Need a hand? Lend one. That's the whole idea. Neighbors ask, neighbors answer, and a real person you know makes the introduction. | Hero copy verbatim; "A coordinator you know pairs asks with offers" (landing) |
 | 2 | Join screen | 14–22 | You get in with a code from your parish. No app store, no credit card. If you have the code, you're already welcome. | Join-code flow; web app, no billing anywhere in the codebase; last line is the parish's own sign-in blurb |
 | 3 | Hub | 22–32 | When you sign in, the parish greets you by name, with a line the coordinators wrote. One ask that could use a hand today, and the pulse of the week underneath. A crib found a home. A neighbor stepped up. Nobody's name gets paraded. | Hub greeting + welcome line + spotlight + pulse (seeded); helpers unnamed in public is a design rule (voice.md §8.2 spirit) |

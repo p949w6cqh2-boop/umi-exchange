@@ -10,7 +10,7 @@ from django.views.generic import ListView
 
 class ConsentListView(LoginRequiredMixin, ListView):
     """A user sees their own consents, plus the ones they recorded for a
-    neighbour who has no account.
+    neighbor who has no account.
 
     Those second ones name nobody with a login, so without this they appear in no
     list anywhere — and a consent nobody can find is a consent nobody can
@@ -45,7 +45,7 @@ class ConsentRevokeView(LoginRequiredMixin, View):
 
         from .models import Consent
 
-        # Either your own consent, or one you recorded for a neighbour with no
+        # Either your own consent, or one you recorded for a neighbor with no
         # account — see ConsentListView for why the recorder holds that duty. Only while you are
         # still in that community: a removed or departed recorder could revoke, freezing every
         # case resting on it (2026-10 bug hunt, L14).

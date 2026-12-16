@@ -1,6 +1,6 @@
 # Reporting a security problem
 
-Thank you for looking out for the people who use these boards. Real neighbours put real
+Thank you for looking out for the people who use these boards. Real neighbors put real
 needs on them, so we treat every report seriously.
 
 ## How to reach us
@@ -35,6 +35,6 @@ If an instance breaks one of those promises, that's a security problem too. Tell
 
 If data is exposed, or someone official demands it, we follow a written plan rather than improvising:
 [docs/incident-response.md](docs/incident-response.md). It sets out who is told and how quickly, how
-affected neighbours hear about it, and who decides to refuse a demand that is overbroad or not signed
+affected neighbors hear about it, and who decides to refuse a demand that is overbroad or not signed
 by a judge. It also says plainly which parts still need a lawyer, and where the plan is thinner than
 we would like.

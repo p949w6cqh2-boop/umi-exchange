@@ -53,7 +53,7 @@ community has already vouched for them. The vouch page and the settings form say
 2. **Held only when it withholds something.** An asker who shares no channel, or who has left, keeps
    the box's usual line, so the page never blames a vouch for what the asker chose.
 3. **No backfill.** Vouches made before this change live only on the account and in the audit log, so
-   they do not count here, and those neighbours need vouching again in their community. The
+   they do not count here, and those neighbors need vouching again in their community. The
    alternative, deriving rows from the audit log in a migration, writes to live data on deploy.
 
 ## ⚠️ What changes for people once deployed

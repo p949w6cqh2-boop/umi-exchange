@@ -68,7 +68,7 @@
   so a match already proposed when the block landed can't complete (#106), hides the two from each
   other's feed + detail (**404**) and from pulse/spotlight/suggestion surfaces both ways (#113),
   does NOT recall contact already revealed by a past match (§3.6),
-  and the blocked person is not notified; self-serve "blocked neighbours" unblock list, linked from
+  and the blocked person is not notified; self-serve "blocked neighbors" unblock list, linked from
   settings; moderation queue linked from the coordinator dashboard (#120). **Durable
   coordinator removal:** sets `Member.removed_at`/`removed_by` so a removed member can't rejoin on the
   same still-valid code; ripples (their open needs/active offers off the board, in-flight matches
@@ -95,7 +95,7 @@
 - **Security / consent rules enforced in code:**
   - Contact info revealed only after acceptance (§8.2), to participants/coordinators; every disclosure is audited. A volunteer who proposed without an offer counts as participant.
   - **A helper needs their community's vouch before an asker's details reach them (#244, merged and deployed 2026-11-23, migration `communities 0007` applied on the box; `/health/` names the commit production runs).** Offer or not, the asker's email or phone reaches the helper only once THAT community has vouched for them (`communities.Vouch`, one per person per community) or they hold a vouching role there (`Member.can_vouch`); otherwise the helper sees the name, `vouch_pending`, and a coordinator introduces. Per community because a site-wide mark could be minted in a community nobody else is in. Held only when it withholds something (an asker who shares nothing, or left, keeps the usual line). Spec: `docs/specs/vouch-before-volunteer-reveal.md`.
-  - **Coordinators hear about a bare-name connect (#242, deployed 2026-11-21):** an accept that leaves either side seeing only a name notifies the community's active coordinators ("Two neighbours need you to connect them"), and that neighbour's own notice says a coordinator will help instead of saying contact was shared. New offers share contact by default, as asks do (`contact_pref` default `any`, `offers 0006`).
+  - **Coordinators hear about a bare-name connect (#242, deployed 2026-11-21):** an accept that leaves either side seeing only a name notifies the community's active coordinators ("Two neighbors need you to connect them"), and that neighbor's own notice says a coordinator will help instead of saying contact was shared. New offers share contact by default, as asks do (`contact_pref` default `any`, `offers 0006`).
   - **Acceptance takes both people's yes (#215, 2026-10-07).** `Match.record_yes()` stamps `asker_yes_at` / `helper_yes_at`; only when both have said yes does the match move to `accepted` and contact open. A helper who proposed (their own offer, or volunteering directly) said yes by proposing; a coordinator-brokered match waits for both, in either order; **a coordinator can never say yes for anyone** (§4.1). Before #215 one yes (the asker, the helper, or a coordinator alone) accepted the match and opened both people's details, while the front page already promised both.
   - **Communion at home (#202, #205):** a category flagged `coordinators_only_contact` shows the helper the asker's name and never their number; a coordinator calls to arrange the visit. The board never asks for a home address.
   - Self-match prevention (§8.6): proposer ≠ requester **and** offer-owner ≠ requester.
@@ -172,8 +172,8 @@
   coordinator reads a 15-minute code on a call back to the number on file, never a number given
   on the call (#208). Switching on needs a Firebase project, which is the founder's hand.
 - **Coordinator-assisted sign-up (#187, #188, #190):** a sign-up helper for coordinators and intake
-  helpers that skips only the speed check (helping a queue of neighbours tripped it and silently
-  dropped their accounts). Each neighbour types their own password; a no-email account gets its
+  helpers that skips only the speed check (helping a queue of neighbors tripped it and silently
+  dropped their accounts). Each neighbor types their own password; a no-email account gets its
   recovery code on the spot. **Intake helper** is the narrow role (`Member.role="intake"`,
   `docs/specs/coordinator-roles.md`): vouch and help sign up, nothing else, and never part of
   `is_coordinator`.
@@ -298,7 +298,7 @@
   coordinator who can open it directly). Uncapped on purpose — a cap could drop the reader's own page
   out of its own nav.
 - **The copy tells the truth about contact visibility and erasure (#133 + #136).** From 2026-07-18 to
-  02:09 UTC 2026-07-31 the live site told neighbours their contact details pass "between the two of you
+  02:09 UTC 2026-07-31 the live site told neighbors their contact details pass "between the two of you
   alone" and that the software could "forget" them. Both were false against `Match.get_contact_info_for()`
   (`is_coordinator` alone suffices — any coordinator of the community sees contact, party or not) and
   against `docs/ethics-and-safety.md`. STATE.md recorded it correctly the whole time; only the copy was
@@ -521,7 +521,7 @@ overdue-follow-up digest (`apps/casework/tasks.py::register_schedule`, django-q)
 - **Demo localized to American English (#92, 2026-07-18):** all St. Brigid's demo strings (seed +
   landing mock cards + walkthrough + shoot script, in lockstep) trade Irish idiom for American —
   ride to the 9:30 Mass / math / crib / grocery run; Tomás→Tom, Síle→Sheila, Ó Sé→O'Shea. Counts
-  stay 12/7/6/3; **coordinator demo sign-in is now `tom`** (was `tomas`). Brand voice (neighbour)
+  stay 12/7/6/3; **coordinator demo sign-in is now `tom`** (was `tomas`). Brand voice (neighbor)
   untouched. Gallery re-shot same day: **axe zero violations across all 19 screens** (the Stage-8
   "known remainder" 6 are gone via #80). Droplet still serves the OLD strings until the founder
   runs `docs/demo-reseed-runbook.md` (backup → deploy → PROTECT-ordered flush → re-seed). IDEA
@@ -637,6 +637,6 @@ overdue-follow-up digest (`apps/casework/tasks.py::register_schedule`, django-q)
   the way the old under-the-stamp list did.
 - **Roadmap (DESIGNED, not built):** Lakes 3–8, mobile companion (React Native/Expo, design PR #33) + LLM need classifier. Moderation
   follow-ups: graduated "freeze", report-abuse throttles, on-behalf dedupe (hidden/removed-record
-  federation containment landed in #118). Gated specs: a request posted for a neighbour who is not on
+  federation containment landed in #118). Gated specs: a request posted for a neighbor who is not on
   the board (option D, `docs/specs/on-behalf-requests.md`, #195) and assisted intake
   (`docs/specs/assisted-intake.md`; the chair model, zero code, is tried and measured first).

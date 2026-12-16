@@ -51,7 +51,7 @@ class NotificationAdapter:
             channels_sent=channels_sent,
         )
 
-        # 2. Email: send only to a neighbour who has a PROVEN address AND hasn't
+        # 2. Email: send only to a neighbor who has a PROVEN address AND hasn't
         # opted out (consent, not surveillance — honoured on every send). An unproven
         # address may be a stranger's inbox; the in-app notice above still lands (#172).
         if recipient_user.deliverable_email and getattr(recipient_user, "email_notifications", True):

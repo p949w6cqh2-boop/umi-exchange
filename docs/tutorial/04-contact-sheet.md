@@ -17,7 +17,7 @@ Two consecutive full runs × both aspects, 28 scene recordings, zero reds
 |---|---|---|---|---|
 | 01-landing | 13.2s · 996KB | 13.0s · 615KB | Hero: "Need a hand? Lend one." | "How it works" rows in view |
 | 02-join | 12.6s · 402KB | 9.4s · 198KB | The two doors | Invite-code field holding `BRIGID-1928`, unsubmitted |
-| 03-signin-hub | 16.0s · 1164KB | 15.7s · 669KB | Login form, typing | The pulse (crib fulfilled, neighbour stepped up) |
+| 03-signin-hub | 16.0s · 1164KB | 15.7s · 669KB | Login form, typing | The pulse (crib fulfilled, neighbor stepped up) |
 | 04-post-ask | 23.2s · 1011KB | 26.2s · 649KB | Category grid | ✔ EYEBALLED: her posted ask + full promise panel ("Nothing about you is shared until you accept a match.") + locked contact box |
 | 05-board | 11.5s · 614KB | 11.3s · 270KB | ✔ EYEBALLED: board with her ask on top, "2 answered · 3 hands raised this week" | Cursor resting on "Retired teacher, happy to tutor" |
 | 06-07-ask-to-connect | 21.8s · 826KB | 21.9s · 496KB | The 9:30 ask up close, Dan's offer waiting | ✔ EYEBALLED both aspects: "You're connected." ceremony art + "Contact details are open below, shared between the two of you alone" + timeline Proposed → Accepted live |

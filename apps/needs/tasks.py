@@ -25,7 +25,7 @@ def expire_stale_needs():
     # The sweep sends a notification per need, so minutes can pass between this
     # query and a late row — blind-writing 'expired' on the stale candidate set
     # overwrote needs accepted or reposted in that window, orphaning an accepted
-    # match and telling the requester their need expired while a neighbour was on
+    # match and telling the requester their need expired while a neighbor was on
     # the way. Same lock-and-recheck shape as apps/matches/tasks.py.
     candidate_ids = list(
         Need.objects.filter(

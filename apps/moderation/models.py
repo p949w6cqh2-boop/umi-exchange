@@ -1,6 +1,6 @@
 """Community moderation — flags raised by members, reviewed by coordinators.
 
-A platform holding vulnerable people must let a neighbour say "this isn't
+A platform holding vulnerable people must let a neighbor say "this isn't
 right" and route that to a human the community already trusts (threat-model
 follow-up; Jasiah Williams's P1, 2026-07-12). Flags reference their target the same
 way the audit log does — type string + UUID — every model here has a UUID pk.
@@ -78,7 +78,7 @@ class Flag(models.Model):
 
 
 class Block(models.Model):
-    """One neighbour choosing not to be matched with or shown another.
+    """One neighbor choosing not to be matched with or shown another.
 
     Member-initiated and preventative: it stops future matches between the two
     and hides each from the other on the board. It is NOT a recall — contact

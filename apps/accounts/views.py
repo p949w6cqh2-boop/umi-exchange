@@ -392,7 +392,7 @@ class UsernameRecoveryDoneView(TemplateView):
 
 class VerifyEmailView(View):
     """The email link's landing. Possession of the link is the proof — no login
-    required (the neighbour may be opening it on their phone's mail app)."""
+    required (the neighbor may be opening it on their phone's mail app)."""
 
     def get(self, request, token):
         claims = read_email_token_claims(token)

@@ -36,7 +36,7 @@ def _page(community, member, **kw):
         community=community,
         title="Our story",
         slug="our-story",
-        content_md="Hello neighbours.",
+        content_md="Hello neighbors.",
         created_by=member,
     )
     defaults.update(kw)

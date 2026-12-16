@@ -103,7 +103,7 @@ def test_subject_label_never_leaks_the_decrypted_name(world):
 
 # --------------------------------------------------------------- the intake
 def test_intake_never_records_the_coordinator_as_the_grantor(world, auth, u):
-    """The §4.1 regression. A coordinator writing down what a neighbour told them
+    """The §4.1 regression. A coordinator writing down what a neighbor told them
     is a witness, not the person consenting."""
     client = auth(world.coord_u)
 

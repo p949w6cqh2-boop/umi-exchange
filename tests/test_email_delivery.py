@@ -24,10 +24,10 @@ def test_email_sent_to_a_willing_recipient():
     user.email_notifications = True
     user.save()
     mail.outbox.clear()
-    note = NotificationAdapter.send(user, "match_proposed", "A neighbour offered", "Come see.", link="/x/")
+    note = NotificationAdapter.send(user, "match_proposed", "A neighbor offered", "Come see.", link="/x/")
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == ["maria@example.org"]
-    assert "A neighbour offered" in mail.outbox[0].subject
+    assert "A neighbor offered" in mail.outbox[0].subject
     assert "email" in note.channels_sent
 
 
@@ -37,7 +37,7 @@ def test_no_email_when_opted_out_but_in_app_still_lands():
     user.email_notifications = False
     user.save()
     mail.outbox.clear()
-    note = NotificationAdapter.send(user, "match_proposed", "A neighbour offered", "Come see.")
+    note = NotificationAdapter.send(user, "match_proposed", "A neighbor offered", "Come see.")
     assert len(mail.outbox) == 0  # respected
     assert note.pk is not None  # in-app notification still created
     assert "email" not in note.channels_sent

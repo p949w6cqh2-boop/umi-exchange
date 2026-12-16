@@ -69,7 +69,7 @@ def flag_listed_words(target, target_type, *texts, author, request=None):
 
 
 def is_blocked_between(member_a, member_b):
-    """True if either neighbour has blocked the other. Enforcement is symmetric:
+    """True if either neighbor has blocked the other. Enforcement is symmetric:
     a single directed Block stops interaction both ways."""
     from .models import Block
 
@@ -138,7 +138,7 @@ def _release_case_ties(member, *, reason, user, request):
 def leave_community(member, *, request=None):
     """A member's own choice to leave (founder's decision 2026-10-12, bug hunt #8).
 
-    Leaving used to withdraw nothing: their asks stayed on the board, neighbours proposed on
+    Leaving used to withdraw nothing: their asks stayed on the board, neighbors proposed on
     them, and they were emailed links that 404. Now it deactivates the membership, cancels the
     matches still in progress (nobody could answer them; each other person is told), and takes
     their open asks and active offers off the board: hidden, never deleted, and stamped

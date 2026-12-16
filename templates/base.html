@@ -11,7 +11,7 @@
      may override the whole block. Source of the image: docs/assets/og-card.html.{% endcomment %}
   {% block link_preview %}
   {% static 'img/og-card.png' as og_image_path %}
-  {% with preview_title="Reciprocal Aid Network" preview_description="A quiet notice-board where neighbours ask, neighbours answer, and a coordinator makes the introduction." %}
+  {% with preview_title="Reciprocal Aid Network" preview_description="A quiet notice-board where neighbors ask, neighbors answer, and a coordinator makes the introduction." %}
   <meta name="description" content="{{ preview_description }}">
   <meta property="og:site_name" content="Reciprocal Aid Network">
   <meta property="og:type" content="website">
@@ -204,7 +204,7 @@
             <span class="w-2 h-2 rounded-[3px] bg-[var(--umi-accent)] self-center" aria-hidden="true"></span>
             <span class="font-serif text-2xl font-medium tracking-tight">Reciprocal Aid Network</span>
           </span>
-          <p class="text-sm text-[#EDEAE2]/55 mt-2 max-w-sm">Neighbours asking, neighbours answering: matched with care, private by default.</p>
+          <p class="text-sm text-[#EDEAE2]/55 mt-2 max-w-sm">Neighbors asking, neighbors answering: matched with care, private by default.</p>
           <nav class="flex flex-wrap gap-x-5 gap-y-1.5 mt-4 text-sm" aria-label="About UMI">
             <a href="{% url 'about' %}" class="text-[#EDEAE2]/70 hover:text-[#EDEAE2] transition-colors duration-300">Our story</a>
             <a href="{% url 'beliefs' %}" class="text-[#EDEAE2]/70 hover:text-[#EDEAE2] transition-colors duration-300">What we believe</a>

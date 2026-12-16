@@ -479,7 +479,7 @@
 - `docs/federation-design.md:558` — events outbox/inbox, §8.7-locked accept on authority, §8.2 contact exchange encrypted at rest,
 - `docs/federation-dark-launch-runbook.md:4` — > discovery → proposal → accept → §8.2 contact exchange → fulfilled → retention grace) was executed
 - `tests/test_audit_sweep.py:235` — assert b"poster@example.test" not in resp.content  # §8.2 preserved for ordinary members
-- `tests/test_hub_pulse.py:59` — assert "Tomás" not in text  # §8.2 spirit: the helper is "a neighbour" in public
+- `tests/test_hub_pulse.py:59` — assert "Tomás" not in text  # §8.2 spirit: the helper is "a neighbor" in public
 - `tests/test_members_day.py:93` — """The §8.2 contact reveal is the product's peak moment — it gets the
 - `docs/design/visual-overhaul-2-members-day.md:17` — - `matches/detail.html` — the §8.2 contact reveal, the emotional peak of the whole product, is a
 - `docs/design/visual-overhaul-2-members-day.md:53` — "You're connected." + one quiet line on §8.2 spirit (shared only between you two). Same
