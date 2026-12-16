@@ -812,7 +812,7 @@ class CommunitySettingsView(LoginRequiredMixin, TemplateView):
                 self.community,
                 user=request.user,
                 request=request,
-                details={"visibility": self.community.visibility},
+                details={"visibility": self.community.visibility, "listed": self.community.listed},
             )
             messages.success(request, "Community settings updated.")
             return redirect("community-settings", slug=self.community.slug)
@@ -967,6 +967,37 @@ class ContactView(TemplateView):
         ctx["security_contact"] = SECURITY_CONTACT
         ctx["security_policy_url"] = SECURITY_POLICY_URL
         return ctx
+
+
+class CommunityDirectoryView(ListView):
+    """Public: the communities that chose to be found (his "416", 2026-12-16).
+
+    Only a community a coordinator or admin listed, and only its name and description. Never
+    the join code, a member, or a count: joining still takes the code from a person. A listed
+    community whose front door is open (the pre_auth_visible rule in apps/pages/models.py) links
+    to it. Spec: docs/superpowers/specs/2026-12-16-community-directory-opt-in-design.md.
+    """
+
+    template_name = "communities/directory.html"
+    context_object_name = "communities"
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        from django.db.models import Exists, OuterRef
+
+        from apps.pages.models import CommunityPage
+
+        # The template links only when this is true AND visibility is not private: together,
+        # the pre_auth_visible rule, without a query per community.
+        front_page = CommunityPage.objects.filter(
+            community=OuterRef("pk"), status="published", moderation_hidden=False, show_on_landing=True
+        )
+        return (
+            Community.objects.filter(listed=True, is_active=True)
+            .annotate(has_front_page=Exists(front_page))
+            .only("name", "slug", "description", "visibility")
+            .order_by("name")
+        )
 
 
 # --- Layer P: the platform floor (pipeline §B) --------------------------------

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Communities · Reciprocal Aid Network{% endblock %}
+{% block content %}
+
+{% comment %}The public directory (his "416", 2026-12-16). Product voice (identity/voice.md).
+   Shows only what a coordinator chose to list: name and description. Never the invite
+   code, a member, or a count. No em-dashes (voice-guard).{% endcomment %}
+<article class="max-w-4xl mx-auto">
+
+  <header class="pt-6 md:pt-10 umi-rise">
+    <span class="umi-eyebrow">Communities</span>
+    <h1 class="umi-masthead mt-6">Boards that<br>want to be found.</h1>
+    <p class="umi-display !text-2xl md:!text-3xl text-parish-ink/75 mt-4">
+      Each one chose to be listed here.
+    </p>
+  </header>
+
+  {% if communities %}
+    <ul class="mt-10 space-y-6">
+      {% for community in communities %}
+        <li class="umi-plate p-6 md:p-8">
+          <h2 class="font-serif text-2xl font-semibold tracking-tight">{{ community.name }}</h2>
+          {% if community.description %}
+            <div class="text-lg text-parish-ink/85 mt-3">{{ community.description|linebreaksbr }}</div>
+          {% endif %}
+          {% if community.has_front_page and community.visibility != "private" %}
+            <p class="mt-4">
+              <a href="{% url 'pages:index' slug=community.slug %}" class="font-semibold text-umi-primary hover:text-umi-primary-hover">Visit its front page</a>
+            </p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <section class="mt-10 umi-plate p-6 md:p-8">
+      <p class="text-lg text-parish-ink/85">No community has listed itself yet.</p>
+    </section>
+  {% endif %}
+
+  <section class="mt-8 border-t border-parish-border pt-6">
+    <p class="text-parish-ink/75">
+      Joining takes an invite code from the community itself. Ask someone there, or
+      <a href="{% if user.is_authenticated %}{% url 'community-create' %}{% else %}{% url 'register' %}{% endif %}" class="text-umi-primary hover:underline">start a board</a>
+      for your own parish.
+    </p>
+  </section>
+
+</article>
+{% endblock %}

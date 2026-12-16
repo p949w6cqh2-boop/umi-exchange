@@ -71,6 +71,14 @@
       {% if form.visibility.errors %}<p class="text-sm text-red-600 mt-1">{{ form.visibility.errors.0 }}</p>{% endif %}
     </div>
 
+    <div>
+      <label for="{{ form.listed.id_for_label }}" class="flex items-center gap-3">
+        {{ form.listed }}
+        <span class="umi-label !mb-0">{{ form.listed.label }}</span>
+      </label>
+      <p class="text-sm text-parish-ink/70 mt-1">{{ form.listed.help_text }} <a href="{% url 'community-directory' %}" class="text-umi-primary hover:underline">See the communities page</a>.</p>
+    </div>
+
     <div class="pt-2">
       <button type="submit"
               class="btn-primary transition-colors">

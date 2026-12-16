@@ -82,7 +82,7 @@ def test_a_coordinator_can_list_their_community_and_it_is_audited():
     assert resp.status_code == 302
     community.refresh_from_db()
     assert community.listed is True
-    row = AuditLog.objects.filter(action="community.updated").latest("created_at")
+    row = AuditLog.objects.filter(action="community.updated", resource_id=community.pk).latest("timestamp")
     assert row.details.get("listed") is True
 
 
