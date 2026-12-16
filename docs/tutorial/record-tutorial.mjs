@@ -451,7 +451,7 @@ const V2_SCENES = [
       await page.goto(SETTINGS, { waitUntil: "load" });
       const form = page.locator('form[action$="/members/vouch/"]');
       await form.scrollIntoViewIfNeeded();
-      await glide(page, page.getByText("Vouch for a neighbour").first());
+      await glide(page, page.getByText("Vouch for a neighbor").first());
       await sleep(1500);
       await typeSlow(page, form.locator('input[name="username"]'), "maura");
       await sleep(600);
@@ -770,7 +770,7 @@ const BROLL_SCENES = [
   },
   {
     slug: "b05-groceries",
-    // Filmed as June, who owns the ask. To anyone else the page's "Neighbours already offering"
+    // Filmed as June, who owns the ask. To anyone else the page's "Neighbors already offering"
     // panel lists only the VIEWER's own offers in the category (apps/needs/views.py), so a third
     // party saw "No offers in this category yet" while Omar's grocery offer sat on the board.
     persona: "june",

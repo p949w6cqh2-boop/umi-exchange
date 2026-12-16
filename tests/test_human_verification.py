@@ -4,7 +4,7 @@ His keys, 2026-08-12: option A (email verification, SOFT gate: sign in and look 
 but no community join / post / propose until verified) + option C (honeypot + timing on
 the register form, same response either way — no oracle for the bot author) + the
 two-exit amendment for the protocol's email-optional accounts: a coordinator can vouch
-for a neighbour in person (audited), because a robot doesn't sit in a pew.
+for a neighbor in person (audited), because a robot doesn't sit in a pew.
 
 House gotchas honoured: register/login are IP-throttled — every POST here carries its
 own REMOTE_ADDR.
@@ -193,14 +193,14 @@ def test_backfill_marked_existing_users_verified(parish):
 
 
 def test_coordinator_vouch_verifies_email_less_user(client, parish):
-    _register(client, 9, "pewneighbour")  # no email at all
-    target = User.objects.get(username="pewneighbour")
+    _register(client, 9, "pewneighbor")  # no email at all
+    target = User.objects.get(username="pewneighbor")
     assert target.verified_at is None
     coordinator = parish["coordinator"]
     client.force_login(coordinator.user)
     resp = client.post(
         reverse("member-vouch", kwargs={"slug": coordinator.community.slug}),
-        {"username": "pewneighbour"},
+        {"username": "pewneighbor"},
         REMOTE_ADDR=_ip(9),
     )
     assert resp.status_code in (301, 302)

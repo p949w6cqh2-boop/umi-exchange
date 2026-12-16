@@ -4,7 +4,7 @@
 the first one.*
 
 > The water is everywhere; nobody owns the pipes. UMI is built so any parish,
-> chapter, or neighbourhood can run its own board — on somebody's existing
+> chapter, or neighborhood can run its own board — on somebody's existing
 > server or on your own.
 
 **Want to try it with your own hands first?** The [parish starter kit](parish-starter-kit.md)
@@ -13,7 +13,7 @@ answered, and has ready-made categories, a bulletin notice and a coordinator pra
 
 ## Door 1 — Start a community on an existing UMI site (five minutes)
 
-If a UMI site is already running (say, your diocese or a neighbouring parish
+If a UMI site is already running (say, your diocese or a neighboring parish
 hosts one), you don't need a server. You need an account and a name.
 
 1. **Sign up** on that site (email is optional — a username is enough).

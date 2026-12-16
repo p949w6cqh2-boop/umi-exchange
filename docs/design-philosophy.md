@@ -12,11 +12,11 @@ This passage names a fundamental tension in the way technology is built today. U
 
 ## Step 1: We Started With the Person, Not the Platform
 
-**The drift to avoid:** Most mutual aid platforms begin with a data model — "what entities do we need?" — and work outward to a user interface. The person who needs a ride to a doctor's appointment becomes a row in a `needs` table. The neighbour who can help becomes a row in `offers`. The platform optimises for matching speed, not for the texture of the relationship between them.
+**The drift to avoid:** Most mutual aid platforms begin with a data model — "what entities do we need?" — and work outward to a user interface. The person who needs a ride to a doctor's appointment becomes a row in a `needs` table. The neighbor who can help becomes a row in `offers`. The platform optimises for matching speed, not for the texture of the relationship between them.
 
 **What we did instead:** We started with the UMI Protocol — a *specification* that begins with the language of gift and reciprocity, not the language of transactions. The protocol defines a `Need` not as a ticket to be resolved but as an act of vulnerability: someone in a community saying *"I need help."* An `Offer` is not a service listing but an act of generosity: *"I can help."* A `Match` is not an algorithmic assignment but a **mutual consent** between two people who know each other's names.
 
-This is why the very first model we wrote was not `Need` or `Offer` but `Community`. You cannot have reciprocity between strangers on the internet. You can only have it between people who belong to each other — a parish, a mutual aid group, a neighbourhood. The community is not a "tenant" in a multi-tenant SaaS. It is the *ground* on which trust grows.
+This is why the very first model we wrote was not `Need` or `Offer` but `Community`. You cannot have reciprocity between strangers on the internet. You can only have it between people who belong to each other — a parish, a mutual aid group, a neighborhood. The community is not a "tenant" in a multi-tenant SaaS. It is the *ground* on which trust grows.
 
 ---
 
@@ -47,7 +47,7 @@ The operator does not need to "keep up." They run `bash scripts/setup.sh`. They 
 
 **What we did instead:** There is no matching algorithm. UMI Exchange implements a **human-driven** matching flow:
 
-1. **A person posts a Need.** They choose the category, the urgency, the neighbourhood. They write the description in their own words. The system does not auto-classify, does not suggest urgency, does not rewrite their words.
+1. **A person posts a Need.** They choose the category, the urgency, the neighborhood. They write the description in their own words. The system does not auto-classify, does not suggest urgency, does not rewrite their words.
 
 2. **Another person sees it and chooses to help.** They click "Propose Match." This is not an assignment. It is a *proposal* — the word matters.
 
@@ -76,7 +76,7 @@ The `Match.transition_to()` method enforces this:
 
 - **Contact information is encrypted at rest** (Fernet encryption for `on_behalf_of` fields). Even a database breach does not expose the most vulnerable people.
 
-- **The neighbourhood field warns you.** When a person enters their area, a yellow caution box says: *"Use a general area (e.g., 'Westside') rather than your street address. This field is visible to all community members."* The machine does not silently collect location data. It actively warns you about the privacy implications of what you're sharing.
+- **The neighborhood field warns you.** When a person enters their area, a yellow caution box says: *"Use a general area (e.g., 'Westside') rather than your street address. This field is visible to all community members."* The machine does not silently collect location data. It actively warns you about the privacy implications of what you're sharing.
 
 - **Contact revelation follows a protocol** (Section 8.2). Before a match is accepted, the contact info box shows a locked padlock and the words: *"Contact info will appear here after this match is accepted."* The person sees the lock. They know nothing is being shared without their consent. This is not a feature. It is a *promise*.
 
@@ -112,7 +112,7 @@ The `Match.transition_to()` method enforces this:
 
 **What we did instead:**
 
-- **Any parish, any group, any neighbourhood can run their own instance.** Minimum: 2 CPU, 4 GB RAM, $5/month.
+- **Any parish, any group, any neighborhood can run their own instance.** Minimum: 2 CPU, 4 GB RAM, $5/month.
 - **`scripts/harden.sh`** — a single idempotent script that configures UFW, fail2ban, SSH hardening, unattended-upgrades. You don't need a DevOps team. You need someone who can type `sudo bash scripts/harden.sh`.
 - **`scripts/backup.sh` + `scripts/restore.sh`** — your data is yours. You can back it up, restore it, move it. No vendor lock-in.
 - **AGPL-3.0 license** — if someone runs a modified version, they must share their changes. The commons stays common.

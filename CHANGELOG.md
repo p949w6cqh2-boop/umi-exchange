@@ -5,6 +5,8 @@
 
 ## Unreleased
 
+- **"Neighbor" is spelled the American way everywhere now.** Buttons, messages, emails and help
+  pages that used the British spelling now say "neighbor", like the rest of the board.
 - **A category can now require a tag before anyone helps in it.** Some kinds of help put a
   helper near children, like childcare and tutoring. A community can now say that only members
   whose tag a coordinator has verified, for example a Safe Environment tag, can offer or help in
@@ -54,7 +56,7 @@
   and point to the way back in without one: a recovery code, or one from your coordinator. They
   read the same for everyone, so they still say nothing about who has an account.
 - **You can give your ZIP code, and the nearest help is suggested first.** In account settings there
-  is now a place for your ZIP code. The board never shows it to anyone else. When you and a neighbour have both given
+  is now a place for your ZIP code. The board never shows it to anyone else. When you and a neighbor have both given
   one, suggestions put the closest help first. An offer can also say how far its helper can go, in
   miles; asks farther away than that are not suggested for it. This works for US ZIP codes, and
   everything else about matching is the same.
@@ -63,14 +65,14 @@
   menu and off your hub, and leaves the unread ones where they are. Nothing is deleted: they are
   only hidden from you.
 - **You can ask a neighbor whose offer fits your ask.** On your own ask, each offer listed under
-  "Neighbours already offering" now has an "Ask this neighbor" button. They get a notice and can offer
+  "Neighbors already offering" now has an "Ask this neighbor" button. They get a notice and can offer
   it to you with one tap, and you say yes the way you do today. Asking shares nobody's contact details
   and doesn't tie up their offer.
 - **Your community can name its own areas, and help nearby is suggested first.** Coordinators can
   now list the community's areas in its settings, say which ones are next to each other, and choose
   whether posts ask for an area at all. With a list, asks and offers pick their area from it instead
   of typing one, so "Westside" and "west side" are no longer two places. Offers can carry an area
-  now too, like asks. Suggestions put help from the same area first, then from a neighbouring one.
+  now too, like asks. Suggestions put help from the same area first, then from a neighboring one.
   If the area is set to required, a post now really needs one; if it is turned off, none is saved.
 - **Suggestions now reach close categories, and the most urgent asks come first.** On an ask, the
   offers box used to list offers from that exact category only, so a Meals ask never showed a
@@ -88,8 +90,8 @@
   never shows anyone's name while it works. Nothing you can see changed.
 - **The offers box on someone else's ask now says the offers are yours.** On an ask that isn't
   yours, that box lists only your own offers, so you can put one forward. It used to be titled
-  "Neighbours already offering" and, when you had none, said "No offers in this category yet," even
-  when other neighbours were offering. It now reads "Your offers that could help" and "You have no
+  "Neighbors already offering" and, when you had none, said "No offers in this category yet," even
+  when other neighbors were offering. It now reads "Your offers that could help" and "You have no
   offers in this category."
 - **A helper your community hasn't vouched for no longer gets your contact details.** When someone
   offers or volunteers to help with your ask, your email or phone now reaches them only once your
@@ -197,7 +199,7 @@ left open.
   deleted, nobody is notified, and if they come back they choose what goes back up.
 - **Connecting with other boards.** An offer from another board now arrives with its title and
   category, so you can see what you would be accepting, and you are told about it the same way as
-  when a neighbour here offers: a note on the board saying which board it comes from, and an email
+  when a neighbor here offers: a note on the board saying which board it comes from, and an email
   too if you have confirmed your address and not turned emails off. A board that has only asked to
   connect gets no further until it is approved. It is built and still switched off.
 - **If a post can't go up, the page now says why.** Before, an ask or offer whose description
@@ -451,7 +453,7 @@ left open.
 ## 2026-08-24
 
 - **The demo parish looked alive and nobody in it could actually do anything.** If you set up a
-  demo board to try this out, it arrives with twelve neighbours, a full noticeboard and a handful
+  demo board to try this out, it arrives with twelve neighbors, a full noticeboard and a handful
   of asks and offers already in motion. In August we added a step that asks every account to
   confirm a real person is behind it before they can join a community or post — either by clicking
   an email link or by a coordinator vouching for them in person. The demo setup was never told
@@ -486,7 +488,7 @@ left open.
   you in person (that vouch goes on the permanent record). Until one of those happens, a
   new account can sign in and look around but can't join a community or post. Existing
   accounts aren't affected. Robots filling in the sign-up form now get quietly shown the
-  door — real neighbours won't notice anything changed.
+  door — real neighbors won't notice anything changed.
 - **Who can stop this thing, and who holds the keys — written down.** Two new pages in the
   open documentation: one says who holds real authority over the board (the pastor can halt
   it with a phone call; a complaint about the steward goes to the parish office, never
@@ -515,7 +517,7 @@ left open.
 
 - **We were telling you your contact details went to one person. They also go to your
   coordinator, and now the board says so.** Five places on this site said that once you and a
-  neighbour both say yes, your phone number and email pass between the two of you alone. That was
+  neighbor both say yes, your phone number and email pass between the two of you alone. That was
   not true. A coordinator of your community can also see them, so there is someone accountable if
   an introduction goes wrong. The code has always worked that way and every disclosure has always
   been written into the permanent record. The words were wrong, and the words are what you read
@@ -535,7 +537,7 @@ left open.
 - **Our story now says plainly what "forget me" does and doesn't cover.** The page used to say the
   software can simply forget someone who asks. That was more than we can promise. It now names what
   is encrypted with its own destroyable key — a case note, the identity behind a request, the name of
-  the neighbour someone was asking for — and then says outright that everyday things like a display
+  the neighbor someone was asking for — and then says outright that everyday things like a display
   name, an email, or the title of an ask are still held in plain text. A promise only belongs on a
   page if the code keeps it.
 
@@ -554,7 +556,7 @@ left open.
   given on a paper form, the record was filed under a label the system doesn't recognise. It is now
   filed as written consent — which is what a signed paper form is — and any record already filed the
   odd way has been corrected to match.
-- **If a neighbour hasn't been asked, the board no longer acts as though they have.** When a
+- **If a neighbor hasn't been asked, the board no longer acts as though they have.** When a
   coordinator opens a case for someone who has no account here, that person's name is now kept short
   on the case — initials only, with a line saying plainly that they haven't been asked directly —
   until their yes is actually recorded. And when it is recorded, it is written down as *theirs*, with
@@ -562,11 +564,11 @@ left open.
   own name as it was before. Whoever wrote it down can withdraw it on their behalf, and it shows up
   in their list of shared things so it can't be quietly forgotten.
 - **The board now says plainly what it is, and isn't.** A new "What this is" page, linked in the
-  footer, states it directly: this board brokers introductions between neighbours, and it does not
+  footer, states it directly: this board brokers introductions between neighbors, and it does not
   vet people, run background checks, supervise meetings, or guarantee anyone's safety. The same words
   appear when you're about to accept a match — before contact details are exchanged, not after.
 - **Reporting or blocking someone no longer requires matching with them first.** You can do both from
-  any ask or offer they've posted. The neighbours you've blocked are listed in your settings, and
+  any ask or offer they've posted. The neighbors you've blocked are listed in your settings, and
   coordinators have a standing link to the reports queue from their dashboard.
 
 ## 2026-07-25
@@ -606,7 +608,7 @@ left open.
   it's ever switched on, it cannot send request contents or in-memory data off the server — the
   places a decrypted case note would sit at the moment of a crash. The old setting only *looked*
   like it promised that.
-- **A block now holds everywhere on the board.** Blocking a neighbour was already keeping the two of
+- **A block now holds everywhere on the board.** Blocking a neighbor was already keeping the two of
   you from being matched, but their name and posts could still turn up in a few places: the Pulse and
   the spotlight ask on your home screen — the first thing you see after signing in — and the
   suggestion panels on ask and offer pages. Those all respect the block now, both ways. The same
@@ -626,10 +628,10 @@ left open.
   had their access ended kept getting it), and it honours the email opt-out. And a case can no
   longer be deleted outright from the admin screens — closing a case is the only path, so finalized
   notes stay intact and the record of what happened stays whole.
-- **Two rare timing faults that could undo work already done.** If a coordinator removed a neighbour
+- **Two rare timing faults that could undo work already done.** If a coordinator removed a neighbor
   at the same moment someone marked a match complete, the finished match could be quietly flipped
   back to cancelled and the ask put back on the board. And the hourly tidy-up that closes out
-  past-due asks could close one a neighbour had just accepted — leaving them on their way to help
+  past-due asks could close one a neighbor had just accepted — leaving them on their way to help
   while the person who asked was told it had lapsed. Both now re-read the current state before
   writing anything, so whoever acted first wins and nothing gets overwritten.
 - **Tidier, safer edges around your community.** A community's name is now handled safely inside the
@@ -643,8 +645,8 @@ left open.
   sign-in door is covered by the same limit. A burst of sign-up attempts using your name can no longer
   lock you out of your own sign-in. And a new password can't be the same as your username.
 - **Hidden and blocked posts stay out of matches.** If a coordinator has hidden a notice — or
-  removed the neighbour who posted it — it can no longer be picked up as a match, and a match on
-  it can't be accepted after the fact. And when two neighbours have blocked each other, a match
+  removed the neighbor who posted it — it can no longer be picked up as a match, and a match on
+  it can't be accepted after the fact. And when two neighbors have blocked each other, a match
   between them can't be completed, even one that was already waiting, so contact details are never
   shared across a block.
 - **Steadier locks on personal information.** Quiet, under-the-hood repairs to the system that
@@ -672,7 +674,7 @@ left open.
   Irish turns of phrase for American ones — a ride to the 9:30 Mass instead of a lift to
   half-nine, math help instead of maths, a crib instead of a cot, the grocery run instead of
   the big shop — so a first-time American reader never mistakes the wording for a typo. Same
-  twelve neighbours, same warmth; the coordinator sign-in is now **tom** (was tomas).
+  twelve neighbors, same warmth; the coordinator sign-in is now **tom** (was tomas).
 
 ## 2026-07-17
 
@@ -711,7 +713,7 @@ left open.
 - **Community pages are on the board.** The pages your coordinators write now show up:
   members find them under Pages on the hub and at the bottom of every screen, each one
   signed "Written by the coordinators" — always. A community can also choose pages for
-  its front door, so a neighbour who isn't signed in yet can read them and find the
+  its front door, so a neighbor who isn't signed in yet can read them and find the
   join door. Private communities stay private: from the outside, a private board and no
   board at all look exactly the same.
 - **Pages can be reported, like anything else on the board.** "Something wrong with this

@@ -109,7 +109,7 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
         ctx["share_panel"] = share_panel(offer, member)
         # Same two filters the feed and the hub apply. Without them this panel
         # re-listed coordinator-hidden asks (with a working Propose Match button)
-        # and asks from neighbours the viewer has blocked.
+        # and asks from neighbors the viewer has blocked.
         # Since #210 (his keys "86a" and "86c", 2026-11-29): related categories too
         # (apps/communities/related.py), and the most urgent ask first; at equal urgency the
         # same category comes first, then the same area, a bordering one, the rest ("90a"/"90b",

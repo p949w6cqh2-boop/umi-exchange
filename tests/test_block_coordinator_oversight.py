@@ -70,11 +70,11 @@ def test_member_still_does_not_see_the_coordinators_posts(board):
     assert m.get(reverse("offer-detail", kwargs={"slug": community.slug, "pk": coord_offer.pk})).status_code == 404
 
 
-def test_a_plain_neighbour_block_is_unchanged(board):
+def test_a_plain_neighbor_block_is_unchanged(board):
     community, cat, _coord, _other, member, need, _offer, _coord_offer = board
-    neighbour = MemberFactory(community=community, display_name="Ned")
-    _block(community, member, neighbour)
-    n = _client(neighbour)
+    neighbor = MemberFactory(community=community, display_name="Ned")
+    _block(community, member, neighbor)
+    n = _client(neighbor)
 
     feed = n.get(reverse("community-feed", kwargs={"slug": community.slug})).content.decode()
     assert need.title not in feed

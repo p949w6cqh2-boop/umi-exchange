@@ -40,7 +40,7 @@ against** — see Option A.
   **This is a speed bump against casual out-of-region sign-ups, not a wall** — the same honest
   label the keyring uses for `rule-guards.sh`.
 - **IP geolocation is wrong sometimes** — mobile carriers route through other states or countries,
-  corporate networks exit elsewhere. Some real neighbours will be misplaced.
+  corporate networks exit elsewhere. Some real neighbors will be misplaced.
 - **The founder travels.** Anything that gates *login* or *admin* can lock him out of his own
   deployment from abroad.
 

@@ -140,5 +140,5 @@ class PageFactory(DjangoModelFactory):
     community = factory.SubFactory(CommunityFactory)
     title = factory.Sequence(lambda n: f"Page {n}")
     slug = factory.Sequence(lambda n: f"page-{n}")
-    content_md = "Words for neighbours."
+    content_md = "Words for neighbors."
     created_by = factory.SubFactory(MemberFactory, community=factory.SelfAttribute("..community"))

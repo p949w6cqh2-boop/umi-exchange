@@ -93,11 +93,11 @@ URGENCY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 def pulse_events(community, cap=PULSE_CAP, viewer=None):
     """The community's recent life, merged newest-first: asks and offers
-    landing, asks being answered, needs fulfilled, neighbours joining.
+    landing, asks being answered, needs fulfilled, neighbors joining.
     Helpers are never named here — public celebration stays §8.2-shaped.
 
     `viewer` is the member reading the Pulse. Pass it: this is the first screen
-    after login (LOGIN_REDIRECT_URL=/hub/), and without it a blocked neighbour's
+    after login (LOGIN_REDIRECT_URL=/hub/), and without it a blocked neighbor's
     name, ask and arrival all show up there — breaking the block's plain promise
     that the two of them stop seeing each other on the board.
     """
@@ -161,7 +161,7 @@ def pulse_events(community, cap=PULSE_CAP, viewer=None):
                 "kind": "ask_answered",
                 "when": match.accepted_at,
                 "title": match.need.title,
-                "actor": None,  # "a neighbour" — never the helper's name
+                "actor": None,  # "a neighbor" — never the helper's name
                 "url": f"/c/{community.slug}/needs/{match.need_id}/",
             }
         )
@@ -219,7 +219,7 @@ def spotlight_need(member, cycle=0):
         Need.objects.filter(community=member.community, status="open", moderation_hidden=False)
         .exclude(requester=member)
         # The Spotlight hands the ask an "I can help" button. Offering a blocked
-        # neighbour's ask breaks the block twice over: it names them on the first
+        # neighbor's ask breaks the block twice over: it names them on the first
         # screen after login, and the button 404s when pressed.
         .exclude(requester_id__in=blocked_member_ids(member))
         .exclude(matches__status__in=OPEN_MATCH_STATUSES)

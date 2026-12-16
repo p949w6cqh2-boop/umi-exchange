@@ -44,7 +44,7 @@ board surfable. The logged-in journey still reads instead of looks:
   must end the batch with zero `text-gray-` occurrences.
 - Header rebuilt as **"a notice pinned to the board"**: large category medallion (same treatment
   as phase-1 feed cards), serif display title, one compressed meta line (poster, badges,
-  neighbourhood, age), description as the only paragraph. Urgency/status chips themed via tokens.
+  neighborhood, age), description as the only paragraph. Urgency/status chips themed via tokens.
 - Back-link becomes the board breadcrumb (matches phase-1 sticky-bar language).
 - Owner/coordinator delete action stays, restyled with tokens; confirm flow unchanged.
 

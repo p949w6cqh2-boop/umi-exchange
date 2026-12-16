@@ -180,7 +180,7 @@ spec — claim links.
 
 ### C. Coordinator-issued reset — ⚠️ gated on the role split
 
-Surface: the community settings page, beside the existing *"Vouch for a neighbour"* form
+Surface: the community settings page, beside the existing *"Vouch for a neighbor"* form
 (`templates/communities/settings.html:187`). That is where coordinators already look.
 
 🔴 **Do not copy `VouchMemberView` here.** It finds its target by `username__iexact` **alone**

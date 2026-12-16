@@ -134,7 +134,7 @@ class TestLake1AuditSweep:
         c = login(joiner)
         resp = c.post(
             reverse("community-join"),
-            {"join_code": world["community"].join_code, "display_name": "Pat Q. Neighbour"},
+            {"join_code": world["community"].join_code, "display_name": "Pat Q. Neighbor"},
         )
         assert resp.status_code in (200, 302)
         member = Member.objects.get(user=joiner, community=world["community"])
@@ -142,7 +142,7 @@ class TestLake1AuditSweep:
         assert mj.count() == 1
         assert mj.get().user_id == joiner.id
         assert (mj.get().details or {}).get("role") == "member"
-        assert "Pat Q. Neighbour" not in str(mj.get().details or "")  # no plaintext PII
+        assert "Pat Q. Neighbor" not in str(mj.get().details or "")  # no plaintext PII
 
     def test_match_accept_emits_need_and_offer_updated(self, world, login):
         community, category = world["community"], world["category"]

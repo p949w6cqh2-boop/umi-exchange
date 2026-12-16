@@ -10,7 +10,7 @@
         {% csrf_token %}
         {% comment %}Bot checks (human-verification spec, option C): a visually-hidden
         field humans never see or fill, plus a signed render-time stamp. aria-hidden and
-        tabindex keep it out of screen readers and tab order — a real neighbour, sighted
+        tabindex keep it out of screen readers and tab order — a real neighbor, sighted
         or not, never touches it.{% endcomment %}
         <div style="position:absolute;left:-9999px;top:-9999px" aria-hidden="true">
           <label for="id_website">Website</label>

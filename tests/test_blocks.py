@@ -1,6 +1,6 @@
 """Member-to-member block — preventative and member-initiated.
 
-A neighbour can decide not to be matched with or shown another neighbour. A
+A neighbor can decide not to be matched with or shown another neighbor. A
 block stops future matches between the two and hides each from the other on the
 board. It is NOT a recall: contact already revealed by a past accepted match is
 not taken back (§3.6 mental model). The blocked person is not told.
@@ -51,7 +51,7 @@ class TestBlockHelper:
 
 
 class TestProposeGuard:
-    def test_blocked_neighbour_cannot_propose_their_offer_on_your_need(self, pair):
+    def test_blocked_neighbor_cannot_propose_their_offer_on_your_need(self, pair):
         community, a, b = pair
         cat = CategoryFactory(community=community)
         need = NeedFactory(community=community, requester=a, category=cat, status="open")
@@ -64,7 +64,7 @@ class TestProposeGuard:
         assert resp.status_code == 409
         assert Match.objects.count() == 0
 
-    def test_you_cannot_propose_onto_a_blocked_neighbours_need(self, pair):
+    def test_you_cannot_propose_onto_a_blocked_neighbors_need(self, pair):
         community, a, b = pair
         cat = CategoryFactory(community=community)
         # b's need, a's offer; a blocked b, so a can't volunteer onto b's need either
@@ -78,7 +78,7 @@ class TestProposeGuard:
         assert resp.status_code == 409
         assert Match.objects.count() == 0
 
-    def test_unrelated_neighbours_can_still_propose(self, pair):
+    def test_unrelated_neighbors_can_still_propose(self, pair):
         community, a, b = pair
         cat = CategoryFactory(community=community)
         need = NeedFactory(community=community, requester=a, category=cat, status="open")
@@ -105,7 +105,7 @@ class TestFeedHiding:
         assert b"Ben needs bread" not in a_feed  # a doesn't see b
         assert b"Ada needs a lift" not in b_feed  # b doesn't see a (symmetric)
 
-    def test_unblocked_neighbour_still_sees_both(self, pair):
+    def test_unblocked_neighbor_still_sees_both(self, pair):
         community, a, b = pair
         c = MemberFactory(community=community, role="member", display_name="Cleo")
         cat = CategoryFactory(community=community)
@@ -118,7 +118,7 @@ class TestFeedHiding:
 
 
 class TestDetailGating:
-    def test_blocked_neighbour_cannot_open_your_need_detail(self, pair):
+    def test_blocked_neighbor_cannot_open_your_need_detail(self, pair):
         community, a, b = pair
         cat = CategoryFactory(community=community)
         a_need = NeedFactory(community=community, requester=a, category=cat, status="open")
@@ -184,7 +184,7 @@ class TestBlockList:
         Block.objects.create(community=community, blocker=a, blocked=b)
         resp = _login(a).get(reverse("moderation:blocks", kwargs={"slug": community.slug}))
         assert resp.status_code == 200
-        assert b"Ben" in resp.content  # the blocked neighbour is listed
+        assert b"Ben" in resp.content  # the blocked neighbor is listed
         assert reverse("moderation:unblock", kwargs={"slug": community.slug}).encode() in resp.content
 
     def test_list_shows_only_your_own_blocks(self, pair):

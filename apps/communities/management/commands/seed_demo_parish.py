@@ -129,7 +129,7 @@ IDENTITY = {
         "The table is long; there is room.",
     ],
     "signin_blurb": (
-        "St. Brigid's neighbours asking and answering, quietly. If you have a code, you're already welcome."
+        "St. Brigid's neighbors asking and answering, quietly. If you have a code, you're already welcome."
     ),
     "scene_choices": {"hub": "well", "landing": "lakes"},
 }
@@ -146,7 +146,7 @@ PAGES = [
         "St. Brigid's has kept a common table since 1928. When the mill closed, the parish fed "
         "forty families out of one kitchen, and nobody wrote down who owed what. We still don't.\n\n"
         '"Whatever you did for one of the least of these, you did for me." (Matthew 25:40)\n\n'
-        "This board is that same table, set out where every neighbour can reach it. Ask for what "
+        "This board is that same table, set out where every neighbor can reach it. Ask for what "
         "you need. Offer what you have. Nobody keeps score.",
     ),
     (
@@ -387,7 +387,7 @@ ST_KATERIS = ParishSeed(
             "No one here walks alone.",
             "Ask for what you need. Offer what you have.",
         ],
-        "signin_blurb": "St. Kateri's neighbours asking and answering. If you have a code, you're already welcome.",
+        "signin_blurb": "St. Kateri's neighbors asking and answering. If you have a code, you're already welcome.",
         "scene_choices": {"hub": "carrying", "landing": "threshold"},
     },
     pages=[

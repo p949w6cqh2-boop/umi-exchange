@@ -173,7 +173,7 @@ class Member(models.Model):
         if not self.is_active:
             info["left"] = True
             return info
-        # A neighbour is handed this address to reach the member — so only an address
+        # A neighbor is handed this address to reach the member — so only an address
         # the member has PROVEN they read (#172). An unproven one may be someone else's.
         if pref in ("email", "any") and self.user.deliverable_email:
             info["email"] = self.user.deliverable_email

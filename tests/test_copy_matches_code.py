@@ -9,7 +9,7 @@ This exists because the failure has now happened twice, the same way both times.
    titles are stored in plain columns. Fixed in #133 — on that one page. The
    identical claim stayed live on the landing page, because nobody swept.
 
-2. Five surfaces told a neighbour their contact details go to the other party
+2. Five surfaces told a neighbor their contact details go to the other party
    ALONE. `Match.get_contact_info_for()` reveals them to any coordinator of the
    community, party or not, for oversight. `STATE.md` recorded this correctly
    the whole time; only the copy was wrong.
@@ -31,7 +31,7 @@ TEMPLATES = REPO / "templates"
 
 
 def _visible_text(html: str) -> str:
-    """What a neighbour actually reads. Comments and template logic are not promises."""
+    """What a neighbor actually reads. Comments and template logic are not promises."""
     for pattern in (
         r"\{%\s*comment\s*%\}.*?\{%\s*endcomment\s*%\}",
         r"\{#.*?#\}",
@@ -64,7 +64,7 @@ def test_no_page_claims_contact_goes_only_to_the_other_party():
     hits = _offenders(
         "two of you alone",
         "only between the two of you",
-        "only with the neighbour you accepted",
+        "only with the neighbor you accepted",
         "revealed only to the person you agreed",
     )
 

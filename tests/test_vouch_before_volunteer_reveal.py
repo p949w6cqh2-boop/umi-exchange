@@ -209,7 +209,7 @@ def test_the_page_tells_the_volunteer_a_coordinator_can_put_them_in_touch():
 # --- the vouch that releases it ---------------------------------------------------------------
 
 
-def test_vouching_for_an_email_verified_neighbour_is_recorded_here():
+def test_vouching_for_an_email_verified_neighbor_is_recorded_here():
     """The vouch used to stop at "already verified", which would have held their reveals for good."""
     community, _asker, volunteer, coordinator, match = _world(volunteer_via="email")
 
@@ -233,7 +233,7 @@ def test_a_second_vouch_here_changes_nothing():
     assert AuditLog.objects.filter(action="user.vouched").count() == 1
 
 
-def test_vouching_for_an_unverified_neighbour_still_verifies_them():
+def test_vouching_for_an_unverified_neighbor_still_verifies_them():
     community = CommunityFactory()
     coordinator = MemberFactory(community=community, is_active=True, role="coordinator")
     newcomer = UserFactory(verified_at=None, verified_via="")

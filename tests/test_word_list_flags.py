@@ -1,7 +1,7 @@
 """The word list flags, it never refuses (founder's decision, 2026-10-12).
 
 Until now a word on the list ("drugs", "abuse", "suicide", ...) refused the whole post, so a
-neighbour asking for a prescription pickup was turned away. Now the post goes up, and an
+neighbor asking for a prescription pickup was turned away. Now the post goes up, and an
 automatic flag (no reporter) puts it in the coordinators' review queue. The poster is told,
 because the UI narrates its own restraint (voice rule 4). The same holds everywhere the list
 used to refuse: asks, offers, the display name chosen on joining, and match notes.

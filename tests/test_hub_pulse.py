@@ -1,6 +1,6 @@
 """Hub v2 — "The Pulse": a living stream of witnessed generosity, one
 spotlight ask with instant agency, your corner, and collective week stats.
-No leaderboards; the helper in a pulse entry is always "a neighbour"."""
+No leaderboards; the helper in a pulse entry is always "a neighbor"."""
 
 from datetime import timedelta
 
@@ -56,7 +56,7 @@ def test_pulse_fulfilled_is_celebrated_and_helper_stays_anonymous(world):
     fulfilled = [e for e in events if e["kind"] == "need_fulfilled"]
     assert fulfilled and "Groceries for the week" in fulfilled[0]["title"]
     text = str(fulfilled) + str([e for e in events if e["kind"] == "ask_answered"])
-    assert "Tomás" not in text  # §8.2 spirit: the helper is "a neighbour" in public
+    assert "Tomás" not in text  # §8.2 spirit: the helper is "a neighbor" in public
 
 
 def test_pulse_scoped_to_community_and_capped(world):
