@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **A community can now choose to be found.** A coordinator can tick "List this community in the
+  public directory" in settings, and its name and description then show on a new communities page
+  that anyone can open. Nothing is listed until someone ticks it, and the invite code never shows
+  there: joining still takes the code from a person.
 - **"Neighbor" is spelled the American way everywhere now.** Buttons, messages, emails and help
   pages that used the British spelling now say "neighbor", like the rest of the board.
 - **A category can now require a tag before anyone helps in it.** Some kinds of help put a

@@ -500,6 +500,21 @@ to a stranger.
 - **Honest limit:** a proven address can still be a shared family inbox. Proving an address shows
   who controls it, not who reads it.
 
+### A listed community tells the world it exists
+
+`docs/superpowers/specs/2026-12-16-community-directory-opt-in-design.md`, built 2026-12-16 (the
+founder's "416"). The page `/communities/` is public and shows every community a coordinator or admin
+chose to list.
+- **Off for every community until someone in it ticks the box** (`Community.listed`, default False).
+  Existing communities were not listed by the change.
+- **It shows the name and the description, and nothing else:** never the invite code, a member, a
+  count, or an area. Tested: `tests/test_community_directory_416.py`.
+- **Joining still takes the code from a person.** Listing opens no route for a stranger to contact
+  anyone.
+- **The choice is audited** as a flag on the `community.updated` row, not as free text.
+- **Honest limit:** the name and description are whatever the coordinator typed. A description that
+  names a street, a meeting time, or a person publishes it. The settings page says what will show.
+
 ---
 
 ## What this document claims, in one honest paragraph
