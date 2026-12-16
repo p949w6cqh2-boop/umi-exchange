@@ -269,9 +269,9 @@ def test_an_ungated_need_page_is_unchanged(client, w):
     assert "needs a verified" not in page
 
 
-def test_the_poster_is_shown_only_tagged_neighbours_offers(client, w):
+def test_the_poster_is_shown_only_tagged_neighbors_offers(client, w):
     need = _gated_need(w)
-    tagged = MemberFactory(community=w.c, display_name="Tagged Neighbour")
+    tagged = MemberFactory(community=w.c, display_name="Tagged Neighbor")
     _tag(tagged, w.tag, "verified")
     OfferFactory(community=w.c, offerer=tagged, category=w.gated, title="Verified sitter")
     OfferFactory(community=w.c, offerer=w.helper, category=w.gated, title="Untagged sitter")

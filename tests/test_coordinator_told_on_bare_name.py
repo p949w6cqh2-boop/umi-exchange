@@ -1,11 +1,11 @@
-"""A match that connects two neighbours with only a name must reach a coordinator.
+"""A match that connects two neighbors with only a name must reach a coordinator.
 
 Protocol §8.2 reveals contact after accept: a display name plus only the channels a member
 opted into (Member.contact_dict). When the counterpart has no proven email, no phone, or chose
 "in_app", the match page shows a bare name and says "A coordinator can pass a message along"
 (templates/components/_contact_info_box.html). Until this fix nothing told any coordinator,
 because the accept notification goes to the counterpart participant only, never the actor and
-never a coordinator (apps/matches/views.py, the accept branch). The neighbour waited on a
+never a coordinator (apps/matches/views.py, the accept branch). The neighbor waited on a
 coordinator who did not know they were needed, after a notice that said "Contact info has been
 shared" when none had been.
 
@@ -81,7 +81,7 @@ def test_accept_that_shares_real_contact_leaves_the_coordinator_alone():
     assert not Notification.objects.filter(recipient=coordinator.user).exists()
 
 
-def test_a_neighbour_given_only_a_name_is_not_told_contact_was_shared():
+def test_a_neighbor_given_only_a_name_is_not_told_contact_was_shared():
     # The requester has no email or phone, so the helper who is notified sees only a name.
     community, requester, offerer, _coordinator, match = _world(offerer_email="helper@example.com", offer_pref="any")
 
@@ -92,7 +92,7 @@ def test_a_neighbour_given_only_a_name_is_not_told_contact_was_shared():
     assert "coordinator" in notice.body.lower()
 
 
-def test_a_neighbour_given_real_contact_still_hears_it_was_shared():
+def test_a_neighbor_given_real_contact_still_hears_it_was_shared():
     community, requester, offerer, _coordinator, match = _world(
         requester_email="asker@example.com", offerer_email="helper@example.com", offer_pref="any", vouched=True
     )

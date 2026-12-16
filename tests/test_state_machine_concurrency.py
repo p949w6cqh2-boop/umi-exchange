@@ -13,7 +13,7 @@ State-machine and sweep concurrency (bug-hunt batch 5, #8 #24).
     status='expired' minutes later — no lock, no re-check — while each iteration did
     a synchronous notification send. A need accepted in the web UI while the sweep
     was still working through earlier rows got overwritten to 'expired': its accepted
-    match orphaned, the requester told their need expired while a neighbour was on
+    match orphaned, the requester told their need expired while a neighbor was on
     the way, and a false open->expired in the audit log.
 
 Both races are simulated deterministically (direct DB writes behind a held instance;
@@ -166,7 +166,7 @@ def sweep_world():
 
 
 def test_expire_skips_a_need_accepted_after_the_candidate_query(sweep_world):
-    """The sweep is mid-send on the first need when a neighbour's match on the
+    """The sweep is mid-send on the first need when a neighbor's match on the
     other one is accepted. That need must not be expired out from under them."""
     community, category, offerer, first, second = sweep_world
     accepted = []

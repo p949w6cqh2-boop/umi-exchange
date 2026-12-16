@@ -101,7 +101,7 @@ class FlagCreateView(LoginRequiredMixin, View):
             NotificationAdapter.send(
                 coordinator.user,
                 "flag_received",
-                "A neighbour raised a concern",
+                "A neighbor raised a concern",
                 "Something on the board was flagged for review.",
                 link=f"/c/{community.slug}/moderation/",
             )
@@ -236,7 +236,7 @@ def _safe_redirect(request, community):
 
 @method_decorator(rate_limit("block", 20, 3600, by="user"), name="post")
 class BlockCreateView(LoginRequiredMixin, View):
-    """A neighbour blocks another: preventative and quiet. No future matches
+    """A neighbor blocks another: preventative and quiet. No future matches
     between them, hidden from each other's board. The blocked person is not
     notified, and contact already revealed by a past match is not recalled."""
 
@@ -257,7 +257,7 @@ class BlockCreateView(LoginRequiredMixin, View):
         emit("member.blocked", target, user=request.user, request=request, details={})
         messages.success(
             request,
-            "Done. You won't be matched with this neighbour again, and you won't see each "
+            "Done. You won't be matched with this neighbor again, and you won't see each "
             "other on the board. They aren't told.",
         )
         return _safe_redirect(request, community)
@@ -278,7 +278,7 @@ class BlockDeleteView(LoginRequiredMixin, View):
 
 
 class BlockListView(LoginRequiredMixin, ListView):
-    """A member's own 'neighbours you've blocked' list, with unblock controls."""
+    """A member's own 'neighbors you've blocked' list, with unblock controls."""
 
     template_name = "moderation/blocks.html"
     context_object_name = "blocks"

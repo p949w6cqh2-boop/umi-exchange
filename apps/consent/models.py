@@ -28,7 +28,7 @@ class Consent(models.Model):
     subject_person = models.ForeignKey(
         "people.Person", on_delete=models.PROTECT, related_name="consents_about", null=True, blank=True
     )
-    # WHO WROTE IT DOWN — a witness, never the grantor. Recording what a neighbour
+    # WHO WROTE IT DOWN — a witness, never the grantor. Recording what a neighbor
     # said out loud is an honest act; standing in for them is not.
     recorded_by = models.ForeignKey(
         "communities.Member", on_delete=models.PROTECT, related_name="consents_recorded", null=True, blank=True

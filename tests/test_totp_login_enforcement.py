@@ -75,7 +75,7 @@ def test_enrolled_user_gets_no_session_on_password_alone(client, ip):
 
 
 def test_unenrolled_user_logs_straight_in(client, ip):
-    """The gate must not touch neighbours who never set 2FA up."""
+    """The gate must not touch neighbors who never set 2FA up."""
     user = _user()
 
     resp = _post_login(client, user, ip)

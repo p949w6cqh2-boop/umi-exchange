@@ -1,7 +1,7 @@
 """Batch-6 regression (2026-10 bug hunt, low-severity defects).
 
 1. The Pulse kept showing a hidden need's title through its 'answered' and 'fulfilled' events.
-2. A blocked neighbour's name still showed to the blocker on other people's need and match pages.
+2. A blocked neighbor's name still showed to the blocker on other people's need and match pages.
 3. Deleting a need that was ever under a legal hold returned 500 and left a false
    need.deleted row in the append-only audit log.
 4. The other person was never told when a match was declined, cancelled, marked not done or
@@ -75,10 +75,10 @@ def test_pulse_does_not_show_a_hidden_needs_title(end):
     assert "Firewood for winter" not in titles
 
 
-# ── 2. A block hides the neighbour on third-party pages ────────
+# ── 2. A block hides the neighbor on third-party pages ────────
 
 
-def test_blocked_neighbour_is_hidden_on_someone_elses_need_and_match():
+def test_blocked_neighbor_is_hidden_on_someone_elses_need_and_match():
     community, _, carol, ben, need = _parish()  # carol posted the need, ben proposes
     match = MatchFactory(need=need, offer=None, proposed_by=ben, status="proposed")
     ada = MemberFactory(community=community, role="member")

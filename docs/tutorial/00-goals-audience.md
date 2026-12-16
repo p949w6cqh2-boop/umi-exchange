@@ -26,10 +26,10 @@ tries to serve all three; that's how videos become about nothing.
 - **"Let's look at it real quick."** Not a pitch, not an explainer — a neighbor showing you a
   thing on their screen. Present tense, kitchen-table, second person: "here's the board,"
   "watch what happens when both say yes."
-- Voice rules inherit `identity/voice.md`: short sentences; neighbours, never users; honest to a
+- Voice rules inherit `identity/voice.md`: short sentences; neighbors, never users; honest to a
   fault; the connect is a welcome, not a jackpot. No exclamation-point cheerfulness, no SaaS
   words, no guilt appeals.
-- On-screen text stays the product's own voice (including "neighbour" spelling) — the narration
+- On-screen text stays the product's own voice (including "neighbor" spelling) — the narration
   is a human talking over it, not the app rebranded.
 
 ## Hard constraints (non-negotiable)

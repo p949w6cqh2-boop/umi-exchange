@@ -1,10 +1,10 @@
-"""The suggested-offers panel on an ask must not tell a neighbour that nobody is offering.
+"""The suggested-offers panel on an ask must not tell a neighbor that nobody is offering.
 
-On your own ask the panel lists other neighbours' offers in the category. On someone else's ask it
+On your own ask the panel lists other neighbors' offers in the category. On someone else's ask it
 lists only YOUR offers there, each with Propose Match (apps/needs/views.py). Both cases carried one
-heading, "Neighbours already offering", and one empty line, "No offers in this category yet." So a
-neighbour with no offer of their own, looking at someone else's ask, read that nobody was offering
-while another neighbour's offer sat on the board (found filming B-roll, 2026-11-22: Bea on June's
+heading, "Neighbors already offering", and one empty line, "No offers in this category yet." So a
+neighbor with no offer of their own, looking at someone else's ask, read that nobody was offering
+while another neighbor's offer sat on the board (found filming B-roll, 2026-11-22: Bea on June's
 "Groceries this week", Omar's "Grocery runs on Fridays" in plain view).
 """
 
@@ -38,12 +38,12 @@ def _page(member, community, need):
     return resp.content.decode()
 
 
-def test_the_asker_still_sees_neighbours_already_offering():
+def test_the_asker_still_sees_neighbors_already_offering():
     community, _category, asker, _helper, _bystander, need = _world()
 
     body = _page(asker, community, need)
 
-    assert "Neighbours already offering" in body
+    assert "Neighbors already offering" in body
     assert "Grocery runs on Fridays" in body
 
 
@@ -55,7 +55,7 @@ def test_someone_else_sees_their_own_offers_headed_as_theirs():
 
     assert "Your offers that could help" in body
     assert "Extra bags from my store run" in body
-    assert "Neighbours already offering" not in body
+    assert "Neighbors already offering" not in body
 
 
 def test_someone_with_no_offer_is_never_told_nobody_is_offering():
@@ -67,4 +67,4 @@ def test_someone_with_no_offer_is_never_told_nobody_is_offering():
     # too; what this test guards is unchanged: it never says nobody is offering.
     assert "No offers in this category" not in body
     assert "You have no offers in this category or a related one." in body
-    assert "Neighbours already offering" not in body
+    assert "Neighbors already offering" not in body

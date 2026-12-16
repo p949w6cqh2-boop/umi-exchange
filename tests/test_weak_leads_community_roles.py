@@ -5,8 +5,8 @@ L2   The last-admin check ran without a lock, so two admins leaving (or demoting
      the same moment both passed it and the community was left with no admin.
 L3   A coordinator who left kept the role, and rejoining with the join code brought it back, with
      casework access to every standard case. Rejoining now comes back as a member.
-L4   A coordinator could broker a match between two neighbours who had blocked each other, and the
-     refusals said "this neighbour", which told a blocked person they were blocked.
+L4   A coordinator could broker a match between two neighbors who had blocked each other, and the
+     refusals said "this neighbor", which told a blocked person they were blocked.
 L9   A coordinator or admin could verify their own tag; at admin tier that includes "Priest".
 L11  An account that had not passed the human check could create a community and publish a page
      anonymous visitors see, under the platform's name.
@@ -181,7 +181,7 @@ def test_refusals_do_not_tell_a_blocked_person_about_the_block():
 
     assert accept.status_code == 409 and propose.status_code == 409
     for resp in (accept, propose):
-        assert "neighbour" not in resp.content.decode().lower()
+        assert "neighbor" not in resp.content.decode().lower()
 
 
 # ── L9 ─────────────────────────────────────────────────────────

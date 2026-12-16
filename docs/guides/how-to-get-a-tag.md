@@ -5,12 +5,12 @@ offer help without ever touching them.*
 
 ## What a tag is (and why it exists)
 
-A **tag** is a small label on your profile that tells your neighbours what you
+A **tag** is a small label on your profile that tells your neighbors what you
 can do or who you are: *Driver*, *Cook*, *Nurse*, *SVdP Member*, *Clergy*.
 
 Tags come in two strengths, and the difference is the whole point:
 
-- **Self-reported** (grey) — you said it about yourself. Neighbours see it, but
+- **Self-reported** (grey) — you said it about yourself. Neighbors see it, but
   the site never dresses it up as anything more.
 - **Verified** (green, with a check mark) — a coordinator confirmed it. This is
   the one that matters for trust: roles like *Clergy* or *Nurse* can only wear
