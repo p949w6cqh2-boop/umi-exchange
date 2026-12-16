@@ -93,7 +93,7 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         ctx["member"] = member
         ctx["poster_badges"] = verified_badges_for([need.requester_id], member).get(need.requester_id, [])
         ctx["is_own_need"] = member and need.requester == member
-        # Only a coordinator reaches a blocked-with neighbour's page (L1, above). They see the post,
+        # Only a coordinator reaches a blocked-with neighbor's page (L1, above). They see the post,
         # but get no contact reveal and no offer buttons: the pair is never matched, and a block
         # must not hand its blocked person a way to reach the one who blocked them. Another
         # coordinator still has both.
@@ -126,7 +126,7 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         ctx["share_panel"] = share_panel(need, member)
         # Suggested offers: same category, active. The own-need branch lists other
         # members' offers, so it carries the same two filters as the feed and the
-        # hub — a coordinator-hidden offer, or one from a blocked neighbour, must
+        # hub — a coordinator-hidden offer, or one from a blocked neighbor, must
         # not be re-listed here. The else branch is self-scoped (offerer=member) so
         # it needs no block filter, but it does filter hidden: propose already 404s
         # on hidden content (apps/matches/views.py:58), so listing your own hidden
@@ -171,7 +171,7 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                 status="active",
                 moderation_hidden=False,
             )
-            # 402: on a gated ask, suggest only neighbours who hold the tag, verified; asking anyone
+            # 402: on a gated ask, suggest only neighbors who hold the tag, verified; asking anyone
             # else would end at a refusal.
             if need.category.required_tag_id:
                 from apps.tags.models import MemberTag
@@ -217,7 +217,7 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         # Active matches on this need
         matches = need.matches.select_related("offer", "proposed_by", "federated").order_by("-proposed_at")
         if member and need.requester != member and not member.is_coordinator:
-            # On someone else's need, a neighbour this member blocked (or who blocked them) is not
+            # On someone else's need, a neighbor this member blocked (or who blocked them) is not
             # listed, as on the board. The asker keeps every match on their own need: a block is
             # preventative, not a recall; coordinators keep oversight (2026-10 bug hunt).
             from apps.moderation.services import blocked_member_ids

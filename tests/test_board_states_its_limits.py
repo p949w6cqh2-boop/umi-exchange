@@ -94,7 +94,7 @@ def test_the_connect_screen_states_the_limits_before_accepting(board):
 
 
 # --------------------------------------------- report/block from the board
-def test_a_neighbour_can_report_the_person_who_posted_a_need(board):
+def test_a_neighbor_can_report_the_person_who_posted_a_need(board):
     community, category, ada, ben = board
     need = NeedFactory(community=community, category=category, requester=ben, status="open")
 
@@ -104,7 +104,7 @@ def test_a_neighbour_can_report_the_person_who_posted_a_need(board):
     assert "target_type" in body and "member" in body
 
 
-def test_a_neighbour_can_block_the_person_who_posted_an_offer(board):
+def test_a_neighbor_can_block_the_person_who_posted_an_offer(board):
     community, category, ada, ben = board
     offer = OfferFactory(community=community, category=category, offerer=ben)
 

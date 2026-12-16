@@ -75,12 +75,12 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         ):
             return _reject(request, slug, need_id, "An offer cannot be matched to its owner's own need.", 400)
 
-        # Block: two neighbours who've blocked each other are not matched. The
+        # Block: two neighbors who've blocked each other are not matched. The
         # proposer must not be blocked-with the need's requester, nor (when an
         # offer is supplied) with the offer's owner, and a coordinator brokering
         # a match cannot pair the two people in it when one blocked the other
         # (2026-10 bug hunt, L4). Preventative, not a recall. The words never say
-        # "block": "this neighbour" told a blocked person they were blocked.
+        # "block": "this neighbor" told a blocked person they were blocked.
         if (
             is_blocked_between(member, need.requester)
             or (offer is not None and is_blocked_between(member, offer.offerer))
@@ -276,7 +276,7 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
         ctx["contact_info"] = match.get_contact_info_for(member)
         ctx["show_contact"] = ctx["contact_info"] is not None
 
-        # Report/block this neighbour: only for a participant, only once
+        # Report/block this neighbor: only for a participant, only once
         # identities are known (the accepted/fulfilled reveal), and only when the
         # counterpart is a local, active member (skips federated proxies).
         counterpart = match.counterpart_member_for(member)
@@ -524,7 +524,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
                     NotificationAdapter.send(
                         coordinator.user,
                         "match_accepted",
-                        "Two neighbours need you to connect them",
+                        "Two neighbors need you to connect them",
                         # True for both reasons a reveal is a bare name: nothing to share, or a
                         # helper not yet vouched for in person (vouch-before-volunteer-reveal.md).
                         f"A match on '{need.title}' was accepted, but contact details were not shared on "

@@ -1029,7 +1029,7 @@ class SecurityTxtView(View):
 @method_decorator(ratelimit(key="user", rate="30/h", method="POST", block=True), name="post")
 class VouchMemberView(LoginRequiredMixin, View):
     """The vouch exit of the human-verification gate (his key, option 1,
-    2026-08-12): a coordinator who has met the neighbour in person marks their
+    2026-08-12): a coordinator who has met the neighbor in person marks their
     account verified — the path for members who don't use email. Coordinator-only,
     audited (§8.3); the vouched account still needs a join code like everyone.
 
@@ -1053,7 +1053,7 @@ class VouchMemberView(LoginRequiredMixin, View):
         member = Member.objects.filter(user=request.user, community=community, is_active=True).first()
         # can_vouch, not is_coordinator: an intake helper vouches too (coordinator-roles.md).
         if member is None or not member.can_vouch:
-            raise PermissionDenied("Only a coordinator or intake helper can vouch for a neighbour.")
+            raise PermissionDenied("Only a coordinator or intake helper can vouch for a neighbor.")
         if not request.user.is_human_verified:
             raise PermissionDenied("Confirm your own email, or be vouched for, before you vouch for anyone.")
         # A helper cannot load community settings, so send them back to their own vouch page.
@@ -1074,12 +1074,12 @@ class VouchMemberView(LoginRequiredMixin, View):
                 messages.error(
                     request,
                     "More than one account has that name with different capital letters. "
-                    "Ask your neighbour to show you their username exactly.",
+                    "Ask your neighbor to show you their username exactly.",
                 )
                 return redirect(back, slug=slug)
             target = near[0] if near else None
         if target is None:
-            messages.error(request, "No account with that username. Check the spelling with your neighbour.")
+            messages.error(request, "No account with that username. Check the spelling with your neighbor.")
             return redirect(back, slug=slug)
         from django.db import transaction
         from django.utils import timezone as dj_timezone
@@ -1259,7 +1259,7 @@ class VouchPageView(LoginRequiredMixin, TemplateView):
         self.community = get_object_or_404(Community, slug=kwargs["slug"], is_active=True)
         self.member = Member.objects.filter(user=request.user, community=self.community, is_active=True).first()
         if self.member is None or not self.member.can_vouch:
-            raise PermissionDenied("Only a coordinator or intake helper can vouch for a neighbour.")
+            raise PermissionDenied("Only a coordinator or intake helper can vouch for a neighbor.")
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):

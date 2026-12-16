@@ -183,7 +183,7 @@ class Match(models.Model):
         """The other participant Member (the one whose contact is revealed to
         `member`), or None if `member` is not a participant. Mirrors the
         requester/offerer split in get_contact_info_for; used to hang the
-        report/block-this-neighbour controls on the match detail page."""
+        report/block-this-neighbor controls on the match detail page."""
         if member is None:
             return None
         requester = self.need.requester
@@ -278,7 +278,7 @@ class Match(models.Model):
     def participants_seeing_only_a_name(self):
         """The participants whose §8.2 reveal is a bare name: no email, no phone, not left.
 
-        The match page tells such a neighbour that a coordinator can pass a message along
+        The match page tells such a neighbor that a coordinator can pass a message along
         (templates/components/_contact_info_box.html), so the accept that produces one has to
         reach the coordinators too, or that sentence promises a person nobody has told.
         """

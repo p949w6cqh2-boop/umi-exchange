@@ -9,21 +9,21 @@ product
 Two roles inside a community (a Catholic parish, a secular mutual-aid group, a disaster-relief
 network, a timebank):
 
-- **Members** — neighbours who post a need ("an ask") or an offer, usually on a phone, often in a
+- **Members** — neighbors who post a need ("an ask") or an offer, usually on a phone, often in a
   hurry or a hard moment. Low friction is everything; many are not tech-fluent, some are vulnerable.
 - **Coordinators / admins** — trusted volunteers who match needs to offers, verify members, and (in
   casework) hold sensitive situations with care.
 
-The job: ask for help, or give it, and get connected to a neighbour — without exposure, judgment,
+The job: ask for help, or give it, and get connected to a neighbor — without exposure, judgment,
 or bureaucracy.
 
 ## Product Purpose
 
 UMI Exchange coordinates **reciprocal mutual aid** so a community can give and receive with dignity.
 It is a reference implementation of the **UMI Protocol v0.1** that any community can self-host and
-re-skin. Success is concrete: a need met by a neighbour; contact shared only after both sides agree;
+re-skin. Success is concrete: a need met by a neighbor; contact shared only after both sides agree;
 nothing surveilled; erasure honoured. Guiding ethos — *"the poor are not a market; they are
-neighbours,"* and *"consent, not surveillance."*
+neighbors,"* and *"consent, not surveillance."*
 
 ## Brand Personality
 
@@ -34,14 +34,14 @@ It should feel like a parish noticeboard you trust, not an app that is extractin
 ## Anti-references
 
 - **Generic SaaS** — cards-everywhere, hero-metric template, gradient accents, cold blue-gray neutrals.
-- **"Charity portal" coldness** or savior framing — recipients are neighbours, not cases to process.
+- **"Charity portal" coldness** or savior framing — recipients are neighbors, not cases to process.
 - **Churchy skin** — heavy religious clip-art or ornamentation (the platform is parish-friendly *and*
   fully secular; warmth comes from craft, not iconography).
 - **Surveillance / data-broker dashboards** — anything that reads as extracting or monitoring people.
 
 ## Design Principles
 
-1. **Neighbours, not a market.** Every screen treats people as people — dignity over metrics, no
+1. **Neighbors, not a market.** Every screen treats people as people — dignity over metrics, no
    growth-hacky dark patterns, no engagement bait.
 2. **Consent, not surveillance.** Reveal the minimum the exchange needs; contact only after mutual
    agreement; crypto-shred honours erasure. The UI never asks for more than the moment requires.

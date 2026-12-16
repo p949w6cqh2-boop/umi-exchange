@@ -207,7 +207,7 @@
     {% csrf_token %}
     <input type="hidden" name="action" value="set_areas">
     <h2 class="text-lg text-parish-ink">Areas</h2>
-    <p class="text-sm text-parish-ink/70 mt-1">The general areas your neighbours live in. With a list, asks and offers pick their area from it, and help from the same area is suggested first. Without one, people type their own.</p>
+    <p class="text-sm text-parish-ink/70 mt-1">The general areas your neighbors live in. With a list, asks and offers pick their area from it, and help from the same area is suggested first. Without one, people type their own.</p>
 
     <div class="mt-4 space-y-5">
       <div>
@@ -228,7 +228,7 @@
         <label for="id_area_borders" class="umi-label">Areas next to each other <span class="text-parish-ink/70">(optional)</span></label>
         <textarea id="id_area_borders" name="area_borders" rows="3" class="umi-input"
                   placeholder="Westside, Downtown">{{ areas.borders }}</textarea>
-        <p class="text-xs text-parish-ink/70 mt-1">Two areas per line, with a comma between them. Help from a neighbouring area is suggested right after help from the same one. Empty is fine.</p>
+        <p class="text-xs text-parish-ink/70 mt-1">Two areas per line, with a comma between them. Help from a neighboring area is suggested right after help from the same one. Empty is fine.</p>
       </div>
       <button type="submit" class="btn-primary">Save areas</button>
     </div>
@@ -263,7 +263,7 @@
       {% endif %}
     </div>
     <div class="mt-5 pt-4 border-t border-[var(--umi-border)]">
-      <h3 class="text-sm font-semibold text-parish-ink">Vouch for a neighbour</h3>
+      <h3 class="text-sm font-semibold text-parish-ink">Vouch for a neighbor</h3>
       <p class="text-xs text-parish-ink/70 mt-1 mb-3">
         Once you've met someone in person, enter their username. Someone without email can then
         join and post, and when they help with an ask here, the asker's details can reach them.

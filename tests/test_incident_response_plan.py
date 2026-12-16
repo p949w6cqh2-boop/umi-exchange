@@ -6,9 +6,9 @@ The box is specific about what the document must name:
 
   "who is notified and within what timebox when data is exposed, who decides to
    refuse an overbroad or unlawful demand for data (including a subpoena or an ICE
-   request) and by what path that refusal is made, and how affected neighbours are
+   request) and by what path that refusal is made, and how affected neighbors are
    told. It also has to cover a meeting that goes wrong in person and a report of a
-   scammer or an abuser on the board: who a neighbour tells, who can freeze or
+   scammer or an abuser on the board: who a neighbor tells, who can freeze or
    remove that account, and what the coordinator does next."
 
 A plan is not a document you write once and let quietly rot. These are cheap guards
@@ -43,7 +43,7 @@ def test_it_names_who_decides_to_refuse(plan_text):
 def test_it_distinguishes_a_judicial_warrant_from_an_administrative_one(plan_text):
     """An ICE Form I-200 is signed by an immigration officer, not a judge, and does
     not authorise entry to a private space. Getting this wrong at a door is the
-    difference between a lawful refusal and handing over a neighbour."""
+    difference between a lawful refusal and handing over a neighbor."""
     for anchor in ["I-200", "judge", "magistrate", "administrative warrant", "judicial warrant"]:
         assert anchor in plan_text, f"the warrant section must still mention {anchor}"
 

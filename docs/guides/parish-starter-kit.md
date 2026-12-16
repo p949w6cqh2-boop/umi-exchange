@@ -1,6 +1,6 @@
 # Parish starter kit
 
-*Try UMI with your own hands in an afternoon, watch one neighbour's need go from asked to
+*Try UMI with your own hands in an afternoon, watch one neighbor's need go from asked to
 answered, and take the ready-made pieces your parish needs to start.*
 
 This kit is the hands-on companion to
@@ -43,7 +43,7 @@ seed command refuses to run on a production site.
 ### Exercise 1: be Nuala (10 minutes)
 
 1. Sign in as `nuala`.
-2. Find her need, **"A ride to the 9:30 Mass on Sunday."** Read it the way a neighbour would.
+2. Find her need, **"A ride to the 9:30 Mass on Sunday."** Read it the way a neighbor would.
 3. Post a need of your own in the **Transport** category: one plain sentence, and how urgent it
    is. (Transport, because Exercise 2 needs someone who already offers rides.)
 4. Sign out.
@@ -70,7 +70,7 @@ whole point of the board.
 
 1. Sign in as `marta` and open the community's **settings page**.
 2. Find the **Join Code** and its QR code at the top. That's what goes in your bulletin.
-3. Find **Vouch for a neighbour** lower down. That's how a coordinator confirms someone is a real
+3. Find **Vouch for a neighbor** lower down. That's how a coordinator confirms someone is a real
    person without needing their email.
 4. Change `tom`'s role, then change it back. Notice who is allowed to do that.
 
@@ -115,7 +115,7 @@ These six are what St. Brigid's uses. Change them to fit your parish from the se
 
 ### A bulletin notice you can adapt
 
-> **Need a hand, or have one to give?** Our parish now has a private board where neighbours ask
+> **Need a hand, or have one to give?** Our parish now has a private board where neighbors ask
 > for help and offer it: a ride to Mass, a meal, a fixed shelf. Only parishioners can see it. To
 > join, go to **[your site]/join/** and enter the code **[your code]**, or scan the QR code at
 > the back of church. No email needed. Questions: **[coordinator's name]** after Mass.
@@ -173,7 +173,7 @@ For anyone who wants to check. Every claim above, tied to the code or doc it cam
 | A match goes proposed → accepted → fulfilled, and can be cancelled or expire | `apps/matches/models.py:24-27`, `VALID_TRANSITIONS` |
 | A need is open, matched, fulfilled, closed or expired | `apps/needs/models.py:12-17` |
 | Contact shows only after both say yes, only by the way each chose | `apps/communities/models.py`, `Member.contact_dict`; §8.2 |
-| Join code and QR at the top of the settings page; Vouch for a neighbour lower down | `templates/communities/settings.html:13` and `:187` |
+| Join code and QR at the top of the settings page; Vouch for a neighbor lower down | `templates/communities/settings.html:13` and `:187` |
 | A too-fast form is quietly dropped | `apps/accounts/verification.py:25` (`MIN_FORM_SECONDS = 3`); issue #170 |
 | Three sign-ups a minute per connection | `apps/accounts/views.py:39` (`rate="3/m"`) |
 | Email is optional | `apps/accounts/models.py:11` |

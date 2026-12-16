@@ -52,7 +52,7 @@ Five questions, answered for UMI specifically rather than in the abstract.
 
 ### 1. Who is harmed, and when
 
-- **The vulnerable data subject.** The neighbour who asked for help is the person with the most to
+- **The vulnerable data subject.** The neighbor who asked for help is the person with the most to
   lose from a breach. Their need is recorded, and on the casework side their story is kept.
 - **The third party who never signed up.** When a need is raised on someone else's behalf, that
   person's name is stored, and they did nothing to consent to it. See the consent section below, and
@@ -62,9 +62,9 @@ Five questions, answered for UMI specifically rather than in the abstract.
   moment a survivor's location or contact can reach the wrong person if a coordinator account is
   compromised or a helper is not who they claim. The peak moment of the system is also its most
   sensitive one.
-- **The coordinator.** The person doing the recording carries knowledge about their neighbours and the
+- **The coordinator.** The person doing the recording carries knowledge about their neighbors and the
   liability that comes with it. A tool that makes recording easy also makes over-recording easy.
-- **The digitally excluded.** The neighbour without a phone or the confidence to use one is served by
+- **The digitally excluded.** The neighbor without a phone or the confidence to use one is served by
   a coordinator speaking for them, which is humane and also the exact point where consent gets thin.
 
 The timing matters as much as the list. Every harm above is theoretical while the data is fictional
@@ -83,7 +83,7 @@ It is worth being suspicious of our own good intentions.
 - **The already-connected benefit most.** Whoever is closest to a coordinator, most comfortable
   online, and best able to describe their need in a form gets served first. A tool for the margins can
   quietly serve the center.
-- **Name who will want the data later.** Not everyone who wants this database will be a neighbour. An
+- **Name who will want the data later.** Not everyone who wants this database will be a neighbor. An
   immigration enforcement request, a subpoena in a custody or eviction fight, a data broker, a future
   owner of the project who did not make its promises. Building the list creates the thing they want.
   Part 3 exists partly because of them.
@@ -147,7 +147,7 @@ Habits that served the build and will hurt real people if they carry over.
 
 - **The good of the data simply not existing.** The safest record is the one never made. Every design
   choice that records more forecloses the version of UMI that held less and was safer for it.
-- **The unlogged, relational version.** Before this was software it was neighbours knowing neighbours,
+- **The unlogged, relational version.** Before this was software it was neighbors knowing neighbors,
   and that version left no breachable trail. Digitizing it buys coordination and spends
   deniability. That trade should be made on purpose, not by default.
 - **Premature canonicalization.** The protocol is stamped v0.1, and freezing a v0.1 too hard can lock
@@ -172,8 +172,8 @@ human vouching, meaning coordinator verification and member tags (`apps/tags`), 
 reviews, because reviews get gamed and they shame the person receiving help. Second, and this is
 policy, no money ever moves through the platform. UMI brokers a connection, not a transaction. The
 moment the board handles a payment it becomes a fraud target and a money-transmission problem, and it
-stops being a noticeboard. A neighbour can now report the person they were matched with, block a
-neighbour so the two are never matched and are hidden from each other, and a coordinator can durably
+stops being a noticeboard. A neighbor can now report the person they were matched with, block a
+neighbor so the two are never matched and are hidden from each other, and a coordinator can durably
 remove an abuser (their content leaves the board and their in-flight matches are cancelled) and
 reinstate someone later. What is still on the build list: a graduated freeze that is softer than a
 full removal, dedupe of repeated on-behalf spam, and throttles against weaponized reporting.
@@ -185,9 +185,9 @@ pretend-vetting. The floor is already enforced: contact is revealed only after a
 only to the participants and coordinators, and every reveal is logged (§8.2), with only coarse
 locality crossing a boundary before that. On top of that floor, the load-bearing commitment is a
 plain statement, made in the terms and at the moment of connection: UMI brokers introductions between
-neighbours, and it does not vet people, run background checks, supervise meetings, or guarantee
+neighbors, and it does not vet people, run background checks, supervise meetings, or guarantee
 anyone's safety. That sentence is honest and it is protective, because it is the difference between
-introducing two neighbours and vouching for a stranger. One design default supports it: lean toward a
+introducing two neighbors and vouching for a stranger. One design default supports it: lean toward a
 neutral or public handoff rather than a home address, especially for higher-risk categories. One gap
 used to be named here: accepting a match from a volunteer with no standing offer revealed the asker's
 contact to a person the board had not vouched for. That is now guarded, for every helper and not
@@ -196,7 +196,7 @@ community has vouched for them in person, and until then a coordinator makes the
 (`docs/specs/vouch-before-volunteer-reveal.md`; offers included on the steward's call, because posting
 an offer first was one step around a narrower rule). A vouch is not vetting either, and the sentence
 above still stands: it records that someone here has met them, nothing more.
-A neighbour who chooses to open their door has real agency; the tool's duty is
+A neighbor who chooses to open their door has real agency; the tool's duty is
 to make sure the choice was made knowingly, the reveal was logged, and safety was never oversold.
 
 ---
@@ -358,8 +358,8 @@ because they are not yet true. Each item names how you know it is done.
 - [x] **There is a written incident, breach, and legal-request response plan.** Done when a document
   exists that names who is notified and within what timebox when data is exposed, who decides to refuse
   an overbroad or unlawful demand for data (including a subpoena or an ICE request) and by what path
-  that refusal is made, and how affected neighbours are told. It also has to cover a meeting that goes
-  wrong in person and a report of a scammer or an abuser on the board: who a neighbour tells, who can
+  that refusal is made, and how affected neighbors are told. It also has to cover a meeting that goes
+  wrong in person and a report of a scammer or an abuser on the board: who a neighbor tells, who can
   freeze or remove that account, and what the coordinator does next. The refusal and escalation paths
   have to be explicit and decided in advance, because they will be needed on the worst possible day.
   **Written 2026-07-27: `docs/incident-response.md`.** It names the roles and admits all of them are

@@ -21,8 +21,8 @@ document with attribution.
 
 ## §0 — Purpose, scope, and how to read this document
 
-The UMI Protocol defines how a community coordinates **reciprocal aid** — neighbours asking,
-neighbours answering — with dignity, consent, and privacy, and how independent instances may
+The UMI Protocol defines how a community coordinates **reciprocal aid** — neighbors asking,
+neighbors answering — with dignity, consent, and privacy, and how independent instances may
 connect with each other by consent rather than surveillance. UMI is the infrastructure ("the
 pipes"); each community is the water. This document is the standard; `umi-exchange` is its
 reference implementation, and anyone may implement the protocol independently.

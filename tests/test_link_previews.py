@@ -48,6 +48,6 @@ def test_preview_image_is_absolute_and_ships(client):
 
 def test_description_is_the_sites_own_line(client):
     body = client.get(reverse("landing")).content.decode()
-    line = "A quiet notice-board where neighbours ask, neighbours answer, and a coordinator makes the introduction."
+    line = "A quiet notice-board where neighbors ask, neighbors answer, and a coordinator makes the introduction."
     assert _meta(body, "name", "description") == line
     assert _meta(body, "property", "og:description") == line

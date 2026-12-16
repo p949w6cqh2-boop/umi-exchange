@@ -270,9 +270,9 @@ def test_a_superuser_can_unlock_a_superuser():
 
 
 def test_plain_staff_still_unlock_an_ordinary_account():
-    UserFactory(username="neighbour")
+    UserFactory(username="neighbor")
     helper = UserFactory(username="helper2", is_staff=True)
-    assert _unlock(helper, "neighbour").context["code"]
+    assert _unlock(helper, "neighbor").context["code"]
 
 
 # ── L52 ────────────────────────────────────────────────────────
@@ -329,7 +329,7 @@ def test_one_ipv6_slash64_shares_one_auth_bucket(limiter):
     assert 429 in codes
 
 
-def test_neighbouring_slash64s_do_not_share_one(limiter):
+def test_neighboring_slash64s_do_not_share_one(limiter):
     codes = [_redeem_from(f"2001:db8:1:{n + 1:x}::1", n) for n in range(12)]
     assert 429 not in codes
 

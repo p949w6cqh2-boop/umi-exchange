@@ -16,7 +16,7 @@
 | **Steward** | Jasiah (founder) | Runs the ministry day-to-day (the pastor's mandate, 2026-08-12) and the software: deploys, admin seat, key custody day-to-day. |
 | **Pastor** | the parish pastor | The ministry's authority, not its operator: can HALT the board outright, names and removes coordinators and the steward's ministry mandate, co-holds refusal power. Runs nothing day-to-day. |
 | **Keeper of the envelope** | parish office (pastor + one named trustee, e.g. the Sister). **Proposed 2026-10-01: the first coordinator as the trustee, with the pastor.** **2026-10-02: the first coordinator said yes, and the pastor was told and agreed** (both reported by the steward; nothing in writing yet). Pending: the seal, planned for the week of 2026-10-05. | Break-glass custody of the sealed key envelope (see `docs/key-custody-design.md`; the printed instructions are `docs/envelope-instructions.md`). Two-person act to open, always logged. |
-| **Coordinators** | named parishioners, gathered by the steward at the pastor's request. **First named by the steward 2026-10-01: a trusted parishioner who helps older neighbours who don't use technology.** **2026-10-02: they made their own account (reported by the steward) and hold a coordinator seat on the live instance** (verified read-only that day: one active membership, role coordinator, community `test1`). The pastor was told and agreed (reported by the steward); his naming in writing is still owed. | Day-to-day care: propose matches, see accepted connections for safety, freeze/remove an account that harms someone (every act on the audit record). |
+| **Coordinators** | named parishioners, gathered by the steward at the pastor's request. **First named by the steward 2026-10-01: a trusted parishioner who helps older neighbors who don't use technology.** **2026-10-02: they made their own account (reported by the steward) and hold a coordinator seat on the live instance** (verified read-only that day: one active membership, role coordinator, community `test1`). The pastor was told and agreed (reported by the steward); his naming in writing is still owed. | Day-to-day care: propose matches, see accepted connections for safety, freeze/remove an account that harms someone (every act on the audit record). |
 
 That table, filled with real names, is the whole point: after it is filled, no single
 person is the entire trust boundary — including the founder.
@@ -43,7 +43,7 @@ only matters in rare moments. His entire burden:
 - **Appoint / remove** — his existing pastoral authority applied to this ministry; not
   new work.
 
-Everything else — the board, the neighbours, the coordinators, the machines — is the
+Everything else — the board, the neighbors, the coordinators, the machines — is the
 steward's, by the pastor's own mandate. What the pastor may not delegate away is the
 backstop itself: if no one but the steward can halt the system, reach the keys, or remove
 the steward, then one person is the whole trust boundary again and the gate box this page
@@ -57,7 +57,7 @@ exists for cannot honestly tick.
 - **Refuse.** An overbroad or unlawful demand for data (subpoena, immigration enforcement,
   bulk requests) is refused by the path already written in `docs/incident-response.md` —
   the steward and the pastor decide together, counsel is engaged before any data moves,
-  and affected neighbours are told. Neither the steward alone nor the pastor alone hands
+  and affected neighbors are told. Neither the steward alone nor the pastor alone hands
   over data.
 - **Freeze.** A coordinator or the steward can freeze an account that is scamming or
   harming someone (incident-response covers the in-person-harm path). Freezes are audited
