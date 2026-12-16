@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **Erasing a name now records why with a word from a fixed list.** The permanent record of an
+  erasure used to keep whatever reason the operator typed. Since that record can never be
+  erased, it now keeps only one of four words (the person asked, a legal reason, safety, or
+  entered by mistake), and typed text is refused before anything is erased.
 - **"Neighbor" is spelled the American way everywhere now.** Buttons, messages, emails and help
   pages that used the British spelling now say "neighbor", like the rest of the board.
 - **A category can now require a tag before anyone helps in it.** Some kinds of help put a
