@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **The picture a shared link shows says "neighbor" too.** The words drawn into it still had the
+  British spelling after the change below; it has been redrawn, and it can no longer fall behind
+  its source unnoticed.
 - **"Neighbor" is spelled the American way everywhere now.** Buttons, messages, emails and help
   pages that used the British spelling now say "neighbor", like the rest of the board.
 - **A category can now require a tag before anyone helps in it.** Some kinds of help put a
