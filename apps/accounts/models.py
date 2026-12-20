@@ -11,7 +11,10 @@ class User(AbstractUser):
     email = models.EmailField(blank=True, null=True, unique=True)
     phone = models.CharField(max_length=20, blank=True)
     # Never shown to anyone else: used only to put nearby help first (apps/communities/nearby.py, #210).
-    postal_code = models.CharField(max_length=5, blank=True, default="")
+    # Stored encrypted under its own data key (#256, 2026-12-16): read and write it through the
+    # `postal_code` property below; destroying the wrapped key destroys the ZIP.
+    postal_code_enc = models.BinaryField(null=True, blank=True, editable=False)
+    postal_code_enc_dek = models.BinaryField(null=True, blank=True, editable=False)
     # Consent for email: on by default for anyone who gives an address, but
     # always honoured — a neighbor can turn off notification emails from
     # account settings and the adapter stops sending to them.
@@ -75,6 +78,29 @@ class User(AbstractUser):
         # would fail with "already exists". Absent email is stored as NULL.
         super().clean()
         self.email = self.email or None
+
+    @property
+    def postal_code(self) -> str:
+        """The five-digit ZIP, or "" when none was given (the nearby code expects a string)."""
+        if not self.postal_code_enc:
+            return ""
+        if not self.postal_code_enc_dek:
+            raise ValueError("User.postal_code has ciphertext but no data key: it was shredded or damaged.")
+        from apps.people import crypto
+
+        return crypto.envelope_decrypt_str(bytes(self.postal_code_enc), bytes(self.postal_code_enc_dek)) or ""
+
+    @postal_code.setter
+    def postal_code(self, value):
+        if isinstance(value, (bytes, bytearray, memoryview)):
+            raise TypeError("postal_code takes PLAINTEXT; a write site is passing pre-encrypted bytes.")
+        if value in (None, ""):
+            self.postal_code_enc = None
+            self.postal_code_enc_dek = None
+            return
+        from apps.people import crypto
+
+        self.postal_code_enc, self.postal_code_enc_dek = crypto.envelope_encrypt_str(str(value))
 
     def save(self, *args, **kwargs):
         # Writes that skip full_clean (e.g. UserManager.create_user, which
