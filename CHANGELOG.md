@@ -13,6 +13,10 @@
   its source unnoticed.
 - **"Neighbor" is spelled the American way everywhere now.** Buttons, messages, emails and help
   pages that used the British spelling now say "neighbor", like the rest of the board.
+- **Erasing a name now records why with a word from a fixed list.** The permanent record of an
+  erasure used to keep whatever reason the operator typed. Since that record can never be
+  erased, it now keeps only one of four words (the person asked, a legal reason, safety, or
+  entered by mistake), and typed text is refused before anything is erased.
 - **A category can now require a tag before anyone helps in it.** Some kinds of help put a
   helper near children, like childcare and tutoring. A community can now say that only members
   whose tag a coordinator has verified, for example a Safe Environment tag, can offer or help in
