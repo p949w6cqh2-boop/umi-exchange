@@ -8,6 +8,9 @@
 - **Your ZIP code is now stored encrypted.** It was always private, used only to put help near
   you first and never shown to anyone else. Now it is also locked under its own key, like case
   notes, so erasing that key erases the ZIP.
+- **The picture a shared link shows says "neighbor" too.** The words drawn into it still had the
+  British spelling after the change below; it has been redrawn, and it can no longer fall behind
+  its source unnoticed.
 - **"Neighbor" is spelled the American way everywhere now.** Buttons, messages, emails and help
   pages that used the British spelling now say "neighbor", like the rest of the board.
 - **Erasing a name now records why with a word from a fixed list.** The permanent record of an
