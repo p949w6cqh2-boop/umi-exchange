@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **Your ZIP code is now stored encrypted.** It was always private, used only to put help near
+  you first and never shown to anyone else. Now it is also locked under its own key, like case
+  notes, so erasing that key erases the ZIP.
 - **The picture a shared link shows says "neighbor" too.** The words drawn into it still had the
   British spelling after the change below; it has been redrawn, and it can no longer fall behind
   its source unnoticed.
