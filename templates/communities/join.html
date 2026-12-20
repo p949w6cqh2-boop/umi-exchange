@@ -26,7 +26,8 @@
         <h2 class="font-serif text-2xl font-semibold tracking-tight mt-2">Join a community</h2>
         <p class="text-sm text-parish-ink/70 mt-2 mb-6">
           Your coordinator gives you an invite code, usually on the notice
-          sheet, or just ask them.
+          sheet, or just ask them. No code?
+          <a href="{% url 'community-directory' %}" class="text-umi-primary hover:underline">See communities that list themselves.</a>
         </p>
         <form method="post" class="space-y-5 mt-auto">
           {% csrf_token %}

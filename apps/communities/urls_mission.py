@@ -6,6 +6,7 @@ from django.urls import path
 from .views import (
     AboutView,
     BeliefsView,
+    CommunityDirectoryView,
     ContactView,
     PrivacyView,
     ProtocolSpecRawView,
@@ -19,6 +20,7 @@ urlpatterns = [
     path("what-we-believe/", BeliefsView.as_view(), name="beliefs"),
     path("why-umi/", WhyUmiView.as_view(), name="why-umi"),
     path("contact/", ContactView.as_view(), name="contact"),
+    path("communities/", CommunityDirectoryView.as_view(), name="community-directory"),
     path("privacy/", PrivacyView.as_view(), name="privacy"),
     path("terms/", TermsView.as_view(), name="terms"),
     path("protocol/", ProtocolView.as_view(), name="protocol"),

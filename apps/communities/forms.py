@@ -20,11 +20,19 @@ class CommunityCreateForm(forms.ModelForm):
 class CommunitySettingsForm(forms.ModelForm):
     class Meta:
         model = Community
-        fields = ["name", "description", "visibility"]
+        fields = ["name", "description", "visibility", "listed"]
         widgets = {
             "name": forms.TextInput(attrs={"class": INPUT, "placeholder": "Community name"}),
             "description": forms.Textarea(attrs={"class": INPUT, "rows": 3, "placeholder": "Optional description"}),
             "visibility": forms.Select(attrs={"class": INPUT}),
+            "listed": forms.CheckboxInput(attrs={"class": "accent-[var(--umi-primary)] w-5 h-5"}),
+        }
+        labels = {"listed": "List this community in the public directory"}
+        help_texts = {
+            "listed": (
+                "Anyone can then see its name and description on the communities page. "
+                "The invite code is never shown there: people still need it from you."
+            )
         }
 
 
