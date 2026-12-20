@@ -9,6 +9,9 @@
   public directory" in settings, and its name and description then show on a new communities page
   that anyone can open. Nothing is listed until someone ticks it, and the invite code never shows
   there: joining still takes the code from a person.
+- **Your ZIP code is now stored encrypted.** It was always private, used only to put help near
+  you first and never shown to anyone else. Now it is also locked under its own key, like case
+  notes, so erasing that key erases the ZIP.
 - **"Neighbor" is spelled the American way everywhere now.** Buttons, messages, emails and help
   pages that used the British spelling now say "neighbor", like the rest of the board.
 - **A category can now require a tag before anyone helps in it.** Some kinds of help put a
