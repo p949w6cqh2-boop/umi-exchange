@@ -137,6 +137,7 @@
       <h2 class="umi-display">The board is waiting.</h2>
       <p class="text-parish-ink/65 mt-3 max-w-md mx-auto">Ready to begin? Ask your coordinator for the
         community code, or start a board for your own parish.</p>
+      <p class="text-sm text-parish-ink/70 mt-2"><a href="{% url 'community-directory' %}" class="font-semibold text-umi-primary hover:text-umi-primary-hover">See communities that list themselves</a></p>
       <div class="mt-7 flex flex-wrap justify-center gap-4">
         <a href="{% if user.is_authenticated %}{% url 'community-join' %}{% else %}{% url 'register' %}{% endif %}" class="btn-primary">Join a community</a>
         <a href="{% if user.is_authenticated %}{% url 'community-create' %}{% else %}{% url 'register' %}{% endif %}" class="btn-secondary">Start one</a>

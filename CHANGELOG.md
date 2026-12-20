@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **A community can now choose to be found.** A coordinator can tick "List this community in the
+  public directory" in settings, and its name and description then show on a new communities page
+  that anyone can open. Nothing is listed until someone ticks it, and the invite code never shows
+  there: joining still takes the code from a person.
 - **Your ZIP code is now stored encrypted.** It was always private, used only to put help near
   you first and never shown to anyone else. Now it is also locked under its own key, like case
   notes, so erasing that key erases the ZIP.

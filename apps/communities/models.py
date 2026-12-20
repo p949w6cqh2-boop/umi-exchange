@@ -48,6 +48,10 @@ class Community(models.Model):
         default="private",
         choices=[("public", "Public"), ("private", "Private"), ("unlisted", "Unlisted")],
     )
+    # Shown in the public directory at /communities/ (name and description, never the code) only
+    # when a coordinator or admin ticks it in settings. Off for every community until someone in
+    # it chooses (docs/superpowers/specs/2026-12-16-community-directory-opt-in-design.md).
+    listed = models.BooleanField(default=False)
     settings = models.JSONField(default=dict)
     created_by = models.ForeignKey(
         django_settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="created_communities"
