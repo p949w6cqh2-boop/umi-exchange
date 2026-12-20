@@ -19,6 +19,14 @@ from tests.conftest import CategoryFactory, CommunityFactory, MemberFactory, Nee
 pytestmark = pytest.mark.django_db
 
 
+# The ZIP is stored encrypted since #256 (2026-12-16), and CI runs with ENCRYPTION_KEY="".
+@pytest.fixture(autouse=True)
+def _encryption_key(settings):
+    from cryptography.fernet import Fernet
+
+    settings.ENCRYPTION_KEY = Fernet.generate_key().decode()
+
+
 @pytest.fixture
 def w():
     c = CommunityFactory()
@@ -231,7 +239,7 @@ MIDTOWN, BROOKLYN, SAN_FRANCISCO = "10001", "11201", "94103"
 
 def _zip(member, code):
     member.user.postal_code = code
-    member.user.save(update_fields=["postal_code"])
+    member.user.save(update_fields=["postal_code_enc", "postal_code_enc_dek"])
 
 
 def test_cannot_ask_an_offer_whose_radius_excludes_the_asker(client, w):

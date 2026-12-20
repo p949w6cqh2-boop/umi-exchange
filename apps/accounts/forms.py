@@ -212,6 +212,19 @@ class ProfileForm(forms.ModelForm):
             "email_notifications": "Turn this off and you'll still see everything in the app — we just won't email you."
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Not a model field since #256, so ModelForm does not pre-fill it: the owner still sees
+        # their own ZIP on this page.
+        if self.instance.pk and "postal_code" not in self.initial:
+            self.initial["postal_code"] = self.instance.postal_code
+
+    def save(self, commit=True):
+        # postal_code is a property over two encrypted columns (#256), not a model field, so the
+        # ModelForm machinery does not copy it onto the instance: do it here.
+        self.instance.postal_code = self.cleaned_data.get("postal_code", "")
+        return super().save(commit=commit)
+
     def clean_postal_code(self):
         from apps.communities.nearby import normalize_zip
 
