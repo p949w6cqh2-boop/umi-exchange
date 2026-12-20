@@ -12,8 +12,15 @@
 - **Your ZIP code is now stored encrypted.** It was always private, used only to put help near
   you first and never shown to anyone else. Now it is also locked under its own key, like case
   notes, so erasing that key erases the ZIP.
+- **The picture a shared link shows says "neighbor" too.** The words drawn into it still had the
+  British spelling after the change below; it has been redrawn, and it can no longer fall behind
+  its source unnoticed.
 - **"Neighbor" is spelled the American way everywhere now.** Buttons, messages, emails and help
   pages that used the British spelling now say "neighbor", like the rest of the board.
+- **Erasing a name now records why with a word from a fixed list.** The permanent record of an
+  erasure used to keep whatever reason the operator typed. Since that record can never be
+  erased, it now keeps only one of four words (the person asked, a legal reason, safety, or
+  entered by mistake), and typed text is refused before anything is erased.
 - **A category can now require a tag before anyone helps in it.** Some kinds of help put a
   helper near children, like childcare and tutoring. A community can now say that only members
   whose tag a coordinator has verified, for example a Safe Environment tag, can offer or help in

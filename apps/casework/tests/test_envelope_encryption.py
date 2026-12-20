@@ -157,3 +157,30 @@ def test_shred_command_destroys_and_audits(world):
     assert need.on_behalf_of_name is None
     row = AuditLog.objects.get(action="need.on_behalf_shredded", resource_id=need.pk)
     assert row.details["reason"] == "erasure_request"
+
+
+# The audit log is append-only: nothing typed into it can ever be erased. So the shred's
+# "why" is a word from a fixed list, never free text that could carry a name (#116, his
+# "418b / 418c", 2026-12-16).
+def test_shred_reason_from_the_list_is_recorded(world):
+    need = _envelope_need(world, "Listed Reason")
+    call_command("shred_on_behalf", "--need", str(need.pk), "--reason", "legal")
+    row = AuditLog.objects.get(action="need.on_behalf_shredded", resource_id=need.pk)
+    assert row.details == {"reason": "legal"}
+
+
+def test_shred_refuses_a_typed_reason_and_shreds_nothing(world):
+    from django.core.management.base import CommandError
+
+    need = _envelope_need(world, "Still Here")
+    with pytest.raises(CommandError, match="invalid choice"):
+        call_command("shred_on_behalf", "--need", str(need.pk), "--reason", "Maria asked at the door")
+    need.refresh_from_db()
+    assert need.on_behalf_of_name == "Still Here"
+    assert not AuditLog.objects.filter(action="need.on_behalf_shredded", resource_id=need.pk).exists()
+
+
+def test_shred_reason_list_is_the_documented_one():
+    from apps.needs.management.commands.shred_on_behalf import SHRED_REASONS
+
+    assert SHRED_REASONS == ("erasure_request", "legal", "safety", "entered_in_error")
