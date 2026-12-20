@@ -2,7 +2,7 @@
 
 > Authoritative project snapshot. Paste this into a fresh chat (or share the
 > file) so an assistant compares against ground truth instead of guessing.
-> Reflects `main` @ `31c2610b` (merged 2026-12-15 EST).
+> Reflects `main` @ `8c430c78` (merged 2026-12-15 EST).
 >
 > ⚠️ **Honest scope of this stamp.** The body is kept current **merge-by-merge by the PRs that
 > touch it**, and **a full line-by-line sweep against `main` was run on 2026-10-08**, the first
@@ -26,8 +26,9 @@
 > 🔴 **Corrected 2026-09-11: "fictional demo data only" was too broad and this file said it for weeks.**
 > The *content* is seeded and casework is **empty** (verified by row count). The *accounts* are not —
 > several real people have registered and their email addresses are stored in plaintext by design.
-> Since #256 (2026-11-29) an account may also hold a ZIP code, in plaintext too and never shown to
-> anyone: added while the gate is open, on the founder's call, recorded in that PR.
+> Since #256 (2026-11-29) an account may also hold a ZIP code, never shown to anyone: added while
+> the gate is open, on the founder's call, recorded in that PR. It was plaintext too until
+> 2026-12-16; since migration `accounts 0012` each ZIP is encrypted under its own data key.
 > See `docs/ethics-and-safety.md` Part 4.
 >
 > ✅ **The stamp above is now checked — `scripts/check_state_stamp.py`, wired into CI and

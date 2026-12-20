@@ -21,6 +21,15 @@ from tests.conftest import CommunityFactory, MemberFactory, NeedFactory, OfferFa
 
 pytestmark = pytest.mark.django_db
 
+
+# The ZIP is stored encrypted since #256 (2026-12-16), and CI runs with ENCRYPTION_KEY="".
+@pytest.fixture(autouse=True)
+def _encryption_key(settings):
+    from cryptography.fernet import Fernet
+
+    settings.ENCRYPTION_KEY = Fernet.generate_key().decode()
+
+
 # Real ZIP areas: Midtown Manhattan, Brooklyn Heights (6.7 km away), the South Bronx (10.3 km),
 # San Francisco (4,128 km). 99999 has the right shape and is in no ZIP area.
 MIDTOWN, BROOKLYN, BRONX, SAN_FRANCISCO, NOWHERE = "10001", "11201", "10451", "94103", "99999"
@@ -34,7 +43,7 @@ def _client(member):
 
 def _zip(member, code):
     member.user.postal_code = code
-    member.user.save(update_fields=["postal_code"])
+    member.user.save(update_fields=["postal_code_enc", "postal_code_enc_dek"])
     return member
 
 
@@ -123,7 +132,7 @@ def test_the_owner_sees_their_zip_in_settings(town):
 
 def test_settings_say_the_zip_is_never_shown_to_anyone_else(town):
     # The owner sees their own ZIP on this very page, so "Never shown to anyone." was false where it
-    # was printed, and the column is plaintext. The true claim: the board shows it to nobody else.
+    # was printed. The true claim: the board shows it to nobody else.
     _c, _f, m = town
     body = _client(m["ada"]).get(reverse("account-settings")).content.decode()
     assert "Never shown to anyone else." in body
