@@ -20,6 +20,9 @@ from django.conf import settings
 from django.core import signing
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render
+from django.views import defaults
+from django_ratelimit.exceptions import Ratelimited
 
 AUTH_IP_LIMIT, AUTH_IP_WINDOW = 5, 60  # 5/min per IP
 AUTH_ACCT_LIMIT, AUTH_ACCT_WINDOW = 20, 3600  # 20/hr per account
@@ -107,15 +110,27 @@ def check(scope_key: str, limit: int, window: int):
     return count <= limit, max(0, limit - count), reset
 
 
+def wait_page(request) -> HttpResponse:
+    """What a person over a limit reads, whichever limiter stopped them (option 457)."""
+    return render(request, "429.html", status=429)
+
+
+def permission_denied(request, exception=None) -> HttpResponse:
+    """handler403 (config/urls.py). django_ratelimit's Ratelimited is a PermissionDenied, so the stock
+    handler told a person who only had to wait that their account had no access. A limit gets the
+    wait page; every other refusal keeps the page and the 403 it had."""
+    if isinstance(exception, Ratelimited):
+        return wait_page(request)
+    return defaults.permission_denied(request, exception)
+
+
 def _too_many(request, limit, remaining, reset) -> HttpResponse:
     retry = max(1, reset - int(time.time()))
     wants_json = request.headers.get("HX-Request") == "true" or request.content_type == "application/json"
     if wants_json:
         resp = JsonResponse({"error": "rate_limited", "retry_after": retry}, status=429)
     else:
-        resp = HttpResponse(
-            "Too many attempts — please wait a moment and try again.", status=429, content_type="text/plain"
-        )
+        resp = wait_page(request)
     resp["Retry-After"] = str(retry)
     _stamp(resp, limit, remaining, reset)
     return resp

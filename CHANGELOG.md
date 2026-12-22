@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **Too many tries at once now gets a page that says to wait.** The site takes only a few sign-ups
+  a minute from one internet connection, and a room full of people on the same Wi-Fi counts as
+  one. The next person used to be told their account had no access, which was wrong: they only had
+  to wait. Now the page says to wait a minute and try again. The limits are the same as before.
 - **A community can now choose to be found.** A coordinator can tick "List this community in the
   public directory" in settings, and its name and description then show on a new communities page
   that anyone can open. Nothing is listed until someone ticks it, and the invite code never shows
