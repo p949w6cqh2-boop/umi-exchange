@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Wait a minute{% endblock %}
+{% block content %}
+{% comment %}
+  Shown by both limiters (apps/accounts/ratelimit.py). Every line has to stay true for a limit that
+  lasts a minute and for one that lasts an hour, and for someone who has tried only once: on shared
+  Wi-Fi, other people's tries can count with theirs.
+{% endcomment %}
+<div class="max-w-lg mx-auto text-center py-20 umi-rise">
+  <h1 class="umi-display !text-3xl mb-3">Wait a minute, then try again</h1>
+  <p class="text-parish-ink/70 mb-3">Too many tries came in at once. On shared <span class="whitespace-nowrap">Wi-Fi</span>, everyone's
+    tries can count together, so it may not be about you at all.</p>
+  <p class="text-parish-ink/70 mb-9">It clears on its own. If this page comes back, wait a little longer.</p>
+  <div class="flex items-center justify-center gap-4">
+    <a href="{% url 'landing' %}" data-action="back" class="btn-primary">Go back</a>
+    <a href="{% url 'landing' %}" class="btn-secondary">Go home</a>
+  </div>
+</div>
+{% endblock %}

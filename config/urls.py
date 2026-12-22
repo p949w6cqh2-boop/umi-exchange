@@ -12,6 +12,9 @@ from apps.communities.views import LandingView, SecurityTxtView
 # 2026-12-12). Swapping the class keeps every admin.site.register() call working unchanged.
 admin.site.__class__ = UMIAdminSite
 
+# A limit is not a refusal: someone over one is told to wait, not that they have no access (option 457).
+handler403 = "apps.accounts.ratelimit.permission_denied"
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", LandingView.as_view(), name="landing"),
