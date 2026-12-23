@@ -30,7 +30,7 @@
       <p class="text-xs text-parish-ink/70 mt-0.5">{{ e.when|timesince }} ago</p>
     </div>
     {% if e.kind == 'need_posted' %}
-    <a href="{{ e.url }}" class="shrink-0 text-[13px] font-semibold text-umi-primary hover:text-umi-primary-hover min-h-[44px] inline-flex items-center px-1 focus-ring rounded-lg">Help</a>
+    <a href="{{ e.url }}" class="shrink-0 text-[13px] font-semibold text-umi-primary hover:text-umi-primary-hover min-h-[44px] inline-flex items-center px-1 focus-ring rounded-lg">{% if e.can_help %}Help{% else %}View{% endif %}</a>
     {% endif %}
   </li>
   {% endfor %}

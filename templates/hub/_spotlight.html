@@ -40,9 +40,15 @@
       {% include "illustrations/_carrying.html" %}
     </div>
     <span class="umi-kicker">One ask, right now</span>
+    {% if own_asks_waiting %}
+    <h2 class="font-serif text-xl font-semibold mt-3">Your ask{{ own_asks_waiting|pluralize:" is,s are" }} on the board.</h2>
+    <p class="text-sm text-parish-ink/70 mt-2">No one else is waiting right now. When a neighbor offers to help you, it shows up in your alerts.</p>
+    <a href="/c/{{ community.slug }}/offers/new/" class="btn-secondary inline-flex mt-5">Post an offer</a>
+    {% else %}
     <h2 class="font-serif text-xl font-semibold mt-3">Every ask has an answer right now.</h2>
     <p class="text-sm text-parish-ink/70 mt-2">Nothing is waiting, which is a good problem. Add your own if you need a hand.</p>
     <a href="/c/{{ community.slug }}/needs/new/" class="btn-secondary inline-flex mt-5">Post an ask</a>
+    {% endif %}
   </div>
 </div>
 {% endif %}

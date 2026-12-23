@@ -2,8 +2,8 @@
 threshold scene at join/create, hub crown, tokened notices, exchange ceremony.
 
 Scenes are asserted via their data-scene markers on the illustration <img>
-tags (the Parish Linocut header comments are {% comment %} blocks and never
-render; the 2026-07-14 generated suite replaced the inline SVGs)."""
+tags (the header comments are {% comment %} blocks and never render; the
+realistic pictures of 2026-12-23 replaced the block prints of 2026-07-14)."""
 
 import pytest
 from django.urls import reverse

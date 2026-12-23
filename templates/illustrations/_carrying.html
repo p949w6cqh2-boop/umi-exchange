@@ -1,7 +1,7 @@
-{% comment %}Parish Linocut — original UMI illustration. Carried together — the shared harvest basket set down on the path, two hats resting beside it. Nobody hauls alone.
-   Two-plate relief print in the Commons palette (stone paper, espresso ink,
-   evergreen + bronze), generated suite 2026-07-14. Decorative.{% endcomment %}
+{% comment %}The dish at the door: one neighbor hands another a dish of rolls. It will come back with something else in it.
+   Looks like a photograph and is made with AI: Z-Image, 2026-12-23, the founder's word. It replaced the block print of
+   2026-07-14. No face in it. The footer says how it was made. Decorative.{% endcomment %}
 {% load static %}
 <img src="{% static 'img/scenes/carrying.webp' %}" data-scene="carrying" alt=""
-     class="{{ class|default:'w-full h-auto' }}" width="1600" height="1111"
-     decoding="async">
+     class="{{ class|default:'w-full h-auto' }} rounded-xl" width="1280" height="889"
+     decoding="async"{% if loading %} loading="{{ loading }}"{% endif %}>
