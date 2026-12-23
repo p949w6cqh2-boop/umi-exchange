@@ -17,24 +17,28 @@
   {# Timeline #}
   {% include "components/_match_timeline.html" %}
 
-  {# The exchange ceremony — §8.2's peak moment (visible immediately after acceptance) #}
+  {# The exchange ceremony — §8.2's peak moment (visible immediately after acceptance). #}
+  {# The details come before the picture, which used to push them off a phone's first screen. #}
   {% if show_contact and contact_info and is_participant %}
-  <div class="umi-shell mt-6 umi-ceremony">
-    <div class="umi-card text-center !p-6 md:!p-8">
-      <div class="umi-ceremony__scene max-w-[240px] mx-auto text-parish-ink" aria-hidden="true">
-        {% include "illustrations/_exchange.html" %}
+  <div class="umi-ceremony mt-6">
+    <div class="umi-shell">
+      <div class="umi-card text-center !p-6 md:!p-8">
+        <h2 class="umi-ceremony__line font-serif text-2xl font-semibold tracking-tight" style="--ceremony-step: 1">You&rsquo;re connected.</h2>
+        <p class="umi-ceremony__line text-sm text-parish-ink/70 mt-2 max-w-sm mx-auto" style="--ceremony-step: 2">
+          Contact details are open below, shared between the two of you and your
+          coordinator. Reach out and arrange the exchange.
+        </p>
       </div>
-      <h2 class="umi-ceremony__line font-serif text-2xl font-semibold tracking-tight mt-3" style="--ceremony-step: 1">You&rsquo;re connected.</h2>
-      <p class="umi-ceremony__line text-sm text-parish-ink/70 mt-2 max-w-sm mx-auto" style="--ceremony-step: 2">
-        Contact details are open below, shared between the two of you and your
-        coordinator. Reach out and arrange the exchange.
-      </p>
+    </div>
+    {% include "components/_contact_info_box.html" %}
+    <div class="umi-ceremony__scene max-w-[240px] mx-auto mt-6 text-parish-ink" aria-hidden="true">
+      {% include "illustrations/_exchange.html" %}
     </div>
   </div>
-  {% endif %}
-
+  {% else %}
   {# Contact info box #}
   {% include "components/_contact_info_box.html" %}
+  {% endif %}
 
   {# Action buttons (state-dependent) #}
   {% if match.status == "proposed" and is_participant %}
