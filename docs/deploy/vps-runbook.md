@@ -55,7 +55,7 @@ Because `systemctl restart sshd` failed, `set -e` **aborted the script at that l
 2. The SSH daemon was **not restarted**, so the *running* daemon may still be using the old
    (password-allowed) config. **The moment SSH restarts or the box reboots, key-only login
    becomes mandatory.**
-3. Step 1 of the script already enabled **unattended-upgrades with automatic reboot at 02:00**
+3. Step 1 of the script (as it was then; since 2026-12-23 it leaves reboots off) already enabled **unattended-upgrades with automatic reboot at 02:00**
    (`Unattended-Upgrade::Automatic-Reboot "true"`). So the box can reboot on its own tonight and
    apply the new SSH config — **if your key isn't working, that reboot locks you out.**
 4. Steps 5–6 of harden.sh (logwatch, sysctl kernel params) never ran. Minor; §11 finishes them.
@@ -110,7 +110,7 @@ ssh root@$DROPLET_IP 'echo still-in'
 ```
 
 Keep your original session open until this prints `still-in`. Now the SSH state is consistent and
-the 02:00 auto-reboot is safe.
+a reboot cannot lock you out (it does still take the site down until the key step: §0.8).
 
 **0.6 — Confirm the firewall (set by harden.sh) allows the ports Caddy needs:**
 
@@ -212,7 +212,7 @@ restarts the SSH daemon.
 bash /opt/umi-exchange/scripts/harden.sh
 ```
 
-It performs six steps: unattended security upgrades (with **automatic reboot at 02:00**), UFW
+It performs six steps: unattended security upgrades (**no automatic reboot**, see below), UFW
 (`deny incoming`, allowing only ssh/http/https), fail2ban for SSH, the SSH hardening in §0,
 logwatch, and kernel sysctl parameters.
 
@@ -226,15 +226,23 @@ ufw status verbose
 systemctl is-active fail2ban docker
 ```
 
-⚠️ **The 02:00 auto-reboot is only safe if the stack restarts itself.** Every service in
-`docker/docker-compose.prod.yml` carries `restart: unless-stopped` and Docker is enabled under
-systemd, so it does. ~~**If you later arm the key-custody rig, that stops being true** — the app then
-needs keys delivered from the steward's laptop at boot (`docs/key-custody-design.md`, §Named
-residuals). Re-check this assumption when you arm it.~~
-✅ **Re-checked when the rig was armed, 2026-09-11, by rebooting production: it stays true.** Docker
-replays a container's stored environment on restart, so the armed app came back unattended, healthy,
-with all three keys, while `.env` held none (`docs/key-custody-design.md`, Third entry). What needs
-the steward's laptop is a **recreate** (a new image, a compose change), never a reboot.
+🔴 **After any reboot the site stays down until you run the key step from your laptop.** Corrected
+2026-12-23: this section said a reboot never needs the laptop. That was true until 2026-11-03, when the
+keys moved into memory (`/run`), which a reboot clears (`docs/key-custody-design.md`, Sixth entry).
+
+So `harden.sh` no longer lets the server reboot by itself. A server hardened before that date may still
+be set to. Check it, and expect `"false"`:
+
+```bash
+apt-config dump Unattended-Upgrade::Automatic-Reboot
+```
+
+When a security patch needs a reboot, the file `/var/run/reboot-required` appears. Then:
+
+1. Sit down with the laptop that holds the keys, at a quiet hour.
+2. On the server: `reboot`.
+3. When it answers again, on the laptop: `UMI_DROPLET=root@<server> scripts/deploy-with-keys.sh deploy`
+4. Check the site opens. Until step 3 is done, it will not.
 
 > ⚠️ **Known risk at step [3/6].** The fail2ban jail reads `/var/log/auth.log`, which exists only
 > when `rsyslog` is installed. If the jail is invalid, `systemctl restart fail2ban` returns
