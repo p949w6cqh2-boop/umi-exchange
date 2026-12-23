@@ -14,6 +14,9 @@
   will happen, and asks twice. Anyone who was matched with them is told the match has ended.
 - **Erasing an account now really erases it.** The privacy page promised this, and no tool did it.
   Your name, email, phone, ZIP and the words in your posts go, and the page now says what stays.
+  Whoever runs the board has to check for a case record about you before anything can be erased.
+- **The password pages no longer send you to a coordinator for a code that may be off.** They say
+  to use your recovery code, or to ask to be put in touch with the person who runs the board.
 - **For people running a server:** the setup script no longer lets the server restart itself. After
   any restart the site stays down until the keys are sent again from the laptop that holds them.
 - **Password reset codes from a coordinator are now off until they are turned on for a community.**
