@@ -52,6 +52,15 @@ class Community(models.Model):
     # when a coordinator or admin ticks it in settings. Off for every community until someone in
     # it chooses (docs/superpowers/specs/2026-12-16-community-directory-opt-in-design.md).
     listed = models.BooleanField(default=False)
+    # Whether this community's coordinators and admins may make password reset codes. A code opens
+    # the person's whole account while the role belongs to one community, so the role alone is not
+    # enough: off until a superuser turns it on in /admin/, never from the community's own pages.
+    resets_enabled = models.BooleanField(
+        "password reset codes",
+        default=False,
+        help_text="Let this community's coordinators make password reset codes. "
+        "Turn it on only for a community whose coordinators you know in person.",
+    )
     settings = models.JSONField(default=dict)
     created_by = models.ForeignKey(
         django_settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="created_communities"
@@ -165,8 +174,9 @@ class Member(models.Model):
     @property
     def can_reset(self):
         """Issue a 15-minute reset code for a plain member of this community (A2). His ruling
-        2026-09-30: coordinators and admins only; an intake helper never gets this."""
-        return self.role in ("coordinator", "admin")
+        2026-09-30: coordinators and admins only; an intake helper never gets this. Since
+        2026-12-23 also only where a superuser has turned codes on (Community.resets_enabled)."""
+        return self.role in ("coordinator", "admin") and self.community.resets_enabled
 
     def contact_dict(self, pref):
         """§8.2 contact shape: display name + only the channels `pref` opts into.

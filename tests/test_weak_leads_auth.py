@@ -220,7 +220,7 @@ def _redeem(username, code):
 
 
 def test_an_email_account_gets_no_paper_code_from_a_coordinator_reset():
-    coordinator = MemberFactory(role="coordinator")
+    coordinator = MemberFactory(role="coordinator", community__resets_enabled=True)
     person = UserFactory(username="emailuser", email="emailuser@example.org")
     MemberFactory(community=coordinator.community, user=person)
     reset = _as(coordinator.user).post(
