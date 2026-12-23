@@ -13,6 +13,7 @@ from django.views.generic import CreateView, DeleteView, DetailView
 from apps.accounts.verification import VerifiedRequiredMixin
 from apps.audit.services import emit
 from apps.communities.models import Community, Member
+from apps.matches.models import Match
 from apps.moderation.services import flag_listed_words, is_blocked_between, review_note
 from apps.offers.models import Offer
 from apps.tags.badges import verified_badges_for
@@ -225,6 +226,21 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
             blocked = blocked_member_ids(member)
             matches = matches.exclude(proposed_by_id__in=blocked).exclude(offer__offerer_id__in=blocked)
         ctx["matches"] = matches
+        # Someone with no offer that fits can still offer to help, and says how the asker may reach
+        # them. Once they have, the page says so instead of asking again.
+        ctx["my_help"] = next(
+            (
+                m
+                for m in matches
+                if member
+                and m.offer_id is None
+                and m.proposed_by_id == member.pk
+                and m.status in ("proposed", "accepted")
+            ),
+            None,
+        )
+        labels = dict(Match.HELPER_CONTACT_CHOICES)
+        ctx["contact_ways"] = [(way, labels[way]) for way in member.contact_ways()] if member else []
         return ctx
 
 

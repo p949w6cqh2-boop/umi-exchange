@@ -105,6 +105,12 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         if not need.category.helper_allowed(helper):
             return _reject(request, slug, need_id, escape(need.category.helper_refusal()), 403)
 
+        # A volunteer with no offer says how the asker may reach them; an offer already says it.
+        # Nothing sent (a page opened before this existed) keeps the old reveal, a name.
+        helper_contact_pref = request.POST.get("contact_pref") if offer is None else None
+        if helper_contact_pref is not None and helper_contact_pref not in dict(Match.HELPER_CONTACT_CHOICES):
+            return _reject(request, slug, need_id, "Choose one of the ways to be reached.", 400)
+
         # The offer, when supplied, must still be available (offer-less
         # "direct volunteer" proposals are allowed and skip this check).
         if offer is not None and offer.status != "active":
@@ -129,7 +135,9 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
             if existing is not None:
                 messages.info(request, "You've already proposed this one.")
                 return redirect("match-detail", slug=slug, pk=existing.pk)
-            match = Match.objects.create(need=need, offer=offer, proposed_by=member)
+            match = Match.objects.create(
+                need=need, offer=offer, proposed_by=member, helper_contact_pref=helper_contact_pref
+            )
 
             # Audit log
             AuditLog.log(member.user, "create", "match", match.id, request=request)
@@ -156,7 +164,11 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
                     link=f"/c/{slug}/matches/{match.id}/",
                 )
 
-        messages.success(request, "Match proposed! Both parties will be notified.")
+        if helper == member:
+            asker = need.requester.display_name
+            messages.success(request, f"{asker} gets a notice, and you'll get one when they answer.")
+        else:
+            messages.success(request, "Match proposed! Both parties will be notified.")
         return redirect("match-detail", slug=slug, pk=match.id)
 
 
