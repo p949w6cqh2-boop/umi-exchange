@@ -8,6 +8,10 @@ The account leaves each community first (apps/moderation/services.py), which can
 and tells the other neighbor. Then the words go. It refuses, changing nothing, under a legal hold,
 for a staff account, for a community's only admin, or while a case about the person is open.
 
+A case record is not joined to an account: the running app never sets Person.linked_user. So the
+steward has to look, then name the record or say there is none. Until they do, nothing is erased.
+`possible_case_records` helps them look, before the erasure empties the names it searches with.
+
 What it does not reach, on purpose or not yet: what someone ELSE wrote about them (a report, a
 closed case's audit row), words another neighbor typed that happen to name them, a case note they
 wrote as a coordinator, a page they wrote for the community, and copies another UMI server holds.
@@ -63,8 +67,33 @@ def _scrub_notices(members, names, titles):
                 Notification.objects.filter(pk=note.pk).update(title=title[:200], body=body)
 
 
-def plan(user):
-    """What an erasure would touch, as counts. Reads only; raises if it would be refused."""
+def _case_records(user, person):
+    """The case records to erase: the one the steward named, and any an admin linked by hand."""
+    from apps.people.models import Person
+
+    if person is not None and person.linked_user_id not in (None, user.pk):
+        raise AccountErasureRefusedError("That case record is linked to another account; nothing was erased.")
+    linked = Person.objects.filter(linked_user=user).first()
+    return list({p.pk: p for p in (person, linked) if p is not None}.values())
+
+
+def possible_case_records(user):
+    """(how many case records exist at all, those in this person's communities whose name is exactly
+    theirs). None at all is a safe "there is none". No match is not: a nickname would be missed, and a
+    match can be somebody else with the same name, so a match never erases anything by itself."""
+    from apps.communities.models import Member
+    from apps.people.models import Person
+
+    found = {}
+    for member in Member.objects.filter(user=user).select_related("community"):
+        for name in {member.display_name, user.username, user.get_full_name()}:
+            found.update({p.pk: p for p in Person.objects.by_name(name, community=member.community)})
+    return Person.objects.count(), list(found.values())
+
+
+def plan(user, *, person=None):
+    """What an erasure would touch, as counts. Reads only; raises if the account itself would be
+    refused. A hold or an open case on a case record is checked when it is erased."""
     from apps.communities.models import Member
     from apps.needs.models import Need
     from apps.offers.models import Offer
@@ -77,11 +106,13 @@ def plan(user):
         "needs": needs.count(),
         "offers": Offer.objects.filter(offerer__in=members).count(),
         "notices": user.notifications.count(),
+        "case_records": len(_case_records(user, person)),
     }
 
 
-def erase_account(user, *, by=None):
-    """Erase the account. Returns the audited counts. Raises AccountErasureRefusedError."""
+def erase_account(user, *, person=None, no_case_record=False, by=None):
+    """Erase the account and the case record named with it. Returns the audited counts. Raises
+    AccountErasureRefusedError, also when nobody has said whether a case record exists."""
     from apps.accounts.models import RecoveryCredential, User
     from apps.communities.models import Member
     from apps.consent.models import Consent
@@ -92,19 +123,23 @@ def erase_account(user, *, by=None):
     from apps.needs.models import Need
     from apps.offers.models import Offer
     from apps.people.erasure import ErasureRefusedError, shred_person
-    from apps.people.models import Person
     from apps.tags.models import MemberTag
 
     with transaction.atomic():
         user = User.objects.select_for_update().get(pk=user.pk)
-        counts = plan(user)
+        counts = plan(user, person=person)
+        records = _case_records(user, person)
+        if not records and not no_case_record:
+            raise AccountErasureRefusedError(
+                "Look for a case record about them first, then add --person <its id>, or --no-case-record "
+                "if there is none. Nothing was erased."
+            )
         members = list(Member.objects.filter(user=user).select_related("community"))
         needs, offers = Need.objects.filter(requester__in=members), Offer.objects.filter(offerer__in=members)
         need_ids, offer_ids = list(needs.values_list("pk", flat=True)), list(offers.values_list("pk", flat=True))
-        person = Person.objects.filter(linked_user=user).first()
-        if person is not None:
+        for record in records:
             try:
-                shred_person(person)
+                shred_person(record)
             except ErasureRefusedError as exc:
                 raise AccountErasureRefusedError(str(exc)) from exc
         for member in members:
