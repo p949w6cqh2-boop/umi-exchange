@@ -44,7 +44,7 @@ def _issued(user):
 
 @pytest.mark.parametrize("elsewhere_role", ["admin", "coordinator", "intake"])
 def test_reset_refuses_a_plain_member_who_holds_a_role_elsewhere(elsewhere_role):
-    x_coordinator = MemberFactory(role="coordinator")
+    x_coordinator = MemberFactory(role="coordinator", community__resets_enabled=True)
     person = UserFactory(username="twohats")
     MemberFactory(community=x_coordinator.community, user=person, role="member")
     MemberFactory(community=CommunityFactory(), user=person, role=elsewhere_role)
@@ -59,7 +59,7 @@ def test_reset_refuses_a_plain_member_who_holds_a_role_elsewhere(elsewhere_role)
 def test_reset_refuses_a_role_held_in_a_membership_they_left():
     """Rejoining with an unrotated code restores a left member's role, so a past coordinator
     seat is still power: the reset must not reach it."""
-    x_coordinator = MemberFactory(role="coordinator")
+    x_coordinator = MemberFactory(role="coordinator", community__resets_enabled=True)
     person = UserFactory(username="formercoord")
     MemberFactory(community=x_coordinator.community, user=person, role="member")
     MemberFactory(community=CommunityFactory(), user=person, role="coordinator", is_active=False)
@@ -70,7 +70,7 @@ def test_reset_refuses_a_role_held_in_a_membership_they_left():
 
 @pytest.mark.parametrize("flag", ["is_staff", "is_superuser"])
 def test_reset_refuses_staff_and_superuser_accounts(flag):
-    x_coordinator = MemberFactory(role="coordinator")
+    x_coordinator = MemberFactory(role="coordinator", community__resets_enabled=True)
     person = UserFactory(username="boardstaff", **{flag: True})
     MemberFactory(community=x_coordinator.community, user=person, role="member")
 
@@ -79,7 +79,7 @@ def test_reset_refuses_staff_and_superuser_accounts(flag):
 
 
 def test_reset_still_works_for_a_plain_member_everywhere():
-    x_coordinator = MemberFactory(role="coordinator")
+    x_coordinator = MemberFactory(role="coordinator", community__resets_enabled=True)
     person = UserFactory(username="plainperson")
     MemberFactory(community=x_coordinator.community, user=person, role="member")
     MemberFactory(community=CommunityFactory(), user=person, role="member")

@@ -217,6 +217,11 @@ take over a plain member's account in their community, with detection, not preve
 15-minute `coordinator_reset` credential, shown once for the coordinator to read aloud. The person
 redeems it at `/auth/recover/code/` and chooses their own password.
 
+**Off by default since 2026-12-23** (`Community.resets_enabled`). A code opens the whole account,
+while a role belongs to one community, so the role alone no longer grants it: a superuser turns
+codes on per community in Django `/admin/`, for communities whose coordinators they know. The
+community's own pages cannot change it. Every existing community starts off.
+
 **Guards beyond this spec's text:**
 - Unlike `VouchMemberView`, the target must be an **active member of this community**.
 - The target must have **role `member`**: never the issuer, another coordinator, or an admin. A
