@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **The "first steps" card points the right way, and the spelling is American.** The card said "the
+  spotlight above" for something that sits below it, and said it even when no one was waiting. Now it
+  says "start with the ask just below these steps", and only when there is one. The last British
+  spellings people could see, like "colours", "judgement" and "honoured", are gone.
 - **The pictures are realistic now, and the match page got some care.** The block prints are gone.
   The new pictures look like ordinary phone photos of ordinary places. They are made with AI, nobody's
   face is in them, and the bottom of every page says so. Each picture file says it too.

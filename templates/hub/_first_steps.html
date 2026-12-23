@@ -43,7 +43,7 @@
       <span class="mt-0.5 w-6 h-6 rounded-full border-2 border-[var(--umi-border)] text-parish-ink/40 flex items-center justify-center text-xs shrink-0">2</span>
       <span>
         <span class="text-parish-ink font-medium">Raise a hand on someone's ask.</span>
-        <span class="text-parish-ink/70">Browse the board and offer to help. The spotlight above always shows one ask that's waiting.</span>
+        <span class="text-parish-ink/70">Browse the board and offer to help{% if spotlight %}, or start with the ask just below these steps{% endif %}.</span>
         <a href="{% url 'community-feed' community.slug %}" class="inline-flex btn-secondary text-sm !min-h-[40px] !px-3.5 mt-1.5">See the board</a>
       </span>
       {% endif %}

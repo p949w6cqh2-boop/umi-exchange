@@ -356,7 +356,7 @@ class ResourceListView(LoginRequiredMixin, TemplateView):
                 messages.error(request, "That link doesn't look like a web address.")
                 return redirect("community-resources", slug=self.community.slug)
             if not title:
-                messages.error(request, "Give the link a name people will recognise.")
+                messages.error(request, "Give the link a name people will recognize.")
                 return redirect("community-resources", slug=self.community.slug)
             if len(url) > Resource._meta.get_field("url").max_length:
                 # The column holds 500; a longer link (SharePoint, Maps) was a Postgres 500 (L66).
@@ -605,7 +605,7 @@ class CommunitySettingsView(LoginRequiredMixin, TemplateView):
         if action == "set_theme":
             key = request.POST.get("theme", THEME_DEFAULT)
             # Optional custom overrides — only accept valid #RRGGBB hex, and only when the
-            # "use my own colours" box is ticked. A colour picker ALWAYS submits a value, so
+            # "use my own colors" box is ticked. A color picker ALWAYS submits a value, so
             # without the box the untouched pickers sent the evergreen defaults with every
             # save and silently undid whichever preset was picked (first coordinator,
             # 2026-10-02: "the color customization doesn't work").
