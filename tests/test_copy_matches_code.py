@@ -116,6 +116,25 @@ def test_the_code_still_reveals_contact_to_coordinators():
     )
 
 
+def test_no_page_promises_that_a_coordinator_makes_every_introduction():
+    """Any member can offer to help on an open ask, and only the asker and the helper say yes
+    (matches/views.py). So "a coordinator makes the introduction" is true only where one person
+    does it every time, and no code makes anyone do it. The front page, every link preview and
+    the share picture promised it until 2026-12-23. A coordinator still can pair an ask with an
+    offer, and is told when a helper has not been vouched for: say that instead."""
+    hits = _offenders("makes the introduction", "a person matches it", "a coordinator you know pairs")
+    # Neither of these is a page's visible text: the preview line sits in a template tag, and the
+    # share picture's source sits in docs/.
+    for path in (TEMPLATES / "base.html", REPO / "docs" / "assets" / "og-card.html"):
+        if "makes the introduction" in path.read_text(encoding="utf-8"):
+            hits.append(f"{path.relative_to(REPO)}: 'makes the introduction'")
+
+    assert not hits, (
+        "Public copy promises that a coordinator makes the introduction, but two neighbors can "
+        "match without one. Say who can answer, or change the code:\n  " + "\n  ".join(hits)
+    )
+
+
 def test_no_page_claims_the_software_can_simply_forget_someone():
     """#133 scoped this on /about/ and it stayed live on the landing page.
     Crypto-shred covers case notes, the identity behind a request and on-behalf-of
