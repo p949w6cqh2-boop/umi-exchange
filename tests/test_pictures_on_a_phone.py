@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class _Pictures(HTMLParser):
-    """Each woodcut on a page, with the class names of everything it sits inside."""
+    """Each picture on a page, with the class names of everything it sits inside."""
 
     VOID = {"img", "input", "br", "hr", "meta", "link", "path", "source"}
 
