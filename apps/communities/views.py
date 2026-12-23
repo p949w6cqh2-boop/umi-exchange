@@ -1154,7 +1154,8 @@ class CoordinatorResetView(LoginRequiredMixin, View):
     coordinator reads aloud; the person sets their own password at /auth/recover/code/. The
     coordinator never sees or sets the password.
 
-    His ruling 2026-09-30: coordinators and admins only (can_reset). Unlike VouchMemberView, the
+    His ruling 2026-09-30: coordinators and admins only (can_reset), and since 2026-12-23 only in
+    a community where a superuser has turned codes on (Community.resets_enabled). Unlike VouchMemberView, the
     target must be an ACTIVE, PLAIN member of THIS community, and never the issuer, a coordinator
     or an admin: a reset must never be a way to climb. Every issue is audited with both members
     and the community, the person is emailed if they have a confirmed address, and the limit is
@@ -1168,7 +1169,7 @@ class CoordinatorResetView(LoginRequiredMixin, View):
         community = get_object_or_404(Community, slug=slug, is_active=True)
         issuer = Member.objects.filter(user=request.user, community=community, is_active=True).first()
         if issuer is None or not issuer.can_reset:
-            raise PermissionDenied("Only a coordinator can issue a reset code.")
+            raise PermissionDenied("Only a coordinator can issue a reset code, and only where codes are turned on.")
 
         username = (request.POST.get("username") or "").strip()
         target = (

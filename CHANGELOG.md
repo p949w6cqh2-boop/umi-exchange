@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **Password reset codes from a coordinator are now off until they are turned on for a community.**
+  The person who runs the board turns them on, one community at a time, where they know the
+  coordinators. If codes are off in yours, a printed recovery code or a confirmed email still gets
+  you back in, and the board's staff can still unlock an account.
 - **Too many tries at once now gets a page that says to wait.** The site takes only a few sign-ups
   a minute from one internet connection, and a room full of people on the same Wi-Fi counts as
   one. The next person used to be told their account had no access, which was wrong: they only had

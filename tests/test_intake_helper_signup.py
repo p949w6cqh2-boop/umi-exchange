@@ -61,6 +61,8 @@ def test_vouch_page_points_to_the_sign_up_helper(parish):
 
 
 def test_intake_helper_still_cannot_issue_a_reset(parish):
+    parish.resets_enabled = True  # so the refusal is about the helper, not the switch
+    parish.save()
     helper = MemberFactory(community=parish, role="intake")
     MemberFactory(community=parish, role="member", user=UserFactory(username="lost"))
     assert helper.can_reset is False
