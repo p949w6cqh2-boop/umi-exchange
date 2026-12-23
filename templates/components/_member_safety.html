@@ -18,6 +18,7 @@ an ordinary safety control, not a siren.{% endcomment %}
       <input type="hidden" name="target_type" value="member">
       <input type="hidden" name="target_id" value="{{ counterpart.pk }}">
       <p class="text-sm font-medium text-parish-ink">Report {{ counterpart.display_name }} to a coordinator</p>
+      {% include "components/_danger_line.html" %}
       <div>
         <label for="id_member_flag_reason" class="umi-label">What's the concern?</label>
         <select name="reason" id="id_member_flag_reason"

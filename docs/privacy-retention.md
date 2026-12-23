@@ -8,7 +8,7 @@
 
 | Data | Kept | Then | Enforced by |
 |---|---|---|---|
-| Erasure request (§5.8) | — | crypto-shred within 30 days + account deactivated | envelope DEK deletion (built); the 30-day SLA is operational (coordinator/admin action) |
+| Erasure request (§5.8) | — | within 30 days: account closed; name, email, phone, ZIP, posts and match notes emptied; linked Person and closed cases crypto-shredded | `manage.py erase_account --user <uuid>` (shows the plan; `--confirm` erases). BUILT 2026-12-23. Running it within 30 days is operational: a steward does it by hand. What it does not reach: the docstring of `apps/accounts/erasure.py` |
 | `Need.on_behalf_of` on terminal needs (fulfilled/closed/expired) | 12 months | crypto-shred, both columns | `apps.needs.tasks.shred_aged_need_pii`, DAILY |
 | Casework narrative on closed cases (summary, emergency justification, notes, follow-ups, handoffs) | 7 years from `closed_at` | crypto-shred, both columns; consent revocation freezes the case immediately (built, §3.9) | `apps.casework.tasks.shred_aged_cases`, DAILY |
 | Federation contact payloads | fulfilled + 72 h | crypto-shred both sides | federation retention sweep (built, Stage C) |

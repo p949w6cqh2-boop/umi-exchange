@@ -301,7 +301,7 @@ const SCENES = [
       await glideClick(page, page.getByText("A hand carrying groceries upstairs").first());
       await page.waitForLoadState("load");
       await sleep(800);
-      const promise = page.getByText("Nothing about you is shared until you accept a match").first();
+      const promise = page.getByText("Other neighbors see your contact details only after you both say yes").first();
       await promise.scrollIntoViewIfNeeded();
       await glide(page, promise);
       await sleep(2500);
