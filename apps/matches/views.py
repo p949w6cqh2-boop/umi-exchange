@@ -276,17 +276,15 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
         ctx["contact_info"] = match.get_contact_info_for(member)
         ctx["show_contact"] = ctx["contact_info"] is not None
 
-        # Report/block this neighbor: only for a participant, only once
-        # identities are known (the accepted/fulfilled reveal), and only when the
-        # counterpart is a local, active member (skips federated proxies).
+        # Report/block this neighbor: only for a participant, at every status, and only when the
+        # counterpart is a local, active member (skips federated proxies). It used to wait for the
+        # contact reveal, so a helper could propose, block the asker, and leave them no page to
+        # report from: the offer's own page is hidden by the block. Names are on this page from
+        # the start, so waiting protected nobody.
         counterpart = match.counterpart_member_for(member)
         ctx["counterpart"] = counterpart
         ctx["can_flag_member"] = bool(
-            ctx["is_participant"]
-            and ctx["show_contact"]
-            and counterpart
-            and counterpart.community_id == community.id
-            and counterpart.is_active
+            ctx["is_participant"] and counterpart and counterpart.community_id == community.id and counterpart.is_active
         )
 
         # Federation (Stage C2): on a federated match the proxy member carries
