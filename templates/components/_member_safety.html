@@ -1,7 +1,7 @@
-{% comment %}Report or block the neighbor you were matched with. Shown only to
-a participant, only once contact is revealed (§8.2), for a local counterpart.
-Requires: community, counterpart (Member), can_flag_member. Quiet by design:
-an ordinary safety control, not a siren.{% endcomment %}
+{% comment %}Report or block a neighbor: whoever posted this ask or offer, or the other
+person in a match, at every point in it. The page decides who sees it (can_flag_member),
+for a local, active counterpart. Requires: community, counterpart (Member),
+can_flag_member. Quiet by design: an ordinary safety control, not a siren.{% endcomment %}
 {% if can_flag_member and counterpart %}
 <details class="mt-8 group border-t border-[var(--umi-border)] pt-4">
   <summary class="inline-flex items-center gap-1.5 text-sm text-parish-ink/70 hover:text-parish-ink cursor-pointer focus-ring rounded-lg px-1 py-1 min-h-[44px] list-none">
