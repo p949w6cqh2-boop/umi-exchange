@@ -2,7 +2,7 @@
 <div class="relative border-l-2 border-[var(--umi-border)] ml-3 pl-6 space-y-6 mt-4" role="list" aria-label="Match timeline">
   {# Step 1: Proposed #}
   <div class="relative" role="listitem">
-    <div class="absolute -left-[21px] w-6 h-6 rounded-full flex items-center justify-center text-xs
+    <div class="absolute -left-[37px] w-6 h-6 rounded-full flex items-center justify-center text-xs
       {% if match.status != 'proposed' %}bg-emerald-500 text-white{% else %}bg-parish-soft ring-2 ring-umi-primary{% endif %}"
       {% if match.status == 'proposed' %}aria-current="step"{% endif %}>
       {% if match.status != 'proposed' %}<span class="umi-fade">&#10003;</span>{% endif %}
@@ -14,7 +14,7 @@
   {# Step 2: Accepted #}
   {% if match.status in 'accepted,fulfilled' %}
   <div class="relative" role="listitem">
-    <div class="absolute -left-[21px] w-6 h-6 rounded-full flex items-center justify-center text-xs
+    <div class="absolute -left-[37px] w-6 h-6 rounded-full flex items-center justify-center text-xs
       {% if match.status == 'fulfilled' %}bg-emerald-500 text-white{% else %}bg-parish-soft ring-2 ring-umi-primary{% endif %}"
       {% if match.status == 'accepted' %}aria-current="step"{% endif %}>
       {% if match.status == 'fulfilled' %}<span class="umi-fade">&#10003;</span>{% endif %}
@@ -24,7 +24,7 @@
   </div>
   {% elif match.status == 'proposed' %}
   <div class="relative" role="listitem">
-    <div class="absolute -left-[21px] w-6 h-6 rounded-full bg-parish-soft"></div>
+    <div class="absolute -left-[37px] w-6 h-6 rounded-full bg-parish-soft"></div>
     <p class="text-sm text-parish-ink/40">Accepted (pending)</p>
   </div>
   {% endif %}
@@ -32,14 +32,14 @@
   {# Step 3: Fulfilled #}
   {% if match.status == 'fulfilled' %}
   <div class="relative" role="listitem">
-    <div class="absolute -left-[21px] w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs"><span class="umi-fade">&#10003;</span></div>
+    <div class="absolute -left-[37px] w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs"><span class="umi-fade">&#10003;</span></div>
     <p class="text-sm font-medium text-parish-ink">Fulfilled</p>
     {% if match.fulfilled_at %}<p class="text-sm text-parish-ink/70">{{ match.fulfilled_at|date:"M j, Y g:i A" }}</p>{% endif %}
     {% if match.notes %}<p class="text-sm text-parish-ink/70 mt-1">{{ match.notes|linebreaksbr }}</p>{% endif %}
   </div>
   {% elif match.status in 'accepted,proposed' %}
   <div class="relative" role="listitem">
-    <div class="absolute -left-[21px] w-6 h-6 rounded-full bg-parish-soft"></div>
+    <div class="absolute -left-[37px] w-6 h-6 rounded-full bg-parish-soft"></div>
     <p class="text-sm text-parish-ink/40">Fulfilled (pending)</p>
   </div>
   {% endif %}
@@ -47,13 +47,13 @@
   {# Terminal: Cancelled / Expired #}
   {% if match.status == 'cancelled' %}
   <div class="relative" role="listitem">
-    <div class="absolute -left-[21px] w-6 h-6 rounded-full bg-red-100 text-red-500 flex items-center justify-center text-xs">&#10007;</div>
+    <div class="absolute -left-[37px] w-6 h-6 rounded-full bg-red-100 text-red-500 flex items-center justify-center text-xs">&#10007;</div>
     <p class="text-sm font-medium text-red-700">Cancelled</p>
     <p class="text-sm text-parish-ink/70">{{ match.cancelled_at|date:"M j, Y g:i A" }}</p>
   </div>
   {% elif match.status == 'expired' %}
   <div class="relative" role="listitem">
-    <div class="absolute -left-[21px] w-6 h-6 rounded-full bg-parish-soft text-parish-ink/70 flex items-center justify-center text-xs">&#8856;</div>
+    <div class="absolute -left-[37px] w-6 h-6 rounded-full bg-parish-soft text-parish-ink/70 flex items-center justify-center text-xs">&#8856;</div>
     <p class="text-sm text-parish-ink/70">Expired</p>
   </div>
   {% endif %}

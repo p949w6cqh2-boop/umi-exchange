@@ -359,7 +359,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
   }
 
-  /* Illustration vignette: linocut scenes sit in a soft printed plate. */
+  /* A picture sits in a soft plate. */
   .umi-plate {
     @apply rounded-[1.25rem] overflow-hidden;
     background:
@@ -495,13 +495,19 @@
 /* Shown on phones too: a community picks its scene in settings, and a print that only appears
    on wide screens read as a setting that does nothing (first coordinator, 2026-10-02). */
 .umi-scene-wash {
-  position: absolute; right: -1rem; top: 0;
-  width: 10rem; opacity: 0.22; pointer-events: none;
-  -webkit-mask-image: linear-gradient(to left, black 55%, transparent);
-  mask-image: linear-gradient(to left, black 55%, transparent);
+  /* A realistic picture has no paper around it to melt into the page: it fades out on every side and
+     sits behind the words and the buttons. On a phone it stays up by the greeting, clear of a
+     community's own welcome text; on a wide screen there is room for it beside the words. */
+  position: absolute; right: 0; top: 0; z-index: -1;
+  width: 11rem; height: 8.5rem; opacity: 0.32; pointer-events: none;
+  -webkit-mask-image: radial-gradient(closest-side, black 45%, transparent);
+  mask-image: radial-gradient(closest-side, black 45%, transparent);
 }
+.umi-scene-wash img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
 @media (min-width: 768px) {
-  .umi-scene-wash { right: -1.5rem; top: 50%; transform: translateY(-50%); width: 15rem; }
+  .umi-hub-header { min-height: 10rem; }
+  .umi-scene-wash { width: 24rem; height: auto; bottom: 0; opacity: 0.4; }
+  .umi-scene-wash img { object-position: 50% 45%; }
 }
 
 /* Show password: an eye inside the box, an eye with a slash once the password shows (the
