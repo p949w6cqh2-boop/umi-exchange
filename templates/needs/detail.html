@@ -104,6 +104,11 @@
       </div>
       {% empty %}
       <p class="text-sm text-parish-ink/70">{% if is_own_need %}No offers in this category{% if has_related_categories %} or a related one{% endif %} yet.{% else %}You have no offers in this category{% if has_related_categories %} or a related one{% endif %}.{% endif %}</p>
+      {% if my_help %}
+      <p class="text-base text-parish-ink/80">You offered to help with this one. <a href="{% url 'match-detail' community.slug my_help.id %}" class="underline decoration-1 underline-offset-2">See where it stands</a>.</p>
+      {% elif not is_own_need %}
+      {% include "needs/_offer_to_help.html" %}
+      {% endif %}
       {% endfor %}
     </div>
     {% endif %}

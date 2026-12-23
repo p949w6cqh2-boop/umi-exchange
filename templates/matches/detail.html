@@ -64,10 +64,7 @@
           <h3 class="font-serif text-lg font-semibold text-parish-ink">Accept this match?</h3>
           <p class="text-base text-parish-ink/70 mt-2">Your neighbor sees your contact details once you have both said yes. Coordinators can already see them.</p>
           {# Gate item 5: the limits are stated BEFORE contact is exchanged, not after. #}
-          <p class="text-sm text-parish-ink/70 mt-3">This board brokers introductions between
-            neighbors. It does not vet people, run background checks, supervise meetings, or
-            guarantee anyone's safety. Use the judgement you would with any neighbor you had just
-            met. <a href="{% url 'terms' %}" class="underline decoration-1 underline-offset-2 hover:text-parish-ink">What this is</a>.</p>
+          <p class="text-sm text-parish-ink/70 mt-3">{% include "components/_limits_line.html" %}</p>
           <div class="flex gap-3 mt-6 justify-end">
             <button type="button" @click="hide" class="btn-secondary text-sm">Cancel</button>
             <button type="submit" class="btn-primary text-sm">Yes, Accept</button>
