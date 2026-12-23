@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **The front page no longer promises that a coordinator makes every introduction.** Two neighbors
+  can match on their own: one asks, another offers to help, and both say yes. A coordinator can
+  still pair an ask with an offer, and is still told when a helper has not been vouched for yet.
+  Only the words changed, on the front page and in the picture a shared link shows.
 - **Reporting something now starts with what to do in danger.** Both report forms say to call 911
   first, because coordinators are volunteers and may not see a report right away.
 - **The site now says plainly who can see your contact details, and when.** Other neighbors see

@@ -48,6 +48,8 @@ def test_preview_image_is_absolute_and_ships(client):
 
 def test_description_is_the_sites_own_line(client):
     body = client.get(reverse("landing")).content.decode()
-    line = "A quiet notice-board where neighbors ask, neighbors answer, and a coordinator makes the introduction."
+    line = "A quiet notice-board where neighbors ask and neighbors answer."
     assert _meta(body, "name", "description") == line
     assert _meta(body, "property", "og:description") == line
+    # The same line, on the page a shared link opens: a preview must not promise what the page does not.
+    assert line in re.sub(r"\s+", " ", body.split("</head>", 1)[1])
