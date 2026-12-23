@@ -80,3 +80,13 @@ def test_only_a_superuser_can_change_it_in_the_admin(superuser):
     request.user = UserFactory(is_staff=True, is_superuser=superuser)
     readonly = site._registry[Community].get_readonly_fields(request, CommunityFactory())
     assert ("resets_enabled" in readonly) is not superuser
+
+
+@pytest.mark.parametrize("page", ["password_reset.html", "password_reset_done.html", "phone_recover.html"])
+def test_no_way_back_in_page_promises_a_coordinator_code(page):
+    # Codes are off until someone turns them on, so a locked-out person must not be sent to ask for one.
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parent.parent / "templates" / "accounts" / page).read_text()
+    assert "coordinator for one" not in text and "15-minute code" not in text
+    assert "put you in touch with the person who runs this board" in text
