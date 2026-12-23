@@ -66,6 +66,12 @@ def test_no_page_claims_contact_goes_only_to_the_other_party():
         "only between the two of you",
         "only with the neighbor you accepted",
         "revealed only to the person you agreed",
+        # Coordinators see an ask's or offer's contact before any match (needs/views.py, 2026-12-23).
+        "nothing about you is shared",
+        "private until you accept",
+        "shared only after both",
+        "revealed only after you both",
+        "shared after you say yes",
     )
 
     assert not hits, (

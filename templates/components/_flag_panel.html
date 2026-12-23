@@ -16,6 +16,7 @@
     {% csrf_token %}
     <input type="hidden" name="target_type" value="{{ target_type }}">
     <input type="hidden" name="target_id" value="{{ target_id }}">
+    {% include "components/_danger_line.html" %}
     <div>
       <label for="id_flag_reason" class="umi-label">What's the concern?</label>
       <select name="reason" id="id_flag_reason"

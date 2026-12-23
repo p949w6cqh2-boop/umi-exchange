@@ -61,7 +61,24 @@
                 class="flex flex-wrap items-center gap-2">
             {% csrf_token %}
             {% if row.target %}
-            {% if row.flag.target_type != "match" %}
+            {% if row.flag.target_type == "member" %}
+              {% if row.target.is_coordinator %}
+              <p class="text-sm text-parish-ink/70 max-w-prose">You can't remove a coordinator here. Talk with them directly.</p>
+              {% else %}
+              {# A person, not a post: say so, and ask twice. A disclosure, so it works without JavaScript. #}
+              <details class="w-full">
+                <summary class="btn-secondary text-sm !min-h-[40px] !px-3.5 cursor-pointer list-none">Remove {{ row.target.display_name }}&hellip;</summary>
+                <div class="mt-3 border border-[var(--umi-border)] rounded-xl p-4 max-w-prose">
+                  <p class="text-sm text-parish-ink/80">
+                    This takes {{ row.target.display_name }} out of {{ community.name }}, hides their posts and
+                    cancels their open matches. Those neighbors are told the match ended, not why. You can
+                    reinstate them later, but the cancelled matches stay cancelled.
+                  </p>
+                  <button name="action" value="hide" class="btn-secondary text-sm !min-h-[40px] !px-3.5 mt-3">Yes, remove {{ row.target.display_name }}</button>
+                </div>
+              </details>
+              {% endif %}
+            {% elif row.flag.target_type != "match" %}
             <button name="action" value="hide" class="btn-secondary text-sm !min-h-[40px] !px-3.5"
                     title="Take it off the board. Reversible; nothing is deleted.">Hide it</button>
             {% endif %}
