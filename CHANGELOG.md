@@ -5,6 +5,16 @@
 
 ## Unreleased
 
+- **A new offer now opens on a way to reach you.** The page had "In-app" already picked, and the app
+  has no messages of its own, so a match could end with a name and no way to call or write. It now
+  opens on "Any": the email you have confirmed, and your phone number if you added one. Other
+  neighbors see them only after you both say yes to a match, and coordinators from the time you
+  post. Pick "In-app" if you would rather a coordinator passed messages along.
+- **You can report or block the other person at any point in a match.** Those buttons showed on the
+  match page only while contact details were open. Now they are there from the first proposal, and
+  they stay after a match ends.
+- **Cancelling an accepted match now asks first.** It closes contact for both of you and that match
+  can't be reopened, and it used to take one tap.
 - **The front page no longer promises that a coordinator makes every introduction.** Two neighbors
   can match on their own: one asks, another offers to help, and both say yes. A coordinator can
   still pair an ask with an offer, and is still told when a helper has not been vouched for yet.

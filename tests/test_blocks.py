@@ -226,8 +226,10 @@ class TestMatchDetailSafetyControls:
         assert reverse("moderation:flag", kwargs={"slug": community.slug}) in content
         assert str(b.pk) in content  # the counterpart is the block/report target
 
-    def test_no_block_control_before_accept(self, pair):
+    def test_participant_sees_report_and_block_before_accept_too(self, pair):
         community, a, b = pair
+        b.user.email = "ben@example.invalid"
+        b.user.save(update_fields=["email"])
         cat = CategoryFactory(community=community)
         need = NeedFactory(community=community, requester=a, category=cat, status="open")
         offer = OfferFactory(community=community, offerer=b, category=cat, status="active")
@@ -235,5 +237,10 @@ class TestMatchDetailSafetyControls:
         content = (
             _login(a).get(reverse("match-detail", kwargs={"slug": community.slug, "pk": match.pk})).content.decode()
         )
-        # Identities aren't revealed pre-accept (§8.2), so no report/block control yet.
-        assert reverse("moderation:block", kwargs={"slug": community.slug}) not in content
+        # Reversed 2026-12-23. This used to assert there was no control yet, "identities aren't
+        # revealed pre-accept". The names are on this page from the proposal on, and the ask's and
+        # the offer's own pages have carried both controls all along. Waiting only meant that
+        # someone blocked during a proposal had no page left to report from. Contact still waits.
+        assert reverse("moderation:block", kwargs={"slug": community.slug}) in content
+        assert reverse("moderation:flag", kwargs={"slug": community.slug}) in content
+        assert b.user.email not in content
