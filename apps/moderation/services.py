@@ -195,13 +195,15 @@ def remove_member(member, *, by, request=None):
     Deactivates the membership, stamps who/when, takes their still-open needs
     and active offers off the board (reversible hide), and cancels every
     in-flight match they are a party to (which re-opens the counterpart's need
-    or offer). Returns the audited counts.
+    or offer). Each other person is told the match ended, never why: they may have
+    been counting on it. Returns the audited counts.
     """
     from apps.needs.models import Need
+    from apps.notifications.adapter import NotificationAdapter
     from apps.offers.models import Offer
 
     with transaction.atomic():
-        cancelled = len(_cancel_in_flight_matches(member))
+        cancelled = _cancel_in_flight_matches(member)
 
         needs_hidden = Need.objects.filter(requester=member, status="open", moderation_hidden=False).update(
             moderation_hidden=True
@@ -222,12 +224,28 @@ def remove_member(member, *, by, request=None):
         user=by.user,
         request=request,
         details={
-            "matches_cancelled": cancelled,
+            "matches_cancelled": len(cancelled),
             "needs_hidden": needs_hidden,
             "offers_hidden": offers_hidden,
         },
     )
-    return {"matches_cancelled": cancelled, "needs_hidden": needs_hidden, "offers_hidden": offers_hidden}
+    for match in cancelled:
+        asker = match.need.requester
+        for other in {asker, match.helper_member} - {member, None}:
+            if other != asker:
+                body = "This match has ended, so there is nothing more to do. Thank you for being ready to help."
+            elif Need.objects.filter(pk=match.need_id, status="open", moderation_hidden=False).exists():
+                body = "Your neighbor can't help with this one after all. Your ask is still on the board."
+            else:
+                body = "Your neighbor can't help with this one after all. Ask a coordinator what comes next."
+            NotificationAdapter.send(
+                other.user,
+                "match_cancelled",
+                f"Match on '{match.need.title}' has ended",
+                body,
+                link=f"/c/{member.community.slug}/matches/{match.id}/",
+            )
+    return {"matches_cancelled": len(cancelled), "needs_hidden": needs_hidden, "offers_hidden": offers_hidden}
 
 
 def reinstate_member(member, *, by, request=None):

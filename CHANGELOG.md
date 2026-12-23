@@ -5,6 +5,17 @@
 
 ## Unreleased
 
+- **Reporting something now starts with what to do in danger.** Both report forms say to call 911
+  first, because coordinators are volunteers and may not see a report right away.
+- **The site now says plainly who can see your contact details, and when.** Other neighbors see
+  them only after you both say yes to a match. Coordinators can see them from the time you post.
+  That is how it already worked; several pages made it sound like nobody could.
+- **Removing a person no longer looks like hiding a post.** The button names the person, says what
+  will happen, and asks twice. Anyone who was matched with them is told the match has ended.
+- **Erasing an account now really erases it.** The privacy page promised this, and no tool did it.
+  Your name, email, phone, ZIP and the words in your posts go, and the page now says what stays.
+- **For people running a server:** the setup script no longer lets the server restart itself. After
+  any restart the site stays down until the keys are sent again from the laptop that holds them.
 - **Password reset codes from a coordinator are now off until they are turned on for a community.**
   The person who runs the board turns them on, one community at a time, where they know the
   coordinators. If codes are off in yours, a printed recovery code or a confirmed email still gets

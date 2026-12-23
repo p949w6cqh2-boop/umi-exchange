@@ -11,8 +11,11 @@ echo "[1/6] Configuring automatic security updates..."
 apt-get update -qq
 apt-get install -y -qq unattended-upgrades apt-listchanges
 dpkg-reconfigure -plow unattended-upgrades
-sed -i 's|//Unattended-Upgrade::Automatic-Reboot "false"|Unattended-Upgrade::Automatic-Reboot "true"|' /etc/apt/apt.conf.d/50unattended-upgrades
-sed -i 's|//Unattended-Upgrade::Automatic-Reboot-Time "02:00"|Unattended-Upgrade::Automatic-Reboot-Time "02:00"|' /etc/apt/apt.conf.d/50unattended-upgrades
+# Patches install by themselves; the server never reboots by itself (2026-12-23). The encryption keys live in
+# memory only, so after ANY reboot the site stays down until someone runs scripts/deploy-with-keys.sh from the
+# laptop that holds them (docs/key-custody-design.md, Sixth entry). This script used to arm a 2 AM reboot.
+sed -i -E 's|^[[:space:]/]*Unattended-Upgrade::Automatic-Reboot "[a-z]+";|Unattended-Upgrade::Automatic-Reboot "false";|' /etc/apt/apt.conf.d/50unattended-upgrades
+echo "  Automatic reboots are OFF. When /var/run/reboot-required exists, reboot by hand with the key laptop ready."
 
 # 2. Firewall (UFW)
 echo "[2/6] Configuring firewall..."
