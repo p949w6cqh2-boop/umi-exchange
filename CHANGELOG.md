@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **The pictures and the match page got some care.** The front page now has its picture on a phone too,
+  and the corner of the basket print that a flat green box covered is drawn again. When you and a
+  neighbor are connected, their details come right under "You're connected" and the picture comes
+  after, so a phone shows them sooner. On a match's timeline the circles no longer sit on the words.
 - **You can offer to help without posting an offer first.** When nothing you have posted fits an ask,
   its page used to say so and stop there. Now it has an "Offer to help" button. You pick how the
   person can reach you, and they see that only if they say yes too. What this board does and does

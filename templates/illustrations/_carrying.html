@@ -4,4 +4,4 @@
 {% load static %}
 <img src="{% static 'img/scenes/carrying.webp' %}" data-scene="carrying" alt=""
      class="{{ class|default:'w-full h-auto' }}" width="1600" height="1111"
-     decoding="async">
+     decoding="async"{% if loading %} loading="{{ loading }}"{% endif %}>
