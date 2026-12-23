@@ -68,6 +68,7 @@ class HubView(LoginRequiredMixin, TemplateView):
         # required for the block filter — this is the post-login landing screen.
         ctx["pulse"] = selectors.pulse_events(self.community, viewer=self.member)
         ctx["spotlight"] = selectors.spotlight_need(self.member)
+        ctx["own_asks_waiting"] = 0 if ctx["spotlight"] else selectors.own_asks_waiting(self.member)
         ctx["first_steps"] = selectors.first_steps(self.member)
         ctx["cycle"] = 0
         ctx["season_impact"] = selectors.season_impact(self.member)
@@ -121,5 +122,6 @@ class HubSpotlightView(HubPartialView):
             cycle = 0
         ctx["community"] = self.community
         ctx["spotlight"] = selectors.spotlight_need(self.member, cycle=cycle)
+        ctx["own_asks_waiting"] = 0 if ctx["spotlight"] else selectors.own_asks_waiting(self.member)
         ctx["cycle"] = cycle
         return ctx
