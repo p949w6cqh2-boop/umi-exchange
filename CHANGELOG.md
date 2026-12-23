@@ -11,6 +11,10 @@
   details come right under "You're connected" and the picture comes after, so a phone shows them
   sooner. On a match's timeline the circles no longer sit on the words. On a computer, the picture at the top of
   your home page sits behind the buttons now, not over them.
+- **Your own ask is not "answered" while it waits.** If yours was the only one on the board, your home
+  page said "Every ask has an answer right now." Now it says your ask is on the board, and that an
+  offer will show up in your alerts. The list below no longer puts a "Help" link on your own ask, or
+  on one that is already taken care of; those say "View".
 - **You can offer to help without posting an offer first.** When nothing you have posted fits an ask,
   its page used to say so and stop there. Now it has an "Offer to help" button. You pick how the
   person can reach you, and they see that only if they say yes too. What this board does and does
