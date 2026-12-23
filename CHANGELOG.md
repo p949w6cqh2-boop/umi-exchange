@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **You can offer to help without posting an offer first.** When nothing you have posted fits an ask,
+  its page used to say so and stop there. Now it has an "Offer to help" button. You pick how the
+  person can reach you, and they see that only if they say yes too. What this board does and does
+  not do is on the page before you press it.
 - **A new offer now opens on a way to reach you.** The page had "In-app" already picked, and the app
   has no messages of its own, so a match could end with a name and no way to call or write. It now
   opens on "Any": the email you have confirmed, and your phone number if you added one. Other

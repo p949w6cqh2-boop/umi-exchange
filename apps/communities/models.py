@@ -195,6 +195,15 @@ class Member(models.Model):
             info["phone"] = self.user.phone
         return info
 
+    def contact_ways(self):
+        """The contact preferences that would really reach this member, fullest first.
+
+        Read off contact_dict, so a page never offers "phone" to someone with no number on their
+        account, or "email" before the address is confirmed: either would hand over a bare name."""
+        reach = self.contact_dict("any")
+        ways = [pref for pref in ("email", "phone") if pref in reach]
+        return [*(["any"] if len(ways) == 2 else []), *ways, "in_app"]
+
     @property
     def is_last_active_admin(self):
         """True if this is the only active admin — guards self-leave / demotion
