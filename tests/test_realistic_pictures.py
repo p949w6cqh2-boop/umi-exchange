@@ -48,3 +48,12 @@ def test_each_picture_is_light_enough_for_a_phone(slug):
 @pytest.mark.parametrize("name", ["landing", "about", "beliefs", "why-umi", "login"])
 def test_every_page_says_the_pictures_are_made_with_ai(name):
     assert Client().get(reverse(name)).content.decode().count(MADE_WITH_AI) == 1
+
+
+def test_the_home_page_picture_sits_behind_the_words_and_buttons():
+    # It was painted over the quick buttons on a computer: faint enough for a block print, not for this.
+    header = (ROOT / "templates/hub/_hub_body.html").read_text().split("<header", 1)[1].split(">", 1)[0]
+    assert "isolate" in header, "without its own layer, 'behind' would mean behind the whole page"
+    for sheet in ("static/css/input.css", "static/css/output.css"):
+        rule = re.search(r"\.umi-scene-wash\s*\{([^}]*)\}", (ROOT / sheet).read_text()).group(1)
+        assert re.search(r"z-index:\s*-1", rule), sheet
