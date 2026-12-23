@@ -162,3 +162,73 @@ def test_pulse_endpoints_scoped_to_members(client, world):
     client.force_login(outsider)
     url = reverse("hub:pulse", kwargs={"slug": world.community.slug})
     assert client.get(url, HTTP_HX_REQUEST="true").status_code in (302, 403, 404)
+
+
+# ── your own ask: the first person to post on a new board ───────
+
+
+def _parts(client, member):
+    """The spotlight card and the pulse list of a member's home page, as served."""
+    client.force_login(member.user)
+    body = client.get(_hub_url(member.community)).content.decode()
+    spotlight = body.split('id="hub-spotlight"', 1)[1].split('id="hub-pulse-h"', 1)[0]
+    pulse = body.split('id="hub-pulse-h"', 1)[1].split('id="hub-corner-h"', 1)[0]
+    return spotlight, pulse
+
+
+def test_your_own_waiting_ask_is_not_called_answered(client, world):
+    NeedFactory(community=world.community, requester=world.frances, title="A ride on Friday")
+    spotlight, _ = _parts(client, world.frances)
+    assert "Every ask has an answer" not in spotlight
+    assert "Your ask is on the board." in spotlight
+
+
+def test_two_of_your_own_asks_are_counted_as_asks(client, world):
+    NeedFactory(community=world.community, requester=world.frances)
+    NeedFactory(community=world.community, requester=world.frances)
+    spotlight, _ = _parts(client, world.frances)
+    assert "Your asks are on the board." in spotlight
+
+
+def test_an_empty_board_still_says_nothing_is_waiting(client, world):
+    spotlight, _ = _parts(client, world.frances)
+    assert "Every ask has an answer right now." in spotlight
+
+
+def test_your_ask_with_a_neighbor_on_it_is_not_called_waiting(client, world):
+    need = NeedFactory(community=world.community, requester=world.frances)
+    MatchFactory(need=need, proposed_by=world.tomas, status="proposed")
+    spotlight, _ = _parts(client, world.frances)
+    assert "Every ask has an answer right now." in spotlight
+
+
+def test_a_neighbors_ask_comes_before_the_line_about_your_own(client, world):
+    NeedFactory(community=world.community, requester=world.frances)
+    NeedFactory(community=world.community, requester=world.nuala, title="A lift to Mass")
+    spotlight, _ = _parts(client, world.frances)
+    assert "A lift to Mass" in spotlight and "I can help" in spotlight
+    assert "on the board." not in spotlight
+
+
+def test_the_spotlight_refresh_tells_the_same_truth(client, world):
+    NeedFactory(community=world.community, requester=world.frances)
+    client.force_login(world.frances.user)
+    url = reverse("hub:spotlight", kwargs={"slug": world.community.slug})
+    assert "Your ask is on the board." in client.get(url, HTTP_HX_REQUEST="true").content.decode()
+
+
+def test_the_pulse_does_not_ask_you_to_help_yourself(client, world):
+    need = NeedFactory(community=world.community, requester=world.frances)
+    _, pulse = _parts(client, world.frances)
+    assert ">Help</a>" not in pulse
+    assert f"/needs/{need.pk}/" in pulse and ">View</a>" in pulse
+
+
+@pytest.mark.parametrize(
+    ("status", "link"), [("open", "Help"), ("matched", "View"), ("fulfilled", "View"), ("expired", "View")]
+)
+def test_the_pulse_offers_help_only_while_an_ask_is_open(client, world, status, link):
+    NeedFactory(community=world.community, requester=world.nuala, status=status)
+    _, pulse = _parts(client, world.frances)
+    assert f">{link}</a>" in pulse
+    assert (">Help</a>" in pulse) is (status == "open")
