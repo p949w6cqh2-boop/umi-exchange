@@ -39,6 +39,13 @@ class Match(models.Model):
         ("expired", "Expired"),
     ]
 
+    HELPER_CONTACT_CHOICES = [
+        ("any", "Email or phone"),
+        ("email", "Email"),
+        ("phone", "Phone"),
+        ("in_app", "Through a coordinator"),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     need = models.ForeignKey("needs.Need", on_delete=models.CASCADE, related_name="matches")
     offer = models.ForeignKey("offers.Offer", on_delete=models.SET_NULL, null=True, blank=True, related_name="matches")
@@ -55,6 +62,11 @@ class Match(models.Model):
     # (helper_said_yes); these record the yeses a coordinator-brokered match still needs.
     asker_yes_at = models.DateTimeField(null=True, blank=True)
     helper_yes_at = models.DateTimeField(null=True, blank=True)
+    # How the other person may reach a helper who volunteered with no offer posted; an offer carries
+    # its own contact_pref, so with one this stays empty. Nullable on purpose: empty means "only a
+    # name" (older matches, and every proposal from another community), and a release rolled back to
+    # code that does not know the column can still write a match.
+    helper_contact_pref = models.CharField(max_length=10, null=True, blank=True, choices=HELPER_CONTACT_CHOICES)
     custom = models.JSONField(default=dict, blank=True)
 
     class Meta:
@@ -237,7 +249,7 @@ class Match(models.Model):
             offering_pref = self.offer.contact_pref
         else:
             offering_member = self.proposed_by
-            offering_pref = "in_app"
+            offering_pref = self.helper_contact_pref or "in_app"
 
         is_requester = requester == requesting_member
         is_offerer = offering_member == requesting_member

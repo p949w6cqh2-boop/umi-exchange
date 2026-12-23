@@ -1,0 +1,21 @@
+{# For a neighbor with no offer that fits this ask (519). Pressing the button is their yes, so what the #}
+{# asker gets, when they get it, and what the board does not do are all said here, before the press. #}
+<form method="post" action="{% url 'match-propose' community.slug %}" class="umi-card p-5 sm:p-6">
+  {% csrf_token %}
+  <input type="hidden" name="need_id" value="{{ need.id }}">
+  <p class="text-base text-parish-ink/80">You can help without one.</p>
+  <fieldset class="mt-4">
+    <legend class="umi-label">How can {{ need.requester.display_name }} reach you?</legend>
+    <div class="space-y-2">
+      {% for value, label in contact_ways %}
+      <label class="flex items-center gap-3 min-h-[44px] cursor-pointer">
+        <input type="radio" name="contact_pref" value="{{ value }}" {% if forloop.first %}checked{% endif %} class="w-4 h-4 accent-[var(--umi-primary)]">
+        <span class="text-base text-parish-ink/80">{{ label }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <p class="text-sm text-parish-ink/70 mt-4">Pressing the button is your yes. {{ need.requester.display_name }} gets a notice with your name. They and the coordinators here see your answer above only if {{ need.requester.display_name }} says yes too.</p>
+  <p class="text-sm text-parish-ink/70 mt-3">{% include "components/_limits_line.html" %}</p>
+  <button type="submit" class="btn-primary mt-5">Offer to help</button>
+</form>
