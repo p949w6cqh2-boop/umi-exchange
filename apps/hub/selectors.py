@@ -127,6 +127,8 @@ def pulse_events(community, cap=PULSE_CAP, viewer=None):
                 "actor": need.requester.display_name,
                 "urgency": need.urgency,
                 "url": f"/c/{community.slug}/needs/{need.pk}/",
+                # "Help" is an invitation: only on an ask still open, and never on your own.
+                "can_help": need.status == "open" and (viewer is None or need.requester_id != viewer.pk),
             }
         )
     offers = (
@@ -237,6 +239,18 @@ def spotlight_need(member, cycle=0):
     if not count:
         return None
     return qs[cycle % count]
+
+
+def own_asks_waiting(member) -> int:
+    """How many of the member's own asks are open with nobody on them yet. The Spotlight leaves these
+    out, so when it comes up empty the page must not say that every ask has an answer."""
+    from apps.needs.models import Need
+
+    return (
+        Need.objects.filter(requester=member, status="open", moderation_hidden=False)
+        .exclude(matches__status__in=OPEN_MATCH_STATUSES)
+        .count()
+    )
 
 
 def season_impact(member) -> int:
