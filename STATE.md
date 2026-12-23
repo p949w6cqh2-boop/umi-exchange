@@ -2,7 +2,7 @@
 
 > Authoritative project snapshot. Paste this into a fresh chat (or share the
 > file) so an assistant compares against ground truth instead of guessing.
-> Reflects `main` @ `8c430c78` (merged 2026-12-15 EST).
+> Reflects `main` @ `59b2f48f` (merged 2026-12-22 EST).
 >
 > ⚠️ **Honest scope of this stamp.** The body is kept current **merge-by-merge by the PRs that
 > touch it**, and **a full line-by-line sweep against `main` was run on 2026-10-08**, the first
@@ -162,7 +162,8 @@
   unlock · claim). A printed **recovery code** for accounts with no email (shown once; a reissue
   kills the lost one and, since #218, takes the current password); a **coordinator-issued reset
   code** (15 minutes, audited, the member chooses their own password; since #218 refused for anyone
-  holding a non-member role in any community, and for staff); an **audited admin unlock** outside
+  holding a non-member role in any community, and for staff; since 2026-12-23 only in communities
+  where a superuser turned it on, `Community.resets_enabled`, off by default); an **audited admin unlock** outside
   Django `/admin/` (since #218 only a superuser unlocks a staff or superuser account);
   `manage.py purge_recovery_credentials`. Since #218 redeeming a reset or an unlock mints no paper
   code for an account with a proven email, and two-factor setup refuses re-enrolment on POST too.

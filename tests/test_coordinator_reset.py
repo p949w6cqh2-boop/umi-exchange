@@ -35,7 +35,7 @@ def _mail_and_no_throttle(settings):
 
 @pytest.fixture
 def parish():
-    return CommunityFactory()
+    return CommunityFactory(resets_enabled=True)
 
 
 def _post(member, username):

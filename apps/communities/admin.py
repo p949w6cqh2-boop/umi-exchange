@@ -5,8 +5,13 @@ from .models import Category, Community, Member
 
 @admin.register(Community)
 class CommunityAdmin(admin.ModelAdmin):
-    list_display = ["name", "slug", "join_code", "visibility", "is_active", "created_at"]
+    list_display = ["name", "slug", "join_code", "visibility", "resets_enabled", "is_active", "created_at"]
     prepopulated_fields = {"slug": ("name",)}
+
+    def get_readonly_fields(self, request, obj=None):
+        """A reset code opens a whole account, so only a superuser says which communities get them."""
+        fields = super().get_readonly_fields(request, obj)
+        return fields if request.user.is_superuser else (*fields, "resets_enabled")
 
 
 @admin.register(Member)
