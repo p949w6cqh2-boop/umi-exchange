@@ -282,12 +282,13 @@
 - Editorial noticeboard system (v2, replaced the v1 parish theme): stone paper `#F6F4EE`, ink,
   evergreen `#275D4C`, bronze accent; Newsreader (serif display) + Schibsted Grotesk (body);
   `umi-*` component tokens; per-community themes layer on top.
-- **Realistic pictures** (2026-12-23, founder's key): all 10 scenes are AI-made realistic
-  pictures (`carrying` and `exchange` by Z-Image-Turbo, the other eight by HiDream-I1-Dev), served
-  as static webp under `static/img/scenes/`; the illustration partials render an `<img>` with a
-  `data-scene` marker (scene tests assert those markers). No face is shown, and the footer says
-  they are made with AI. `tests/test_realistic_pictures.py` holds each file's size and shape and
-  that footer line. Trade-off accepted earlier and kept: per-community themes do not recolor them.
+- **Realistic pictures** (2026-12-23, founder's key): all 10 scenes are AI-made pictures that look
+  like photographs (Z-Image; ordinary places in plain light, asked for as phone photos), served as
+  static webp under `static/img/scenes/`; the illustration partials render an `<img>` with a
+  `data-scene` marker (scene tests assert those markers). No face is shown, the footer says
+  they are made with AI, and each file carries IPTC's standard AI label.
+  `tests/test_realistic_pictures.py` holds each file's size, shape and label, and that footer line.
+  Trade-off accepted earlier and kept: per-community themes do not recolor them.
   History: a hand-coded SVG suite (legibility redraw `2e7c4a3`), then two-colour block prints
   (merged `6fa350a`, 2026-07-14, founder's key).
 - **8-point grid** (everything divisible by 4); thumb-reach **bottom nav** on mobile

@@ -6,7 +6,8 @@
 ## Unreleased
 
 - **The pictures are realistic now, and the match page got some care.** The block prints are gone.
-  The new pictures are made with AI, nobody's face is in them, and the bottom of every page says so.
+  The new pictures look like ordinary phone photos of ordinary places. They are made with AI, nobody's
+  face is in them, and the bottom of every page says so. Each picture file says it too.
   The front page has its picture on a phone too. When you and a neighbor are connected, their
   details come right under "You're connected" and the picture comes after, so a phone shows them
   sooner. On a match's timeline the circles no longer sit on the words. On a computer, the picture at the top of

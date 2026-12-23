@@ -14,6 +14,8 @@ from apps.communities.identity import SCENE_SLUGS
 ROOT = Path(__file__).resolve().parents[1]
 SCENES = ROOT / "static/img/scenes"
 MADE_WITH_AI = "The pictures here are made with AI. The people in them are not real."
+# IPTC's own words, in a file, for "this picture was made by AI": search engines and photo tools read it.
+AI_LABEL = b"http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"
 
 
 def _webp_size(data):
@@ -42,6 +44,12 @@ def test_each_picture_has_the_shape_its_tag_says(slug):
 @pytest.mark.parametrize("slug", SCENE_SLUGS)
 def test_each_picture_is_light_enough_for_a_phone(slug):
     assert (SCENES / f"{slug}.webp").stat().st_size <= 400_000
+
+
+@pytest.mark.parametrize("slug", SCENE_SLUGS)
+def test_each_picture_file_carries_the_standard_ai_label(slug):
+    # The footer tells whoever reads the page. A file that is saved or shared leaves the page behind.
+    assert AI_LABEL in (SCENES / f"{slug}.webp").read_bytes()
 
 
 @pytest.mark.django_db
