@@ -2,7 +2,7 @@
 
 > Authoritative project snapshot. Paste this into a fresh chat (or share the
 > file) so an assistant compares against ground truth instead of guessing.
-> Reflects `main` @ `55622e21` (merged 2026-12-23 EST).
+> Reflects `main` @ `614141cc` (merged 2026-12-23 EST).
 >
 > ⚠️ **Honest scope of this stamp.** The body is kept current **merge-by-merge by the PRs that
 > touch it**, and **a full line-by-line sweep against `main` was run on 2026-10-08**, the first
@@ -282,13 +282,14 @@
 - Editorial noticeboard system (v2, replaced the v1 parish theme): stone paper `#F6F4EE`, ink,
   evergreen `#275D4C`, bronze accent; Newsreader (serif display) + Schibsted Grotesk (body);
   `umi-*` component tokens; per-community themes layer on top.
-- **Linocut print illustration suite** (merged `6fa350a`, 2026-07-14, founder's key): all 7
-  scenes are AI-generated two-colour block prints (Higgsfield z_image, locked Commons-palette
-  style spec), served as static webp under `static/img/scenes/`; the illustration partials
-  render an `<img>` with a `data-scene` marker (scene tests assert those markers). Trade-off
-  accepted with the key: prints are fixed-palette rasters — per-community themes no longer
-  recolor them. History: hand-coded SVG suite (legibility redraw `2e7c4a3`) replaced the same
-  day after the founder called for professional-grade art.
+- **Realistic pictures** (2026-12-23, founder's key): all 10 scenes are AI-made realistic
+  pictures (`carrying` and `exchange` by Z-Image-Turbo, the other eight by HiDream-I1-Dev), served
+  as static webp under `static/img/scenes/`; the illustration partials render an `<img>` with a
+  `data-scene` marker (scene tests assert those markers). No face is shown, and the footer says
+  they are made with AI. `tests/test_realistic_pictures.py` holds each file's size and shape and
+  that footer line. Trade-off accepted earlier and kept: per-community themes do not recolor them.
+  History: a hand-coded SVG suite (legibility redraw `2e7c4a3`), then two-colour block prints
+  (merged `6fa350a`, 2026-07-14, founder's key).
 - **8-point grid** (everything divisible by 4); thumb-reach **bottom nav** on mobile
   (Hub · Board · + Post · Alerts · You, 56px targets, safe-area).
 - No-JS-safe reveals (`.js`-gated, failsafe reveal-all); connect-moment ceremony; keyboard
@@ -593,7 +594,7 @@ overdue-follow-up digest (`apps/casework/tasks.py::register_schedule`, django-q)
   blanket-staging rule restated on its own reasoning (#125), dead ruff exclude dropped (#126), stale
   `hgit_sync.py` references retired (#127), this file refreshed to `a0441fd` (#129), backup.sh
   loud-fail + `.env` self-load + runbook §9 rewrite (#130), ethics box 2 closed with receipts (#131).
-- **Design/art:** The Commons system + 7-scene Higgsfield linocut print suite (fixed-palette webp);
+- **Design/art:** The Commons system + 10 realistic AI-made pictures (webp; block prints until 2026-12-23);
   spoken-copy + CarePortal-grammar passes recorded in the brain's `identity/voice.md`.
 - **Next manual/ops steps (founder):** ~~fix the UptimeRobot alert channel~~ ✅ **FIXED 2026-08-18 —
   the E-mail channel was switched OFF on the monitor; toggled on and re-tested.**

@@ -2,7 +2,7 @@
 
 patron (≤80) · welcome_lines (≤10 lines, each ≤140 — the hub greeting rotates
 through them by the day; the founder's call, 2026-07-17) · signin_blurb (≤300,
-the anon /p/ index) · scene_choices ({surface: slug} from the committed prints).
+the anon /p/ index) · scene_choices ({surface: slug} from the committed pictures).
 
 The wall has no second door: every fact renders auto-escaped in templates —
 never |safe, never concatenated into HTML. Unknown scene slugs are dropped at
@@ -15,7 +15,7 @@ MAX_BLURB = 300
 
 SCENE_SURFACES = ("hub", "landing")
 
-# Keyed by template stem in templates/illustrations/ — the 10 committed prints.
+# Keyed by template stem in templates/illustrations/ — the 10 committed pictures.
 SCENE_SLUGS = (
     "board",
     "carrying",
@@ -29,7 +29,7 @@ SCENE_SLUGS = (
     "well",
 )
 
-# What the settings menus show: each print's own title, never its file stem. The first
+# What the settings menus show: each picture's own title, never its file stem. The first
 # coordinator read "one_place" in the menu as the page being broken (2026-10-02).
 SCENE_LABELS = {
     "board": "The notice board",
@@ -102,7 +102,7 @@ def welcome_line_for_today(community, today=None):
 
 
 def scene_template(community, surface, default=None):
-    """Template path for a surface's chosen print, falling back silently to
+    """Template path for a surface's chosen picture, falling back silently to
     `default` (resolve_theme posture — an unknown or absent choice never errors)."""
     chosen = ((getattr(community, "settings", None) or {}).get("scene_choices") or {}).get(surface)
     slug = chosen if chosen in SCENE_SLUGS else default
