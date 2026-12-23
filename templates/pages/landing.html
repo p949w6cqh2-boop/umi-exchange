@@ -13,8 +13,7 @@
       <span class="umi-eyebrow">A commons for every parish</span>
       <h1 class="umi-masthead mt-6">Need a hand?<br>Lend one.</h1>
       <p class="umi-measure text-lg text-parish-ink/70 mt-6" style="max-width:34ch">
-        A quiet notice-board where neighbors ask, neighbors answer, and a
-        coordinator makes the introduction.
+        A quiet notice-board where neighbors ask and neighbors answer.
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-5">
         <a href="{% if user.is_authenticated %}{% url 'community-join' %}{% else %}{% url 'register' %}{% endif %}" class="btn-primary text-base !px-7">
@@ -83,9 +82,9 @@
     </div>
     <div class="md:col-span-4 md:mt-14">
       <span class="font-serif text-[3.25rem] leading-none text-parish-ink/15 tabular">02</span>
-      <h3 class="font-serif text-2xl font-semibold mt-3">A person matches it</h3>
-      <p class="text-parish-ink/65 mt-2 umi-measure">A coordinator you know pairs asks with
-        offers. No algorithm decides who deserves help.</p>
+      <h3 class="font-serif text-2xl font-semibold mt-3">A neighbor answers</h3>
+      <p class="text-parish-ink/65 mt-2 umi-measure">A neighbor offers to help, or a coordinator
+        pairs an ask with an offer. No algorithm decides who deserves help.</p>
     </div>
     <div class="md:col-span-4 md:mt-28">
       <span class="font-serif text-[3.25rem] leading-none text-parish-ink/15 tabular">03</span>
