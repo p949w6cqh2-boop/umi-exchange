@@ -252,6 +252,7 @@ def leave_community(member, *, request=None):
     audited counts. Raises LastAdminError, changing nothing, for the community's last admin.
     """
     from apps.communities.models import LastAdminError, Member, lock_admin_seats
+    from apps.matches.endings import tell_it_closed_early
     from apps.needs.models import Need
     from apps.notifications.adapter import NotificationAdapter
     from apps.offers.models import Offer
@@ -285,10 +286,14 @@ def leave_community(member, *, request=None):
     slug = member.community.slug
     for match in cancelled:
         for other in {match.need.requester, match.helper_member} - {member}:
+            title = f"Match on '{match.need.title}' was cancelled"
+            if match.accepted_at is None:
+                tell_it_closed_early(match, other, title, "This one won't go ahead.")
+                continue
             NotificationAdapter.send(
                 other.user,
                 "match_cancelled",
-                f"Match on '{match.need.title}' was cancelled",
+                title,
                 "Open the match to see where things stand.",
                 link=f"/c/{slug}/matches/{match.id}/",
             )

@@ -6,9 +6,9 @@
 
   {# Match header #}
   <div class="umi-card mt-4">
-    <p class="text-sm text-parish-ink/70">Need: <a href="{% url 'need-detail' community.slug match.need.id %}" class="text-umi-primary hover:text-umi-primary-hover font-medium">{{ match.need.title }}</a></p>
+    <p class="text-sm text-parish-ink/70">Need: {% if need_opens %}<a href="{% url 'need-detail' community.slug match.need.id %}" class="text-umi-primary hover:text-umi-primary-hover font-medium">{{ match.need.title }}</a>{% else %}<span class="font-medium text-parish-ink">{{ match.need.title }}</span>{% endif %}</p>
     {% if match.offer %}
-    <p class="text-sm text-parish-ink/70 mt-1">Offer: <a href="{% url 'offer-detail' community.slug match.offer.id %}" class="text-umi-primary hover:text-umi-primary-hover font-medium">{{ match.offer.title }}</a></p>
+    <p class="text-sm text-parish-ink/70 mt-1">Offer: {% if offer_opens %}<a href="{% url 'offer-detail' community.slug match.offer.id %}" class="text-umi-primary hover:text-umi-primary-hover font-medium">{{ match.offer.title }}</a>{% else %}<span class="font-medium text-parish-ink">{{ match.offer.title }}</span>{% endif %}</p>
     {% elif federated_offer %}
     <p class="text-sm text-parish-ink/70 mt-1">Offer from {{ federated_offer.source }}: <span class="font-medium text-parish-ink">{{ federated_offer.title }}</span>{% if federated_offer.category %} &middot; {{ federated_offer.category }}{% endif %}</p>
     {% endif %}
@@ -74,9 +74,10 @@
           {# Chosen by the rule that does the revealing (Match.what_a_yes_shares), so it holds in this match. #}
           <p class="text-base text-parish-ink/70 mt-2">
             {% if promise.mine == "details" %}{{ other_party.display_name }} sees your contact details once you have both said yes. Coordinators can already see them.
+            {% elif promise.mine == "held" and nobody_to_carry %}{{ other_party.display_name }} will see only your name until this community has vouched for them in person.
             {% elif promise.mine == "held" %}{{ other_party.display_name }} will see only your name for now. Coordinators can already see your contact details, and one of them can put the two of you in touch.
-            {% elif promise.mine == "coordinators" %}{{ other_party.display_name }} will see only your name. Coordinators can see your contact details, and one of them arranges this with you both.
-            {% else %}You haven't shared a phone or email, so {{ other_party.display_name }} will see only your name. A coordinator can put the two of you in touch.
+            {% elif promise.mine == "coordinators" %}{{ other_party.display_name }} will see only your name.{% if not nobody_to_carry %} Coordinators can see your contact details, and one of them arranges this with you both.{% endif %}
+            {% else %}You haven't shared a phone or email, so {{ other_party.display_name }} will see only your name.{% if not nobody_to_carry %} A coordinator can put the two of you in touch.{% endif %}
             {% endif %}
           </p>
           {% if promise.theirs %}

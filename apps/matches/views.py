@@ -3,15 +3,13 @@ Match views: propose, detail, accept/fulfill/cancel.
 Implements self-matching prevention (Section 8.6) and race condition handling (Section 8.7).
 """
 
-import json
-
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.views import View
@@ -36,31 +34,18 @@ from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
 from apps.offers.models import Offer
 
+from .endings import tell_it_closed_early
 from .models import Match, OfferAsk
+from .refusals import refused
 from .waiting import ASKER, TOLD_COLUMN, matches_to_carry, still_answerable
 
 
 def _reject(request, slug, pk, message, status, *, back="need-detail"):
-    """Refuse and say why: an HTMX toast when applicable, otherwise a page with a way back, carrying
-    the status code either way (400/403/404/409). The message is plain text: the page escapes it, and
-    so does a toast. `back` names the page `pk` belongs to; None when this person may not open it (a
-    taken-down ask, a block), so the way out is never a dead end."""
-    if getattr(request, "htmx", False):
-        return HttpResponse(
-            status=status,
-            headers={"HX-Trigger": json.dumps({"showToast": {"message": message, "type": "error"}})},
-        )
-    return render(
-        request,
-        "matches/refused.html",
-        {
-            "slug": slug,
-            "message": message,
-            "back_url": reverse(back, kwargs={"slug": slug, "pk": pk}) if back else None,
-            "back_text": "Back to the match" if back == "match-detail" else "Back to the ask",
-        },
-        status=status,
-    )
+    """Refuse a step and say why (refusals.refused), with a way back. `back` names the page `pk` belongs to;
+    None when this person may not open it (a taken-down ask, a block), so the way out is never a dead end."""
+    words = "Back to the match" if back == "match-detail" else "Back to the ask"
+    links = [(reverse(back, kwargs={"slug": slug, "pk": pk}), words)] if back else []
+    return refused(request, slug, message, status, links=links)
 
 
 class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
@@ -343,6 +328,11 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
         # What the accept box may promise, from the rule that will do the revealing.
         if match.status == "proposed" and ctx["is_participant"]:
             ctx["promise"] = match.what_a_yes_shares(member)
+        # Nobody besides the two of them coordinates here, so the page doesn't point them to a coordinator.
+        ctx["nobody_to_carry"] = ctx["is_participant"] and not match.coordinators_besides_the_two().exists()
+        # A post this person can't open any more is named, never linked: the link ended on "not found".
+        ctx["need_opens"] = match.need.readable_by(member)
+        ctx["offer_opens"] = match.offer is not None and match.offer.readable_by(member)
 
         # Contact revelation (Protocol Section 8.2)
         ctx["contact_info"] = match.get_contact_info_for(member)
@@ -611,9 +601,12 @@ class MatchUpdateView(LoginRequiredMixin, View):
                 recipients.append(match.offer.offerer)
             elif match.offer is None and match.proposed_by_id != member.id:
                 recipients.append(match.proposed_by)
+            # It said a coordinator "will help you get in touch", and there may be none, or none who was told.
+            others_here = match.coordinators_besides_the_two()
+            a_coordinator_can = "A coordinator can pass a message along. " if others_here.exists() else ""
             for other in recipients:
                 body = (
-                    "A coordinator will help you get in touch. Open the match page to see where things stand."
+                    f"You'll see only their name for now. {a_coordinator_can}Open the match to see where things stand."
                     if other in only_a_name
                     else "Contact info has been shared — open the match page to see it."
                 )
@@ -631,11 +624,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
                 for participant in (need.requester, match.helper_member):
                     if participant is not None:
                         leave_out |= {participant.pk} | blocked_member_ids(participant)
-                for coordinator in (
-                    Member.objects.filter(community=community, is_active=True, role__in=("coordinator", "admin"))
-                    .exclude(pk__in=leave_out)
-                    .select_related("user")
-                ):
+                for coordinator in others_here.exclude(pk__in=leave_out).select_related("user"):
                     NotificationAdapter.send(
                         coordinator.user,
                         "match_accepted",
@@ -668,6 +657,9 @@ class MatchUpdateView(LoginRequiredMixin, View):
                 ),
             }[new_status]
             for other in {need.requester, match.helper_member} - {member}:
+                if new_status == "cancelled" and match.accepted_at is None:
+                    tell_it_closed_early(match, other, title.format(need.title), "This one won't go ahead.")
+                    continue
                 NotificationAdapter.send(
                     other.user, kind, title.format(need.title), body, link=f"/c/{slug}/matches/{match.id}/"
                 )

@@ -1,7 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -12,6 +11,7 @@ from apps.audit.services import emit
 from apps.common.twice import save_once
 from apps.communities.contact_choices import contact_choices, shares_only_a_name
 from apps.communities.models import Community, Member
+from apps.matches.refusals import refuse_while_matched
 from apps.moderation.services import flag_listed_words, is_blocked_between, keep_copies, review_note
 from apps.needs.models import Need
 from apps.tags.badges import verified_badges_for
@@ -74,15 +74,8 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
         viewer = Member.objects.filter(user=self.request.user, community=obj.community, is_active=True).first()
         if viewer is None:
             raise Http404("You are not a member of this community.")
-        if obj.moderation_hidden and not viewer.is_coordinator:
+        if not obj.readable_by(viewer):
             raise Http404("This post is no longer available.")
-        # Coordinators keep oversight through a block (the founder's call, 2026-10-13, L1).
-        if not viewer.is_coordinator and is_blocked_between(viewer, obj.offerer):
-            raise Http404("This post is no longer available.")
-        # Taken down by its owner and kept for its matches, as a closed ask is (NeedDetailView).
-        if obj.status == "withdrawn" and not (viewer.is_coordinator or viewer == obj.offerer):
-            if not obj.matches.filter(need__requester=viewer, accepted_at__isnull=False).exists():
-                raise Http404("This post is no longer available.")
         return obj
 
     def get_context_data(self, **kwargs):
@@ -192,12 +185,9 @@ class OfferDeleteView(LoginRequiredMixin, DeleteView):
         # Block deletion while a Match is live (proposed/accepted): deleting the
         # offer nulls the Match's offer (SET_NULL) and strands the counterpart
         # Need in "matched" forever. Cancel the match first.
-        if self.object.matches.filter(status__in=("proposed", "accepted")).exists():
-            return HttpResponse(
-                "This offer has an active match. Cancel the match before deleting it.",
-                status=409,
-                content_type="text/plain",
-            )
+        refusal = refuse_while_matched(self.request, self.object)
+        if refusal is not None:
+            return refusal
         if self.object.matches.exists():
             # Its matches are history: deleting nulled their offer (SET_NULL), and a brokered match
             # then named the coordinator as the helper (2026-10 bug hunt, L33). Keep it and take it

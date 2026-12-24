@@ -174,14 +174,12 @@ class Match(models.Model):
             if old_status == "accepted":
                 self._reopen_need(now)
                 if self.offer:
-                    self.offer.status = "active"
-                    self.offer.save(update_fields=["status", "updated_at"])
+                    self.offer.reopen()
 
         elif new_status == "unfulfilled":
             self._reopen_need(now)
             if self.offer:
-                self.offer.status = "active"
-                self.offer.save(update_fields=["status", "updated_at"])
+                self.offer.reopen()
 
         self.save()
 
@@ -344,6 +342,23 @@ class Match(models.Model):
         primary = dict(parties[0])
         primary["parties"] = parties
         return primary
+
+    def coordinators_besides_the_two(self):
+        """The coordinators here who aren't in this match, so one of them could carry a message.
+
+        What the two of them read depends on whether there is one, and never on a block. A coordinator who
+        shares a block with either is not asked (MatchUpdateView leaves them out), and words that changed with
+        that would tell somebody about it.
+        """
+        from apps.communities.models import Member
+
+        two = [person.pk for person in (self.need.requester, self.helper_member) if person is not None]
+        return Member.objects.filter(
+            community_id=self.need.community_id,
+            is_active=True,
+            user__is_active=True,
+            role__in=("coordinator", "admin"),
+        ).exclude(pk__in=two)
 
     def participants_seeing_only_a_name(self):
         """The participants whose §8.2 reveal is a bare name: no email, no phone, not left.

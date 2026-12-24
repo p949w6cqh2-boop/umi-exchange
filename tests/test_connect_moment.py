@@ -35,6 +35,7 @@ def accepted_match():
     community = CommunityFactory()
     requester = MemberFactory(community=community, role="member")
     helper = MemberFactory(community=community, role="member")
+    MemberFactory(community=community, role="coordinator")  # somebody who could carry a message
     need = NeedFactory(
         community=community,
         requester=requester,
