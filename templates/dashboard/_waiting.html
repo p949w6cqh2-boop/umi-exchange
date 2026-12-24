@@ -1,0 +1,22 @@
+{% comment %}Neighbors who have a match to answer and whom no email of ours reaches (apps/matches/waiting.py,
+   option 586). It sits outside #dashboard-content, so changing the period leaves it alone. Names and
+   asks only: never a phone or an email, and never why we can't write to someone.{% endcomment %}
+<section id="waiting" class="umi-card scroll-mt-24 mb-6" aria-labelledby="waiting-h">
+  <h2 id="waiting-h" class="umi-h2">Waiting to hear</h2>
+  {% if waiting.to_tell or waiting.told %}
+  <p class="mt-1 text-base text-parish-ink/80 umi-measure">These neighbors have a match to answer, and no email from us reaches them. When you see one of them, tell them in private, and ask them to sign in. Only they can say yes.</p>
+  {% endif %}
+  {% if waiting.to_tell %}
+  <ul class="mt-4">
+    {% for row in waiting.to_tell %}{% include "dashboard/_waiting_row.html" %}{% endfor %}
+  </ul>
+  {% else %}
+  <p class="mt-2 text-base text-parish-ink/80">Nobody on your list right now.</p>
+  {% endif %}
+  {% if waiting.told %}
+  <h3 class="mt-6 mb-2 text-sm font-semibold text-parish-ink/70 uppercase tracking-wider">Told, still waiting</h3>
+  <ul>
+    {% for row in waiting.told %}{% include "dashboard/_waiting_row.html" %}{% endfor %}
+  </ul>
+  {% endif %}
+</section>

@@ -1,0 +1,16 @@
+<li class="flex flex-col gap-3 border-t border-[var(--umi-border)] py-4 sm:flex-row sm:items-center sm:justify-between">
+  <div class="min-w-0">
+    <p class="font-medium text-parish-ink">{{ row.member.display_name }}</p>
+    <p class="mt-0.5 text-sm text-parish-ink/80">{% if row.helper_came_forward %}{{ row.match.helper_member.display_name }} offered to help with{% else %}A coordinator matched {{ row.match.helper_member.display_name }}'s offer with {{ row.match.need.requester.display_name }}'s ask,{% endif %}
+      <a href="{% url 'match-detail' community.slug row.match.id %}" class="underline decoration-1 underline-offset-2">{{ row.match.need.title }}</a>, {{ row.match.proposed_at|timesince }} ago.</p>
+  </div>
+  {% if row.told_at %}
+  <p class="shrink-0 text-sm text-parish-ink/70">Told {{ row.told_at|date:"M j" }}</p>
+  {% else %}
+  <form method="post" action="{% url 'match-told' community.slug row.match.id %}" class="sm:shrink-0">
+    {% csrf_token %}
+    <input type="hidden" name="who" value="{{ row.who }}">
+    <button type="submit" class="btn-secondary text-sm">I told {{ row.member.display_name }}</button>
+  </form>
+  {% endif %}
+</li>

@@ -5,6 +5,7 @@ from django.views.generic import TemplateView
 
 from apps.communities.models import Community, Member
 from apps.hub import selectors
+from apps.matches.waiting import waiting_on_a_yes
 
 
 class HubResolverView(LoginRequiredMixin, View):
@@ -72,6 +73,8 @@ class HubView(LoginRequiredMixin, TemplateView):
         ctx["first_steps"] = selectors.first_steps(self.member)
         ctx["cycle"] = 0
         ctx["season_impact"] = selectors.season_impact(self.member)
+        if self.member.is_coordinator:
+            ctx["neighbors_waiting"] = waiting_on_a_yes(self.member).neighbors_to_tell
         ctx["week_stats"] = selectors.week_stats(self.community)
         # §I nav anchor + §J identity: the hub wears the community's own facts.
         from apps.communities.identity import scene_template, welcome_line_for_today
