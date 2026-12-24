@@ -75,6 +75,45 @@ def test_a_single_fresh_link_still_confirms(no_email_user):
     assert no_email_user.email_confirmed_at is not None
 
 
+@pytest.mark.parametrize("signed_in", [False, True])
+def test_a_link_opened_twice_says_the_same_thing_twice(no_email_user, signed_in):
+    """A second tap, or a mail app that opens the link first to check it. It said "invalid or has
+    expired" to someone whose email had just been confirmed."""
+    link = reverse("account-confirm-email", args=[make_add_email_token(no_email_user, "Rosa@example.org")])
+    seen = []
+    for _ in range(2):
+        browser = Client()
+        if signed_in:
+            browser.force_login(no_email_user)
+        answer = browser.get(link)
+        page = browser.get(answer.url, follow=True).content.decode()
+        no_email_user.refresh_from_db()
+        seen.append((answer.url, "Your email is confirmed." in page, "invalid or has expired" in page))
+        when = no_email_user.email_confirmed_at
+    assert seen[0] == seen[1] and seen[0][1:] == (True, False)
+    assert no_email_user.deliverable_email == "Rosa@example.org"
+    assert when == User.objects.get(pk=no_email_user.pk).email_confirmed_at
+
+
+def test_a_used_link_is_still_refused_once_the_address_has_changed(no_email_user):
+    first = make_add_email_token(no_email_user, "old@example.org")
+    _confirm(first)
+    no_email_user.refresh_from_db()
+    _confirm(make_add_email_token(no_email_user, "new@example.org"))
+    browser = Client()
+    page = browser.get(browser.get(reverse("account-confirm-email", args=[first])).url).content.decode()
+    assert "invalid or has expired" in page and "Your email is confirmed" not in page
+
+
+def test_a_second_tap_writes_nothing(no_email_user):
+    token = make_add_email_token(no_email_user, "rosa@example.org")
+    _confirm(token)
+    before = User.objects.filter(pk=no_email_user.pk).values().get()
+    mail.outbox.clear()
+    _confirm(token)
+    assert User.objects.filter(pk=no_email_user.pk).values().get() == before and mail.outbox == []
+
+
 # ── 2. Email changes are limited, and a mail failure never shows ──
 
 
