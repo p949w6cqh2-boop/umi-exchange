@@ -16,7 +16,9 @@ from .models import Offer
 
 
 def expire_stale_offers():
-    """Expire active offers past their date, then their proposals still waiting on an answer."""
+    """Expire active offers past their date, then their proposals still waiting on an answer. Whoever each
+    of those was waiting for is told too: they had been asked to say yes or no to it."""
+    from apps.matches.endings import tell_it_closed_early
     from apps.matches.models import Match
     from apps.needs.models import Need
 
@@ -34,6 +36,7 @@ def expire_stale_offers():
             emit("offer.updated", offer, details={"status": ["active", "expired"]})
         # Each proposal in its own transaction, Need then Match: the lock order every match write
         # takes. A proposal accepted a moment ago is no longer "proposed", so it is left as it is.
+        closed = []
         for match_id, need_id in offer.matches.filter(status="proposed").order_by("pk").values_list("pk", "need_id"):
             with transaction.atomic():
                 Need.objects.select_for_update().filter(pk=need_id).first()
@@ -45,6 +48,7 @@ def expire_stale_offers():
                 except ValidationError:  # TransitionConflict subclasses it: the match moved meanwhile
                     continue
                 emit("match.expired", match, details={"reason": "offer_expired"})
+                closed.append(match)
         if offer.offerer.is_active:  # not someone who left: the link would 404 for them
             NotificationAdapter.send(
                 offer.offerer.user,
@@ -52,6 +56,14 @@ def expire_stale_offers():
                 f'Your offer "{offer.title}" has expired.',
                 "You can post it again if you can still help.",
                 link=f"/c/{offer.community.slug}/offers/{offer.pk}/",
+            )
+        for match in closed:
+            tell_it_closed_early(
+                match,
+                match.need.requester,
+                f"An offer on '{match.need.title}' has run out",
+                "It ran out before you both said yes.",
+                kind="match_expired",
             )
         count += 1
     return f"Expired {count} offers"

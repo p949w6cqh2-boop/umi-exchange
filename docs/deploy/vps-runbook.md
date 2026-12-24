@@ -473,23 +473,69 @@ The three problems this section was written for are all fixed in the committed f
 **Just confirm it:**
 
 ```bash
-head -11 docker/Caddyfile.prod | tail -1
+grep -E '^[a-z].* \{$' docker/Caddyfile.prod
 ```
 
-Expect the site block naming both hostnames:
+Expect both names, each with its own block (`www` forwards to the other):
 
 ```
-reciprocalaid.network, www.reciprocalaid.network {
+www.reciprocalaid.network {
+reciprocalaid.network {
 ```
 
-⚠️ **If you are deploying a DIFFERENT domain**, this is the one line to change — edit that site
-block to your own apex and `www`, and change nothing else. The `header_up X-Real-IP {remote_host}`
+⚠️ **If you are deploying a DIFFERENT domain**, put your own name in both blocks and in the `redir`
+line between them, and change nothing else. The `header_up X-Real-IP {remote_host}`
 line is load-bearing for Django's audit-log IP hashing and rate limiting; leave it exactly as is.
 
 🔴 **Whatever hostnames appear here must also appear in `ALLOWED_HOSTS` in `.env`.** Caddy will
 happily serve a name Django then rejects with **400 Bad Request** — that exact mismatch took the
 site down for several minutes during the 2026-09-11 rebuild, because `www` was in the Caddyfile
 and not in `ALLOWED_HOSTS`.
+
+### What the log keeps, and what it leaves out
+
+The web server's log says which page was asked for, when, how long it took and how it went. It leaves
+out the visitor's address, their browser, the page they came from, whatever follows a `?`, and the
+private part of a link we mail. The rules are `(no_visitors)` at the top of `docker/Caddyfile.prod`, and
+`config/logs.py` does the same for the app's own log. The privacy page promises this, so keep them.
+
+PostgreSQL keeps a log too, and left alone it copies a refused save into it whole. Each `migrate` tells it to
+write down the reason only (`apps/audit/database_log.py`), and says so if it may not. To check:
+
+```bash
+docker exec docker-db-1 psql -U umi -d umi_exchange -tAc 'show log_error_verbosity'   # terse
+```
+
+When a visit fails, this log shows only its status, because the reason can hold an address. `502` means
+the app did not answer: `docker compose -f docker/docker-compose.prod.yml logs app --tail 100` says why.
+
+### Loading a change while the server runs
+
+`git pull` replaces the file on disk, but the running container keeps the old one until it restarts.
+Load the new one through standard input, from `/opt/umi-exchange`:
+
+```bash
+docker exec -i docker-caddy-1 caddy reload --config - --adapter caddyfile < docker/Caddyfile.prod
+```
+
+Nobody is cut off, and a file with a mistake in it is refused while the old settings keep running
+(rehearsed on Caddy 2.11.4, 2026-12-24). Check it by what it does. Open the site once, then:
+
+```bash
+docker logs --since 2m docker-caddy-1 2>&1 | grep -c 'handled request'   # above 0: visits are logged
+docker logs --since 2m docker-caddy-1 2>&1 | grep -c 'remote_ip'         # 0: nobody's address is
+```
+
+🔴 **A new size limit** (`x-log-limit` in `docker/docker-compose.prod.yml`) needs the container made
+again. That **deletes the log it has kept so far, for good**, and takes the site down for a few seconds,
+so load the file as above first: a mistake in it is refused there, and would keep the site down here.
+
+```bash
+docker compose --env-file .env -f docker/docker-compose.prod.yml up -d --no-deps --force-recreate caddy
+```
+
+Every deploy makes the app's and the worker's containers again, so those two pick the limit up by
+themselves.
 
 ---
 

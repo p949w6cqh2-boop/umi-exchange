@@ -64,7 +64,36 @@ class Offer(models.Model):
     def get_absolute_url(self):
         return f"/c/{self.community.slug}/offers/{self.id}/"
 
+    def readable_by(self, member):
+        """Whether this offer's page opens for an active member of its community (Need.readable_by)."""
+        from apps.moderation.services import is_blocked_between
+
+        # Coordinators keep oversight through a hidden post and through a block (the founder's call,
+        # 2026-10-13, bug hunt L1).
+        if member.is_coordinator:
+            return True
+        if self.moderation_hidden or is_blocked_between(member, self.offerer):
+            return False
+        # Taken down by its owner and kept for its matches, as a closed ask is.
+        if self.status == "withdrawn" and member != self.offerer:
+            return self.matches.filter(need__requester=member, accepted_at__isnull=False).exists()
+        return True
+
+    LASTS_DAYS = 90
+
+    def reopen(self):
+        """Back on the board after its match fell through. An offer whose date passed while it was matched
+        gets a fresh window, as an ask does: with its old date the hourly sweep expired it straight away, and
+        every other match waiting on it with it (key 608)."""
+        now = timezone.now()
+        self.status = "active"
+        fields = ["status", "updated_at"]
+        if self.expires_at <= now:
+            self.expires_at = now + timezone.timedelta(days=self.LASTS_DAYS)
+            fields.append("expires_at")
+        self.save(update_fields=fields)
+
     def save(self, *args, **kwargs):
         if not self.expires_at:
-            self.expires_at = timezone.now() + timezone.timedelta(days=90)
+            self.expires_at = timezone.now() + timezone.timedelta(days=self.LASTS_DAYS)
         super().save(*args, **kwargs)

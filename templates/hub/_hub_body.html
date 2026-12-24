@@ -108,7 +108,7 @@
           <ul class="space-y-2">
             {% for match in open_matches %}
               <li class="flex items-center justify-between gap-2 text-[15px]">
-                <a href="{{ match.need.get_absolute_url }}" class="truncate hover:text-umi-primary font-medium">{{ match.need.title }}</a>
+                <a href="{% url 'match-detail' community.slug match.id %}" class="truncate hover:text-umi-primary font-medium">{{ match.need.title }}</a>
                 <span class="umi-pill shrink-0">{{ match.get_status_display }}</span>
               </li>
             {% endfor %}

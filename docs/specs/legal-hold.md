@@ -23,7 +23,7 @@ covers, so a sweep stays one query and held records are simply never selected.
 | `case` | one `CaseFile`: its narrative, notes, follow-ups, handoffs |
 | `person` | every case whose `subject_person` is them |
 | `need` | one `Need`'s on-behalf name |
-| `community` | every case and need in that community |
+| `community` | every case and need in that community, and what a deleted post had said while a report on it was open (2026-12-24) |
 | `all` | every automated deletion in the codebase stops |
 
 | Deletion path | Under a scoped hold | Under `all` |
@@ -31,6 +31,7 @@ covers, so a sweep stays one query and held records are simply never selected.
 | `shred_aged_cases` (7-year retention) | skips held cases | stops |
 | `discard_stale_drafts` | skips drafts in held cases | stops |
 | `shred_aged_need_pii` (1-year retention) | skips held needs | stops |
+| closing a report on a post its owner deleted, which lets go of the copy of its words (2026-12-24) | keeps the copy; the daily job lets go of it once the hold ends | the same |
 | `shred_on_behalf` (manual erasure) | **refuses** a held need | refuses |
 | `shred_person` (manual erasure, 2026-10-13) | **refuses** a held person: their own hold, their community's, or a hold on any case about them | refuses |
 | the 7-year sweep's subject step (2026-10-13) | keeps a held person's identity | stops |

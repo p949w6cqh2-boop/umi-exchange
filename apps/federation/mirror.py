@@ -260,8 +260,11 @@ def _apply_mirror_state(fmatch, new_status, contact=None, *, include_contact=Tru
         fmatch.contact_expires_at = timezone.now() + timezone.timedelta(hours=outbox.CONTACT_GRACE_HOURS)
         fmatch.save(update_fields=["mirror_status", "contact_expires_at"])
         if offer is not None and offer.status == "matched" and not _offer_held_elsewhere(fmatch, offer):
-            offer.status = "fulfilled" if new_status == "fulfilled" else "active"
-            offer.save(update_fields=["status", "updated_at"])
+            if new_status == "fulfilled":
+                offer.status = "fulfilled"
+                offer.save(update_fields=["status", "updated_at"])
+            else:
+                offer.reopen()
     return result
 
 

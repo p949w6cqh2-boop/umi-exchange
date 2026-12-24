@@ -146,6 +146,10 @@ cd /opt/umi-exchange             # the compose lines below read ./.env; from /ro
 docker exec docker-app-1 python manage.py migrate --noinput
 docker exec docker-app-1 python manage.py collectstatic --noinput
 
+# 6b. ONLY when this deploy changed docker/Caddyfile.prod. The running web server keeps its old
+#     settings until they are loaded; docs/deploy/vps-runbook.md §5 says how to check that they were.
+docker exec -i docker-caddy-1 caddy reload --config - --adapter caddyfile < docker/Caddyfile.prod
+
 # 7. Verify — and make one check prove NEW code is running.
 #    On 2026-07-27 a deploy reported perfectly healthy while running the OLD tree:
 #    the pull step hadn't run, and `ps app` said healthy and the site returned 200

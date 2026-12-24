@@ -1,3 +1,33 @@
+# What every line this server writes leaves out: who it was, and the private part of a link.
+(no_visitors) {
+    format filter {
+        wrap console
+        fields {
+            request>remote_ip delete
+            request>remote_port delete
+            request>client_ip delete
+            request>headers delete
+            request>tls delete
+            resp_headers delete
+            remote_addr delete
+            user_agent delete
+            request>uri regexp "^(/auth/(?:verify|email/confirm|password/reset)/).+$|\?.*$" "$1(cut)"
+            error regexp "\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?|\[[^\]\s]+\]:\d+" "(cut)"
+        }
+    }
+}
+
+{
+    log {
+        output stdout
+        import no_visitors
+        # When someone loses signal halfway through sending, the reason names their address in its own
+        # words, where the rules above do not reach. That line is dropped. The visit still has a line,
+        # with its status.
+        exclude http.log.error
+    }
+}
+
 # Replace with your domain
 :80 {
     # header_up X-Real-IP {remote_host}: Caddy REPLACES this header on every

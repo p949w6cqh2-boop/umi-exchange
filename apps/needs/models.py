@@ -66,6 +66,24 @@ class Need(models.Model):
     def get_absolute_url(self):
         return f"/c/{self.community.slug}/needs/{self.id}/"
 
+    def readable_by(self, member):
+        """Whether this ask's page opens for an active member of its community. The page asks, and so does
+        whatever links to it, so nobody is handed a link that would turn them away."""
+        from apps.moderation.services import is_blocked_between
+
+        # Coordinators keep oversight through a hidden post and through a block (the founder's call,
+        # 2026-10-13, bug hunt L1). The pair is still never matched.
+        if member.is_coordinator:
+            return True
+        if self.moderation_hidden or is_blocked_between(member, self.requester):
+            return False
+        # Taken down by its owner, and kept only because two neighbors were connected through it: it
+        # opens for the people it connected, and for nobody else.
+        if self.status == "closed" and member != self.requester:
+            connected = self.matches.filter(accepted_at__isnull=False)
+            return connected.filter(models.Q(proposed_by=member) | models.Q(offer__offerer=member)).exists()
+        return True
+
     @property
     def on_behalf_of_name(self) -> str | None:
         """Plaintext accessor — the ONLY way code should read/write this.

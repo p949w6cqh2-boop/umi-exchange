@@ -34,12 +34,23 @@ x-app-environment: &app-environment
   - AUDIT_DB_APP_ROLE=${APP_DB_USER:-umi}
   - REDIS_URL=redis://redis:6379/0
 
+# Docker keeps a container's log for good unless it is told how much to keep. These three keep the
+# newest 30 MB each (2026-12-24).
+# ⚠️ db and redis are left out on purpose: a change to either block makes the next deploy recreate that
+# container, so it needs a time of its own.
+x-log-limit: &log-limit
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   app:
     image: umi-exchange:local  # built on the droplet: docker build -t umi-exchange:local -f docker/Dockerfile .
     restart: unless-stopped
     env_file: ../.env
     environment: *app-environment
+    logging: *log-limit
     depends_on:
       db:
         condition: service_healthy
@@ -96,6 +107,7 @@ services:
     command: ["python", "manage.py", "qcluster"]
     env_file: ../.env
     environment: *app-environment
+    logging: *log-limit
     depends_on:
       db:
         condition: service_healthy
@@ -143,6 +155,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *log-limit
     ports:
       - "80:80"
       - "443:443"

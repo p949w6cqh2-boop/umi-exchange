@@ -11,6 +11,13 @@ import uuid
 from django.db import models
 
 
+class FlagQuerySet(models.QuerySet):
+    def readable_by(self, member):
+        """The reports `member` may read as a coordinator: their community's, but none about themself
+        (founder's key 598). Every page and button that touches a report starts here."""
+        return self.filter(community=member.community_id).exclude(about=member)
+
+
 class Flag(models.Model):
     # "match" is only ever flagged automatically (its notes); members report needs, offers,
     # members and pages (apps.moderation.views.TARGET_MODELS).
@@ -35,20 +42,31 @@ class Flag(models.Model):
     )
     target_type = models.CharField(max_length=12, choices=TARGET_CHOICES)
     target_id = models.UUIDField()
+    # The person reported, or whoever posted what was. Kept on the row, so it holds after the post is
+    # gone and if they are made a coordinator later. None for an automatic flag, and for a page, which
+    # the coordinators write together.
+    about = models.ForeignKey(
+        "communities.Member", null=True, blank=True, on_delete=models.SET_NULL, related_name="flags_about"
+    )
     reason = models.CharField(max_length=12, choices=REASON_CHOICES + AUTOMATIC_REASON_CHOICES)
     # Short, member-authored. The form coaches against names/private details;
     # the coordinator can see the flagged content itself. On an automatic flag it is the
     # listed word the post used.
     detail = models.CharField(max_length=500, blank=True)
+    # What the post said, once it has been deleted while this was open (services.keep_copies; founder's
+    # key 599). Emptied when the report is closed.
+    kept = models.JSONField(null=True, blank=True)
 
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="open")
     resolved_by = models.ForeignKey(
         "communities.Member", null=True, blank=True, on_delete=models.SET_NULL, related_name="flags_resolved"
     )
     resolved_at = models.DateTimeField(null=True, blank=True)
-    resolution = models.CharField(max_length=20, blank=True)  # hide / dismiss / keep
+    resolution = models.CharField(max_length=20, blank=True)  # hide / dismiss / keep / close / remove
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = FlagQuerySet.as_manager()
 
     class Meta:
         db_table = "moderation_flag"

@@ -26,10 +26,10 @@ for events after the deploy, so the page would start empty and stay blind to his
 
 | Actions | Tied to the community through |
 |---|---|
-| `community.updated / theme_set / identity_set` | `resource_id` = the community |
+| `community.updated / theme_set / identity_set / concerns_set` | `resource_id` = the community |
 | `member.role_changed / removed / reinstated` | `resource_id` ∈ its members |
 | `resource.added / archived` | `resource_id` ∈ its resources |
-| `flag.resolved / dismissed` | `resource_id` ∈ its flags |
+| `flag.resolved / dismissed` | `resource_id` ∈ its flags, but none about whoever is reading |
 | `content.hidden / unhidden` | `resource_id` ∈ its needs, offers, pages |
 | `page.*` | `resource_id` ∈ its pages |
 | `tag.verified / rejected / revoked` | `resource_id` ∈ tags of its members |
@@ -47,6 +47,8 @@ No schema change, no migration on the audit table, full history from day one.
   Since 2026-12-24 a vouch's own record keeps no name: the page looks the person up when it is drawn,
   and an account that has been erased reads "a former neighbor".
   **Never** the raw `details` blob, the IP hash, or an email. Content titles are not shown.
+- **Never a report about the coordinator who is reading** (2026-12-24). The form told whoever made it
+  that this person would not be told, so its closing is left off their page and on everyone else's.
 - **Never another community's rows.** Tested per scope, including a vouch in a neighboring parish.
 
 ## Honest limits

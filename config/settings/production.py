@@ -119,15 +119,19 @@ HEALTH_CHECK_TOKEN = env("HEALTH_CHECK_TOKEN", default="")
 LOG_DIR = BASE_DIR / "logs"
 LOG_DIR.mkdir(exist_ok=True)
 
+# NoNames cuts email addresses, private links and rows of the database out of every line. A handler
+# with a plain formatter would write them down again (tests/test_the_server_log_names_nobody.py).
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
         "verbose": {
+            "class": "config.logs.NoNames",
             "format": "{asctime} {levelname} {name} {module} {message}",
             "style": "{",
         },
         "json": {
+            "class": "config.logs.NoNames",
             "format": "{asctime} {levelname} {name} {message}",
             "style": "{",
         },
@@ -162,6 +166,9 @@ LOGGING = {
         "django.request": {"level": "ERROR", "propagate": True},
         "django.security": {"level": "WARNING", "propagate": True},
         "apps": {"level": "INFO", "propagate": True},
+        # gunicorn gives this one a handler of its own, which this takes away: its line about a page
+        # that failed holds the page's whole address.
+        "gunicorn.error": {"level": "INFO", "propagate": True},
     },
 }
 

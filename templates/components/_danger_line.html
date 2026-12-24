@@ -1,5 +1,10 @@
-{# Before any report form (2026-12-23): a report waits for a volunteer, so danger goes to 911 first. #}
+{% comment %}Before any report form, or where one would be (2026-12-23 and 2026-12-24): a report waits
+   for a volunteer, so danger goes to 911 first; then who would read it, when that needs saying.
+   Requires: route (the report_route tag).{% endcomment %}
 <p class="text-sm text-parish-ink">
   <strong>If someone is in danger right now, call 911 first.</strong>
-  Coordinators are volunteers and may not see this right away.
+  {% if route.readers %}Coordinators are volunteers and may not see this right away.{% endif %}
 </p>
+{% if route.note %}
+<p class="text-sm text-parish-ink">{{ route.note }}{% if route.outside %} {{ route.outside }}{% endif %}</p>
+{% endif %}
