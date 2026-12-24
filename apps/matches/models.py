@@ -298,6 +298,7 @@ class Match(models.Model):
             return None
         if requesting_member is None:
             return None
+        from apps.moderation.services import is_blocked_between
 
         requester = self.need.requester
         requester_pref = self.need.contact_pref
@@ -317,18 +318,23 @@ class Match(models.Model):
         if not (is_requester or is_offerer or is_coordinator):
             return None
 
-        # Participants see the counterpart.
-        if is_requester:
-            return self._contact_dict(offering_member, offering_pref) if offering_member else None
-        if is_offerer:
-            return self._asker_as_shown_to(requesting_member)
+        # Participants see the counterpart, and only the name once there is a block between them. What was
+        # already seen cannot be taken back, and the match stands. The words are the ones for anyone who
+        # shares only a name, so the page never says there is a block.
+        if is_requester or is_offerer:
+            if is_offerer and not is_requester:
+                shown = self._asker_as_shown_to(requesting_member)
+            else:
+                shown = self._contact_dict(offering_member, offering_pref) if offering_member else None
+            if shown and offering_member and is_blocked_between(requester, offering_member):
+                shown = {key: value for key, value in shown.items() if key not in ("email", "phone")}
+                shown["preference"] = "in_app"
+            return shown
 
         # Coordinator (not a participant): reveal both parties for oversight, except someone they share
         # a block with (the founder's call, 2026-10-13: another coordinator still sees them). The ask
         # and offer pages kept to that and this one did not. What is left out reads like anyone who
         # shares only a name, so the page never says there is a block.
-        from apps.moderation.services import is_blocked_between
-
         def overseen(person, pref):
             return self._contact_dict(person, "in_app" if is_blocked_between(requesting_member, person) else pref)
 

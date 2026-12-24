@@ -3,12 +3,13 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, Q
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, resolve_url
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.generic import CreateView, DeleteView, DetailView
+from django_htmx.http import HttpResponseClientRedirect
 
 from apps.accounts.verification import VerifiedRequiredMixin
 from apps.audit.services import emit
@@ -67,8 +68,12 @@ class NeedCreateView(LoginRequiredMixin, VerifiedRequiredMixin, CreateView):
         if not (user.deliverable_email and user.email_notifications):
             # Nobody can write to them when a neighbor offers. Their ask's own page says to come back
             # and look; the board does not, and it is where they stopped reading.
-            return redirect("need-detail", slug=self.community.slug, pk=self.object.pk)
-        return redirect("community-feed", slug=self.community.slug)
+            there = resolve_url("need-detail", slug=self.community.slug, pk=self.object.pk)
+        else:
+            there = resolve_url("community-feed", slug=self.community.slug)
+        # The form is sent in the background, and a browser follows an ordinary redirect inside that same
+        # request, which the board answers with its cards alone. So the browser is told where to go.
+        return HttpResponseClientRedirect(there) if self.request.htmx else redirect(there)
 
 
 class NeedDetailView(LoginRequiredMixin, DetailView):
@@ -91,6 +96,11 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         # founder's call, 2026-10-13, bug hunt L1). The pair is still never matched.
         if not viewer.is_coordinator and is_blocked_between(viewer, obj.requester):
             raise Http404("This post is no longer available.")
+        # Taken down by its owner, and kept only because two neighbors were connected through it: it
+        # opens for the people matched on it and for coordinators, and for nobody else.
+        if obj.status == "closed" and not (viewer.is_coordinator or viewer == obj.requester):
+            if not obj.matches.filter(Q(proposed_by=viewer) | Q(offer__offerer=viewer)).exists():
+                raise Http404("This post is no longer available.")
         return obj
 
     def get_context_data(self, **kwargs):
