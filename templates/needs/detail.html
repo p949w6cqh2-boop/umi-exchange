@@ -58,7 +58,7 @@
   {% if is_own_need and need.status == "open" %}
   <div class="umi-card p-4 text-sm text-parish-ink/70 flex items-start gap-2.5">
     <svg class="w-4 h-4 mt-0.5 text-[var(--umi-primary)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-    <span>It's on the board. {% if member.user.deliverable_email and member.user.email_notifications %}You'll get a notification the moment a neighbor offers, and a coordinator may connect you too.{% else %}We can't call or text you when a neighbor offers, so sign in again soon and look at your alerts. A coordinator may connect you too.{% endif %} Other neighbors see your contact details only after you both say yes to a match. Coordinators here can already see them, so they can help.</span>
+    <span>It's on the board. {% if member.user.deliverable_email and member.user.email_notifications %}You'll get a notification the moment a neighbor offers, and a coordinator may connect you too.{% else %}We can't call or text you when a neighbor offers, so sign in again soon and look at your alerts. A coordinator may connect you too.{% endif %}{% if need.contact_pref == "in_app" %} Neighbors see only your name.{% else %} Other neighbors see your contact details only after you both say yes to a match. Coordinators here can already see them, so they can help.{% endif %}</span>
   </div>
   {% endif %}
   {% include "federation/_share_panel.html" %}

@@ -62,7 +62,7 @@
             {% csrf_token %}
             {% if row.target %}
             {% if row.flag.target_type == "member" %}
-              {% if row.target.is_coordinator %}
+              {% if row.target.is_active and row.target.is_coordinator %}
               <p class="text-sm text-parish-ink/70 max-w-prose">You can't remove a coordinator here. Talk with them directly.</p>
               {% else %}
               {# A person, not a post: say so, and ask twice. A disclosure, so it works without JavaScript. #}
@@ -74,7 +74,7 @@
                     cancels their open matches. Those neighbors are told the match ended, not why. You can
                     reinstate them later, but the cancelled matches stay cancelled.
                     {% else %}{{ row.target.display_name }} already left {{ community.name }}, and could come back with the
-                    code. Removing them stops that. You can reinstate them later.{% endif %}
+                    code. Removing them stops that. You can let them rejoin later.{% endif %}
                   </p>
                   <button name="action" value="hide" class="btn-secondary text-sm !min-h-[40px] !px-3.5 mt-3">Yes, remove {{ row.target.display_name }}</button>
                 </div>
@@ -116,8 +116,13 @@
         <form method="post" action="{% url 'moderation:reinstate' community.slug %}">
           {% csrf_token %}
           <input type="hidden" name="member_id" value="{{ m.pk }}">
+          {% if m.left_at %}
+          <button class="btn-secondary text-sm !min-h-[40px] !px-3.5"
+                  title="They had already left. The code will work for them again, if they choose to use it.">Let them rejoin</button>
+          {% else %}
           <button class="btn-secondary text-sm !min-h-[40px] !px-3.5"
                   title="Bring them and their content back on the board.">Reinstate</button>
+          {% endif %}
         </form>
       </li>
       {% endfor %}

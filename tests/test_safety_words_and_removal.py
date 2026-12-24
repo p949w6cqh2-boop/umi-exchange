@@ -70,10 +70,17 @@ def test_both_report_forms_say_call_911_before_the_send_button(world):
 
 
 def test_the_ask_page_says_coordinators_can_already_see_contact(world):
-    need = NeedFactory(community=world["community"], category=world["category"], requester=world["asker"])
-    body = _text(_as(world["asker"]).get(reverse("need-detail", args=[world["community"].slug, need.pk])))
+    need = NeedFactory(
+        community=world["community"], category=world["category"], requester=world["asker"], contact_pref="phone"
+    )
+    where = reverse("need-detail", args=[world["community"].slug, need.pk])
+    body = _text(_as(world["asker"]).get(where))
     assert "Nothing about you is shared" not in body
     assert "Coordinators here can already see them" in body
+    # An ask that shares no phone or email has nothing for anyone to see, before a match or after.
+    type(need).objects.filter(pk=need.pk).update(contact_pref="in_app")
+    body = _text(_as(world["asker"]).get(where))
+    assert "Coordinators here can already see them" not in body and "Neighbors see only your name" in body
 
 
 @pytest.mark.parametrize("name", ["terms", "privacy"])

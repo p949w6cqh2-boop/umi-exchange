@@ -14,11 +14,19 @@ def accounts_named(typed, accounts=None):
 
     Sign-up has refused a name that differs only by capitals since the 2026-10 bug hunt (L31).
     Accounts made before that can still sit side by side, and each keeps its own exact name.
+
+    Postgres compares in capitals, which also folds look-alikes: a dotless i is an I to it, a long s
+    an S. AuthRateLimitMiddleware counts guesses by the name as typed, in small letters, so each of
+    those would have been a fresh count against one account. Only a name with the same small letters
+    is a match here: every spelling that reaches an account spends from the same count.
     """
     accounts = get_user_model().objects.all() if accounts is None else accounts
     typed = (typed or "").strip()
     exact = accounts.filter(username=typed).first()
-    return [exact] if exact is not None else list(accounts.filter(username__iexact=typed)[:2])
+    if exact is not None:
+        return [exact]
+    alike = accounts.filter(username__iexact=typed)
+    return [account for account in alike if account.get_username().lower() == typed.lower()][:2]
 
 
 def account_named(typed):

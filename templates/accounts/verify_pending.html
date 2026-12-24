@@ -35,7 +35,7 @@
           </p>
           {% if not_yet %}
           <p class="text-base text-parish-ink mt-3" role="status">Not yet. Ask them to check the name they
-            typed. Yours is <strong class="break-all">{{ user.username }}</strong>.</p>
+            typed. Yours is <strong class="break-words">{{ user.username }}</strong>.</p>
           {% endif %}
           <a href="{% url 'verify-pending' %}?check=1" class="btn-primary mt-3">I've been vouched for</a>
           <p class="text-sm text-parish-ink/70 mt-3">

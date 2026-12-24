@@ -17,10 +17,11 @@ from django.urls import reverse
 
 from apps.accounts.credentials import issue
 from apps.accounts.models import RecoveryCredential, User
+from apps.accounts.usernames import account_named
 from apps.accounts.verification import make_add_email_token
 from apps.communities.models import Vouch
 from apps.moderation.models import Block, Flag
-from apps.moderation.services import leave_community
+from apps.moderation.services import leave_community, reinstate_member, remove_member
 from apps.notifications.models import Notification
 from tests.conftest import (
     CategoryFactory,
@@ -104,6 +105,15 @@ def test_a_wrong_password_is_still_a_wrong_password():
     client = Client()
     client.post(reverse("login"), {"username": "martha", "password": "not-this-one"})
     assert not get_user(client).is_authenticated
+
+
+@pytest.mark.parametrize("typed", ["ros\u0131e", "ro\u017fie", "RO\u017fIE"])
+def test_a_look_alike_letter_is_not_another_way_to_type_a_name(typed):
+    """Postgres folds a dotless i to I and a long s to S. The limit on guesses counts by the name as
+    typed, in small letters, so each look-alike was a fresh count against the same account."""
+    user = _account("Rosie")
+    assert account_named("ROSIE") == user
+    assert account_named(typed) is None
 
 
 def test_the_paper_code_does_not_care_about_capitals_either():
@@ -342,6 +352,27 @@ def test_the_box_keeps_the_communion_rule(pair):
     assert "Dan will see only your name" in box
 
 
+def test_a_refusal_never_leads_to_a_page_that_will_not_open(pair):
+    """A blocked person cannot open the ask, nor anyone an ask that was taken down. A link there
+    would end on "not found", one tap after being told no."""
+    community, asker, helper, need, offer, match = pair
+    propose = reverse("match-propose", args=[community.slug])
+    ask = reverse("need-detail", args=[community.slug, need.pk])
+    third = MemberFactory(community=community)
+
+    own = _client(asker.user).post(propose, {"need_id": str(need.pk)})
+    assert own.status_code == 400 and ask in _html(own), "the control: this one can open it"
+
+    Block.objects.create(community=community, blocker=asker, blocked=third)
+    blocked = _client(third.user).post(propose, {"need_id": str(need.pk)})
+    type(need).objects.filter(pk=need.pk).update(moderation_hidden=True)
+    gone = _client(helper.user).post(propose, {"need_id": str(need.pk)})
+    for refused, status in ((blocked, 409), (gone, 404)):
+        assert refused.status_code == status
+        assert ask not in _html(refused) and "See the board" in _html(refused)
+    assert "block" not in _words(blocked).lower()
+
+
 # ── a helper who gets the details and then leaves ───────
 
 
@@ -393,6 +424,103 @@ def test_an_account_that_is_nobody_here_gets_no_report_box(pair):
     type(helper.user).objects.filter(pk=helper.user.pk).update(is_active=False)
     type(helper).objects.filter(pk=helper.pk).update(is_active=False)
     assert "to a coordinator" not in _html(_client(asker.user).get(_match_urls(community, match)[0]))
+
+
+def _reported_and_removed(community, asker, helper):
+    """The helper leaves, the asker reports them, a coordinator removes them from the queue."""
+    coordinator = MemberFactory(community=community, role="coordinator")
+    leave_community(helper)
+    flag = Flag.objects.create(community=community, reporter=asker, target_type="member", target_id=helper.pk)
+    client = _client(coordinator.user)
+    page = _words(client.get(reverse("moderation:queue", args=[community.slug])))
+    done = client.post(reverse("moderation:resolve", args=[community.slug, flag.pk]), {"action": "hide"})
+    helper.refresh_from_db()
+    return client, page, done
+
+
+def _type_the_code(member):
+    _client(member.user).post(
+        reverse("community-join"), {"join_code": member.community.join_code, "display_name": member.display_name}
+    )
+    member.refresh_from_db()
+
+
+def test_a_coordinator_who_left_can_be_kept_out_too(pair):
+    """The queue spares a serving coordinator. The seat stayed on the row of one who had left."""
+    community, asker, helper, need, offer, match = pair
+    type(helper).objects.filter(pk=helper.pk).update(role="coordinator")
+    helper.refresh_from_db()
+    client, page, done = _reported_and_removed(community, asker, helper)
+    assert "Yes, remove Dan" in page and "You can't remove a coordinator here" not in page
+    assert done.status_code == 302 and helper.removed_at is not None
+
+
+def test_undoing_that_does_not_put_back_someone_who_chose_to_leave(pair):
+    """Reinstating switches a membership on, and with it the contact reveal on their old matches.
+    Someone who had left gets the way back in, and takes it or not."""
+    community, asker, helper, need, offer, match = pair
+    client, page, done = _reported_and_removed(community, asker, helper)
+    queue = _words(client.get(reverse("moderation:queue", args=[community.slug])))
+    assert "Let them rejoin" in queue and "Reinstate" not in queue
+    said = client.post(
+        reverse("moderation:reinstate", args=[community.slug]), {"member_id": str(helper.pk)}, follow=True
+    )
+    assert "back on the board" not in _words(said)
+    helper.refresh_from_db()
+    assert helper.removed_at is None and not helper.is_active
+    _type_the_code(helper)
+    assert helper.is_active and helper.role == "member"
+
+
+def test_someone_who_left_before_we_kept_the_date_is_not_put_back_either(pair):
+    community, asker, helper, need, offer, match = pair
+    leave_community(helper)
+    type(helper).objects.filter(pk=helper.pk).update(left_at=None)
+    helper.refresh_from_db()
+    coordinator = MemberFactory(community=community, role="coordinator")
+    remove_member(helper, by=coordinator)
+    reinstate_member(helper, by=coordinator)
+    helper.refresh_from_db()
+    assert not helper.is_active
+
+
+def test_coming_back_and_then_being_removed_starts_over(pair):
+    """Left once, came back, removed while here: undoing that puts them back, as it always has."""
+    community, asker, helper, need, offer, match = pair
+    leave_community(helper)
+    _type_the_code(helper)
+    coordinator = MemberFactory(community=community, role="coordinator")
+    remove_member(helper, by=coordinator)
+    reinstate_member(helper, by=coordinator)
+    helper.refresh_from_db()
+    assert helper.is_active
+
+
+def test_the_code_loses_to_a_removal_made_a_moment_earlier(pair):
+    """The join page had read them as only having left. The removal landed before it wrote."""
+    community, asker, helper, need, offer, match = pair
+    leave_community(helper)
+    as_the_join_page_read_them = type(helper).objects.get(pk=helper.pk)
+    remove_member(helper, by=MemberFactory(community=community, role="coordinator"))
+    assert as_the_join_page_read_them.come_back() is False
+    helper.refresh_from_db()
+    assert not helper.is_active and helper.removed_at is not None
+
+
+@pytest.mark.parametrize("status,says", [("proposed", True), ("cancelled", False), ("accepted", False)])
+def test_nobody_is_told_to_wait_for_details_that_will_not_come(pair, status, says):
+    community, asker, helper, need, offer, match = pair
+    bystander = MemberFactory(community=community)
+    type(match).objects.filter(pk=match.pk).update(status=status)
+    page = _match_urls(community, match)[0]
+    assert ("will appear here after" in _html(_client(bystander.user).get(page))) == says
+
+
+def test_the_ask_page_does_not_say_the_details_open_there(pair):
+    """They open on the match page. The ask page said "here"."""
+    community, asker, helper, need, offer, match = pair
+    html = _html(_client(helper.user).get(reverse("need-detail", args=[community.slug, need.pk])))
+    assert "will appear here" not in html and "Contact details open on the match page" in html
 
 
 # ── offered to help, then posted an offer that fits ───────
@@ -456,6 +584,15 @@ def test_an_asker_with_no_email_is_told_to_come_back(pair):
         email="rosa@example.org", email_confirmed_at="2026-12-24T17:00Z"
     )
     assert "You'll get a notification the moment" in _words(_client(asker.user).get(where))
+
+
+def test_nobody_is_welcomed_back_the_first_time():
+    community = CommunityFactory()
+    new = MemberFactory(community=community, display_name="Rosa")
+    home = reverse("hub:community", args=[community.slug])
+    assert "Welcome, Rosa." in _words(_client(new.user).get(home))
+    NeedFactory(community=community, requester=new)
+    assert "Welcome back, Rosa." in _words(_client(new.user).get(home))
 
 
 # ── 480: an ask that did not go through ───────

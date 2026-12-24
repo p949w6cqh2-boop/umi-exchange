@@ -203,7 +203,8 @@ class FlagResolveView(LoginRequiredMixin, View):
             if action == "hide":
                 target = _resolve_target(community, flag.target_type, flag.target_id)
                 if flag.target_type == "member":
-                    if target.is_coordinator:
+                    # One who is serving. Someone who left keeps the role on the row and not the seat.
+                    if target.is_active and target.is_coordinator:
                         raise PermissionDenied("Coordinators can't be hidden from the queue — handle directly.")
                     # Durable, complete removal: deactivate, stamp who/when, take
                     # their content off the board, cancel in-flight matches, and
@@ -336,5 +337,8 @@ class ReinstateMemberView(LoginRequiredMixin, View):
             removed_at__isnull=False,
         )
         reinstate_member(target, by=member, request=request)
-        messages.success(request, "Reinstated — they're back on the board.")
+        if target.is_active:
+            messages.success(request, "Reinstated — they're back on the board.")
+        else:
+            messages.success(request, f"{target.display_name} had left. The code works for them again if they want it.")
         return redirect("moderation:queue", slug=community.slug)

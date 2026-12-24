@@ -138,6 +138,9 @@ class Member(models.Model):
     role = models.CharField(max_length=15, default="member", choices=ROLE_CHOICES)
     display_name = models.CharField(max_length=100)
     is_active = models.BooleanField(default=True)
+    # When they chose to leave; empty again once they come back. Someone who left can still be
+    # removed (so the code stops working for them), and undoing that must not put them back.
+    left_at = models.DateTimeField(null=True, blank=True)
     # Moderation removal (distinct from a voluntary leave, which is is_active=False
     # with removed_at NULL). When removed_at is set, the join flow refuses to
     # silently reactivate the row — a removed member cannot walk back in on the
@@ -177,6 +180,15 @@ class Member(models.Model):
         2026-09-30: coordinators and admins only; an intake helper never gets this. Since
         2026-12-23 also only where a superuser has turned codes on (Community.resets_enabled)."""
         return self.role in ("coordinator", "admin") and self.community.resets_enabled
+
+    def come_back(self) -> bool:
+        """Rejoin with the code after leaving, as a plain member. False when a coordinator has
+        removed them, even a moment ago: the check and the change are one statement."""
+        back = Member.objects.filter(pk=self.pk, is_active=False, removed_at__isnull=True).update(
+            is_active=True, role="member", left_at=None
+        )
+        self.refresh_from_db(fields=["is_active", "role", "left_at", "removed_at"])
+        return bool(back)
 
     def contact_dict(self, pref):
         """§8.2 contact shape: display name + only the channels `pref` opts into.
