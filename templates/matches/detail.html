@@ -25,8 +25,9 @@
       <div class="umi-card text-center !p-6 md:!p-8">
         <h2 class="umi-ceremony__line font-serif text-2xl font-semibold tracking-tight" style="--ceremony-step: 1">You&rsquo;re connected.</h2>
         <p class="umi-ceremony__line text-sm text-parish-ink/70 mt-2 max-w-sm mx-auto" style="--ceremony-step: 2">
-          Contact details are open below, shared between the two of you and your
+          {% if contact_info.email or contact_info.phone %}Contact details are open below, shared between the two of you and your
           coordinator. Reach out and arrange the exchange.
+          {% else %}You have both said yes. What happens next is below.{% endif %}
         </p>
       </div>
     </div>
@@ -44,7 +45,7 @@
   {% if match.status == "proposed" and is_participant %}
   {# Every person says yes (2026-10-06): contact opens only once both have. #}
   {% if my_yes %}
-  <p class="text-sm text-parish-ink/70 mt-6">You said yes. Contact opens once {{ other_party.display_name }} says yes too.</p>
+  <p class="text-sm text-parish-ink/70 mt-6">You said yes. {{ other_party.display_name }} hasn't answered yet. {% if promise.theirs %}{% include "matches/_what_they_share.html" %}{% else %}If they say yes too, any phone or email they share will show here.{% endif %}</p>
   <div class="flex gap-3 mt-3">
     <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once>
       {% csrf_token %}
@@ -54,7 +55,7 @@
   </div>
   {% else %}
   {% if their_yes %}
-  <p class="text-sm text-parish-ink/70 mt-6">{{ other_party.display_name }} has said yes. Contact opens when you say yes too.</p>
+  <p class="text-sm text-parish-ink/70 mt-6">{{ other_party.display_name }} has said yes. Now it's your turn.</p>
   {% endif %}
   <div class="flex gap-3 mt-6">
     <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once
@@ -69,12 +70,13 @@
           {# Chosen by the rule that does the revealing (Match.what_a_yes_shares), so it holds in this match. #}
           <p class="text-base text-parish-ink/70 mt-2">
             {% if promise.mine == "details" %}{{ other_party.display_name }} sees your contact details once you have both said yes. Coordinators can already see them.
-            {% elif promise.mine == "held" %}{{ other_party.display_name }} will see only your name for now. A coordinator can put the two of you in touch.
+            {% elif promise.mine == "held" %}{{ other_party.display_name }} will see only your name for now. Coordinators can already see your contact details, and one of them can put the two of you in touch.
+            {% elif promise.mine == "coordinators" %}{{ other_party.display_name }} will see only your name. Coordinators can see your contact details, and one of them arranges this with you both.
             {% else %}You haven't shared a phone or email, so {{ other_party.display_name }} will see only your name. A coordinator can put the two of you in touch.
             {% endif %}
           </p>
-          {% if promise.theirs_wait %}
-          <p class="text-base text-parish-ink/70 mt-2">You will see {{ other_party.display_name }}'s once someone here has vouched for you in person.</p>
+          {% if promise.theirs %}
+          <p class="text-base text-parish-ink/70 mt-2">{% include "matches/_what_they_share.html" %}</p>
           {% endif %}
           {# Gate item 5: the limits are stated BEFORE contact is exchanged, not after. #}
           <p class="text-sm text-parish-ink/70 mt-3">{% include "components/_limits_line.html" %}</p>

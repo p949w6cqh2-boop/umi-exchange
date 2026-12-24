@@ -1,0 +1,2 @@
+{# Why the viewer will get only the other person's name, when that is theirs to know (Match.what_a_yes_shares). #}
+{% if promise.theirs == "vouch" %}You will see {{ other_party.display_name }}'s phone or email only after someone here has vouched for you in person. Ask a coordinator.{% elif promise.theirs == "coordinators" %}A coordinator arranges this one, so you will see only {{ other_party.display_name }}'s name.{% endif %}

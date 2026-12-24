@@ -126,6 +126,11 @@ def test_a_category_error_is_shown():
 
 def test_a_fresh_need_form_keeps_its_safe_defaults():
     _, _, asker, _, _ = _parish()
+    # Someone with something to share. With an empty account "In-app" is the only choice on the page,
+    # and this passed while the form opened on "Any" for everyone else (2026-12-23).
+    type(asker.user).objects.filter(pk=asker.user.pk).update(
+        phone="555-0100", email="asker@example.org", email_confirmed_at="2026-12-24T17:00Z"
+    )
     html = _client(asker).get(reverse("need-create", args=[asker.community.slug])).content.decode()
     assert re.search(r'name="urgency" value="medium"[^>]*checked', html)
     assert re.search(r'name="contact_pref" value="in_app"[^>]*checked', html)

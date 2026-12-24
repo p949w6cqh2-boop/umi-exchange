@@ -96,7 +96,7 @@ def test_contact_details_are_shown_once(match):
 def test_a_match_still_waiting_shows_the_locked_box_and_no_picture(match):
     type(match).objects.filter(pk=match.pk).update(status="proposed")
     body = _page(match.need.requester, match)
-    assert body.count("Contact info will appear here after this match is accepted.") == 1
+    assert body.count("contact details until both have said yes.") == 1
     assert 'data-scene="exchange"' not in body
     assert "ben@example.org" not in body
 

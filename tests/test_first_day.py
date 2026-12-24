@@ -132,6 +132,15 @@ def _on_the_sheet(page):
     return re.search(r"Your username</dt>\s*<dd[^>]*>([^<]*)</dd>", _html(page)).group(1)
 
 
+def test_the_paper_says_what_to_do_if_it_is_lost():
+    """Whoever holds it can set a new password. A new code retires it (credentials.issue)."""
+    user = _account("martha", email=None)
+    _cred, code = issue(user, RecoveryCredential.PURPOSE_RECOVERY_CODE)
+    page = Client().post(reverse("recovery-code-redeem"), {"username": "martha", "code": code})
+    words = _words(page)
+    assert "Lost this paper? Sign in, open your settings, and print a new code. The old one stops working." in words
+
+
 def test_the_paper_carries_the_name_with_the_code():
     page = Client().post(
         reverse("register"), register_payload(username="martha", email="", password=PASSWORD, password_confirm=PASSWORD)
@@ -306,7 +315,8 @@ def test_the_asker_is_not_told_a_helper_will_see_details_they_will_not(pair):
     community, asker, helper, need, offer, match = pair
     page = _match_urls(community, match)[0]
     before = _accept_box(_client(asker.user), page)
-    assert "Dan will see only your name" in before and "coordinator" in before
+    assert "Dan will see only your name for now" in before
+    assert "Coordinators can already see your contact details" in before
     assert "555" not in before, "the box says who sees what, never the details themselves"
     Vouch.objects.create(community=community, user=helper.user)
     after = _accept_box(_client(asker.user), page)
@@ -321,7 +331,7 @@ def test_a_helper_is_told_when_the_asker_s_details_will_wait(pair):
     page = _match_urls(community, match)[0]
     before = _accept_box(_client(helper.user), page)
     assert "Rosa sees your contact details once you have both said yes" in before
-    assert "You will see Rosa's once someone here has vouched for you" in before
+    assert "You will see Rosa's phone or email only after someone here has vouched for you" in before
     Vouch.objects.create(community=community, user=helper.user)
     assert "vouched for you" not in _accept_box(_client(helper.user), page)
 
@@ -348,8 +358,91 @@ def test_the_box_keeps_the_communion_rule(pair):
     community, asker, helper, need, offer, match = pair
     Vouch.objects.create(community=community, user=helper.user)
     type(need.category).objects.filter(pk=need.category_id).update(coordinators_only_contact=True)
-    box = _accept_box(_client(asker.user), _match_urls(community, match)[0])
-    assert "Dan will see only your name" in box
+    page = _match_urls(community, match)[0]
+    box = _accept_box(_client(asker.user), page)
+    # Not "for now": the number never goes to whoever helps, vouched for or not.
+    assert "Dan will see only your name." in box and "for now" not in box
+    assert "Coordinators can see your contact details" in box
+    helper_reads = _words(_client(helper.user).get(page))
+    assert "A coordinator arranges this one, so you will see only Rosa's name" in helper_reads
+    ask = _words(_client(asker.user).get(reverse("need-detail", args=[community.slug, need.pk])))
+    assert "The neighbor who helps will see only your name" in ask
+    assert "see your contact details only after you both say yes" not in ask
+
+
+def test_a_helper_who_offered_is_told_too(pair):
+    """Offering is their yes, so they never open the accept box, where the truth was. What they read
+    was "Contact opens once Rosa says yes too", and for someone nobody has vouched for it does not."""
+    community, asker, helper, need, offer, match = pair
+    page = _match_urls(community, match)[0]
+    before = _words(_client(helper.user).get(page))
+    assert "You said yes. Rosa hasn't answered yet." in before
+    assert "Rosa's phone or email only after someone here has vouched for you" in before
+    assert "will show here" not in before
+    Vouch.objects.create(community=community, user=helper.user)
+    after = _words(_client(helper.user).get(page))
+    assert "If they say yes too, any phone or email they share will show here." in after
+    assert "vouched for you" not in after
+
+
+def test_a_bare_name_is_not_called_a_preference(pair):
+    """The page said "They prefer to arrange things through the community" of people who had chosen
+    no such thing, right under "Contact details are open below"."""
+    community, asker, helper, need, offer, match = pair
+    page, update = _match_urls(community, match)
+    _client(asker.user).post(update, {"status": "accepted"})
+    type(need).objects.filter(pk=need.pk).update(contact_pref="in_app")
+    words = _words(_client(helper.user).get(page))
+    assert "No phone or email is shared here. A coordinator can pass a message along." in words
+    assert "prefer to arrange" not in words and "Contact details are open below" not in words
+    assert "Contact details are open below" in _words(_client(asker.user).get(page)), "the control"
+
+
+@pytest.mark.parametrize("proposed_by_helper", [True, False])
+@pytest.mark.parametrize("ended", ["cancelled", "fulfilled"])
+def test_a_yes_to_a_match_that_has_ended_is_refused(pair, ended, proposed_by_helper):
+    """A page left open while the other person declined. The answer was "Your yes is in", and the
+    other person was told to open the match and say yes: to something that could never happen."""
+    community, asker, helper, need, offer, match = pair
+    proposer = helper if proposed_by_helper else MemberFactory(community=community, role="coordinator")
+    type(match).objects.filter(pk=match.pk).update(proposed_by=proposer, status=ended)
+    page, update = _match_urls(community, match)
+    late = _client(asker.user).post(update, {"status": "accepted"})
+    match.refresh_from_db()
+    assert late.status_code == 409 and match.status == ended and match.asker_yes_at is None
+    assert "This match has already closed, so nothing was changed." in _words(late)
+    assert "transition" not in _words(late) and page in _html(late)
+    assert not Notification.objects.exists()
+
+
+# ── the record of a match is not one person's to take away ───────
+
+
+def test_the_helper_can_still_report_after_the_ask_is_deleted(pair):
+    """See the helper's number, cancel, delete the ask: the match went with it, and with the match
+    the only page the helper had to report or block them from."""
+    community, asker, helper, need, offer, match = pair
+    page, update = _match_urls(community, match)
+    client = _client(asker.user)
+    client.post(update, {"status": "accepted"})
+    client.post(update, {"status": "cancelled"})
+    gone = client.post(reverse("need-delete", args=[community.slug, need.pk]))
+    need.refresh_from_db()
+    assert need.status == "closed"
+    board = _words(client.get(gone.url))
+    assert "Your ask is closed and off the board." in board and "kept" in board
+    assert need.title not in _html(_client(helper.user).get(reverse("community-feed", args=[community.slug])))
+    html = _html(_client(helper.user).get(page))
+    assert "Report Rosa to a coordinator" in html and "Block Rosa" in html
+
+
+def test_an_ask_nobody_was_connected_through_is_deleted(pair):
+    """The control: a proposal that was turned down opened nothing, so the ask is the asker's to delete."""
+    community, asker, helper, need, offer, match = pair
+    client = _client(asker.user)
+    client.post(_match_urls(community, match)[1], {"status": "cancelled"})
+    client.post(reverse("need-delete", args=[community.slug, need.pk]))
+    assert not type(need).objects.filter(pk=need.pk).exists()
 
 
 def test_a_refusal_never_leads_to_a_page_that_will_not_open(pair):
@@ -521,7 +614,7 @@ def test_nobody_is_told_to_wait_for_details_that_will_not_come(pair, status, say
     bystander = MemberFactory(community=community)
     type(match).objects.filter(pk=match.pk).update(status=status)
     page = _match_urls(community, match)[0]
-    assert ("will appear here after" in _html(_client(bystander.user).get(page))) == says
+    assert ("contact details until both have said yes" in _html(_client(bystander.user).get(page))) == says
 
 
 def test_the_ask_page_does_not_say_the_details_open_there(pair):
@@ -594,6 +687,9 @@ def test_a_post_form_shows_only_what_would_reach_you(page):
     html = _html(_client(phoned.user).get(where))
     assert _ways(html) == ["in_app", "phone"]
     assert "We don't have a phone" not in html
+    # An ask shares a phone number only when the asker chooses it. An offer opens on what reaches them.
+    opens_on = "in_app" if page == "need-create" else "phone"
+    assert re.findall(r'name="contact_pref" value="(\w+)" checked', html) == [opens_on]
 
 
 def test_an_asker_with_no_email_is_told_to_come_back(pair):
@@ -601,11 +697,51 @@ def test_an_asker_with_no_email_is_told_to_come_back(pair):
     where = reverse("need-detail", args=[community.slug, need.pk])
     type(asker.user).objects.filter(pk=asker.user.pk).update(email=None, email_confirmed_at=None)
     words = _words(_client(asker.user).get(where))
-    assert "sign in again soon and look at your alerts" in words and "You'll get a notification" not in words
+    assert "Sign in again soon and look at your alerts" in words and "You'll get a notification" not in words
     type(asker.user).objects.filter(pk=asker.user.pk).update(
         email="rosa@example.org", email_confirmed_at="2026-12-24T17:00Z"
     )
     assert "You'll get a notification the moment" in _words(_client(asker.user).get(where))
+    # An address they typed and never confirmed is one tap away from being told.
+    type(asker.user).objects.filter(pk=asker.user.pk).update(email_confirmed_at=None)
+    assert "Confirm your email in settings" in _words(_client(asker.user).get(where))
+
+
+@pytest.mark.parametrize("shares", ["in_app", "email"])
+def test_an_ask_that_shares_nothing_says_that(pair, shares):
+    """By what would really be shared, not by the choice: "Email" with no confirmed address shares
+    nothing. And neighbors see the whole ask, so "only your name" was not true either."""
+    community, asker, helper, need, offer, match = pair
+    type(need).objects.filter(pk=need.pk).update(contact_pref=shares)
+    type(asker.user).objects.filter(pk=asker.user.pk).update(email="rosa@example.org", email_confirmed_at=None)
+    words = _words(_client(asker.user).get(reverse("need-detail", args=[community.slug, need.pk])))
+    assert "This ask shares no phone or email." in words
+    assert "only your name" not in words and "Coordinators here can already see them" not in words
+
+
+@pytest.mark.parametrize("can_email", [True, False])
+def test_someone_we_cannot_email_lands_on_the_ask_they_posted(can_email):
+    """The board said "Your need has been posted!" and nothing else. The one line they needed, that
+    nobody can tell them about an offer, was on a page they had no reason to open."""
+    member = MemberFactory(user=UserFactory(email="rosa@example.org" if can_email else None))
+    if can_email:
+        type(member.user).objects.filter(pk=member.user.pk).update(email_confirmed_at="2026-12-24T17:00Z")
+    slug = member.community.slug
+    ask = {
+        "category": str(CategoryFactory(community=member.community).pk),
+        "title": "A ride on Tuesday",
+        "description": "To the clinic and back.",
+        "urgency": "medium",
+        "contact_pref": "in_app",
+    }
+    client = _client(member.user)
+    landed = client.post(reverse("need-create", args=[slug]), ask)
+    if can_email:
+        assert landed.url == reverse("community-feed", args=[slug])
+        return
+    assert landed.url == reverse("need-detail", args=[slug, member.needs.get().pk])
+    words = _words(client.get(landed.url))
+    assert "Your need has been posted!" in words and "Sign in again soon and look at your alerts" in words
 
 
 def test_nobody_is_welcomed_back_the_first_time():
@@ -626,6 +762,34 @@ def test_a_failed_send_is_answered_on_every_page():
     for event in ("htmx:sendError", "htmx:timeout", "htmx:responseError"):
         assert event in html, event
     assert "What you typed is still here" in html
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_only_what_a_person_did_gets_the_notice():
+    """The home page asks for news once a minute by itself. On a weak signal every one of those would
+    have put up a red box for something nobody did."""
+    scripts = re.findall(r"<script[^>]*>(.*?)</script>", _html(Client().get("/")), re.S)
+    source = next(script for script in scripts if "sendError" in script)
+    script = """
+      const L = {}, said = [];
+      const box = { appendChild: (t) => said.push(t.textContent) };
+      const made = () => ({ dataset: {}, classList: { add() {} }, setAttribute() {}, addEventListener() {} });
+      global.window = {};
+      global.document = { body: { addEventListener: (n, f) => (L[n] = f) }, addEventListener() {},
+        createElement: made, getElementById: () => box };
+      global.setTimeout = () => 0;
+      eval(process.argv[1]);
+      const xhr = { getResponseHeader: () => null };
+      const fails = (verb, headers) => {
+        const detail = { xhr, requestConfig: { verb, headers } };
+        for (const n of ["htmx:sendError", "htmx:responseError"]) L[n]({ detail });
+        return said.splice(0).length; };
+      console.log(JSON.stringify({ byItself: fails("get", { "X-Umi-Background": "1" }),
+        asked: fails("get", {}), posted: fails("post", {}) }));
+    """
+    run = subprocess.run(["node", "-e", script, source], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == {"byItself": 0, "asked": 2, "posted": 2}
 
 
 # ── 575: what the board does not do, beside every button that says yes ───────
@@ -650,7 +814,9 @@ def test_the_limits_stand_beside_the_older_offer_buttons_too(pair):
 def test_the_second_tap_is_stopped_and_a_later_try_is_not():
     script = """
       const fs = require("fs"); const L = {}; let now = 1000;
-      Date.now = () => now;
+      Date.now = () => now; const timers = []; global.setTimeout = (f, ms) => timers.push({ f, at: now + ms });
+      const wait = (ms) => { now += ms;
+        timers.filter((t) => t.at <= now && !t.ran).forEach((t) => { t.ran = 1; t.f(); }); };
       global.window = { addEventListener: (n, f) => (L["w:" + n] = f), confirm: () => true };
       const form = { a: { "data-once": "" }, tagName: "FORM",
         getAttribute(k) { return k in this.a ? this.a[k] : null; }, hasAttribute(k) { return k in this.a; },
@@ -660,7 +826,8 @@ def test_the_second_tap_is_stopped_and_a_later_try_is_not():
       const tap = () => { let stopped = false;
         L.submit({ target: form, preventDefault: () => (stopped = true), stopPropagation() {} }); return stopped; };
       const out = { first: tap() }; now += 400; out.second = tap(); out.busy = form.a["aria-busy"];
-      now += 60000; out.later = tap();
+      wait(30000); out.busyWhenNoAnswerCame = form.a["aria-busy"] || null;
+      now += 30000; out.later = tap(); wait(5000); out.busyAgain = form.a["aria-busy"];
       L["w:pageshow"]({ persisted: true }); out.busyAfterBack = form.a["aria-busy"] || null; out.afterBack = tap();
       console.log(JSON.stringify(out));
     """
@@ -672,7 +839,9 @@ def test_the_second_tap_is_stopped_and_a_later_try_is_not():
         "first": False,
         "second": True,
         "busy": "true",
+        "busyWhenNoAnswerCame": None,
         "later": False,
+        "busyAgain": "true",
         "busyAfterBack": None,
         "afterBack": False,
     }

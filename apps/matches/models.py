@@ -249,28 +249,33 @@ class Match(models.Model):
         details. Words to choose between, never a detail, and never why the other person is held.
 
         `mine` is what the other person will get of the viewer's: "details"; "name", when the viewer
-        shares no phone or email; or "held", when they do but this match keeps it with the
-        coordinators. `theirs_wait` is True when the viewer will get only a name until this
-        community has vouched for them, which is theirs to know.
+        shares no phone or email; "held", when they do but it waits for a coordinator; or
+        "coordinators", when it never goes to whoever helps (communion at home). `theirs` is why the
+        viewer will get only a name, when that is theirs to know: "vouch", until this community has
+        vouched for them, or "coordinators". Otherwise it is empty.
         """
 
         def reaches(info):
             return bool(info.get("email") or info.get("phone"))
 
+        never_goes = self.need.category.coordinators_only_contact
         if viewer == self.need.requester:
             if not reaches(self._contact_dict(viewer, self.need.contact_pref)):
-                return {"mine": "name", "theirs_wait": False}
+                mine = "name"
+            elif never_goes:
+                mine = "coordinators"
             # Another community's helper is not vouched for here, and the asker's details still go
             # to them with the acceptance (apps/federation/outbox.py).
-            if getattr(self, "federated", None) is not None:
-                kept = self.need.category.coordinators_only_contact
+            elif getattr(self, "federated", None) is not None or reaches(self._asker_as_shown_to(self.helper_member)):
+                mine = "details"
             else:
-                kept = not reaches(self._asker_as_shown_to(self.helper_member))
-            return {"mine": "held" if kept else "details", "theirs_wait": False}
+                mine = "held"
+            return {"mine": mine, "theirs": ""}
         pref = self.offer.contact_pref if self.offer is not None else self.helper_contact_pref or "in_app"
+        waits = "vouch" if self._asker_as_shown_to(viewer).get("vouch_pending") else ""
         return {
             "mine": "details" if reaches(self._contact_dict(viewer, pref)) else "name",
-            "theirs_wait": bool(self._asker_as_shown_to(viewer).get("vouch_pending")),
+            "theirs": "coordinators" if never_goes else waits,
         }
 
     def get_contact_info_for(self, requesting_member):
@@ -314,10 +319,18 @@ class Match(models.Model):
         if is_offerer:
             return self._asker_as_shown_to(requesting_member)
 
-        # Coordinator (not a participant): reveal both parties for oversight.
-        parties = [self._contact_dict(requester, requester_pref)]
+        # Coordinator (not a participant): reveal both parties for oversight, except someone they share
+        # a block with (the founder's call, 2026-10-13: another coordinator still sees them). The ask
+        # and offer pages kept to that and this one did not. What is left out reads like anyone who
+        # shares only a name, so the page never says there is a block.
+        from apps.moderation.services import is_blocked_between
+
+        def overseen(person, pref):
+            return self._contact_dict(person, "in_app" if is_blocked_between(requesting_member, person) else pref)
+
+        parties = [overseen(requester, requester_pref)]
         if offering_member:
-            parties.append(self._contact_dict(offering_member, offering_pref))
+            parties.append(overseen(offering_member, offering_pref))
         primary = dict(parties[0])
         primary["parties"] = parties
         return primary
