@@ -55,7 +55,9 @@ def test_channel_less_contact_gets_the_graceful_line(accepted_match):
     community, requester, helper, need, match = accepted_match
     resp = _login(helper).get(reverse("match-detail", kwargs={"slug": community.slug, "pk": match.pk}))
     body = resp.content.decode()
-    assert "arrange things through the community" in body
+    # What the page knows, not a reason it guessed: they may simply have no phone or email saved.
+    assert "No phone or email is shared here. A coordinator can pass a message along." in body
+    assert "prefer to arrange" not in body
     assert "Reach out kindly" in body
 
 
@@ -73,4 +75,4 @@ def test_contact_with_email_shows_the_email_not_the_fallback(accepted_match):
     resp = _login(helper).get(reverse("match-detail", kwargs={"slug": community.slug, "pk": match.pk}))
     body = resp.content.decode()
     assert "maria@example.org" in body
-    assert "arrange things through the community" not in body
+    assert "No phone or email is shared here" not in body
