@@ -4,6 +4,9 @@ The page itself stays open to any member, because it is also where notes saved o
 wait to be sent, and a person whose access to a case has ended may still have some.
 """
 
+import re
+import uuid
+
 import pytest
 
 from apps.casework.models import CaseAccessGrant, CaseFile
@@ -88,3 +91,40 @@ def test_a_visit_can_still_be_saved_with_a_co_visitor(world, auth, u):
     )
     assert sent.status_code == 302, "it was saved"
     assert world.case.notes.get().co_visitor == world.coordinator2
+
+
+PICKS = [
+    ("note", "co_visitor"),
+    ("followup", "assigned_to"),
+    ("followup", "source_note"),
+    ("case", "person"),
+    ("case", "assigned_to"),
+    ("case", "existing_consent"),
+    ("case", "__all__"),
+]
+
+
+@pytest.mark.parametrize("form,box", PICKS, ids=[f"{form} {box}" for form, box in PICKS])
+def test_the_quick_check_gives_no_answer_about_a_pick(world, auth, u, form, box):
+    """It is there to say whether the words typed in a box will do. Who or what is on a list is for the
+    page that shows the list to say, so here every pick gets the same nothing."""
+    somebody = auth(world.plain_u)
+    for picked in (world.subject_member.pk, world.person.pk, world.consent.pk, uuid.uuid4(), ""):
+        answer = somebody.post(u("validate"), {"form": form, "field": box, box: str(picked)})
+        assert (answer.status_code, answer.content) == (400, b"")
+
+
+@pytest.mark.parametrize("form,box", [("note", "body"), ("followup", "title")])
+def test_the_quick_check_still_reads_the_words_in_a_box(world, auth, u, form, box):
+    somebody = auth(world.coord_u)
+    empty = somebody.post(u("validate"), {"form": form, "field": box, box: ""})
+    typed = somebody.post(u("validate"), {"form": form, "field": box, box: "We talked about the heating."})
+    assert empty.status_code == typed.status_code == 200
+    assert "This field is required." in empty.content.decode() and typed.content.decode().strip() == ""
+
+
+def test_the_case_page_asks_the_quick_check_about_nothing_else(world, auth, u):
+    html = auth(world.coord_u).get(u("detail", pk=world.case.pk)).content.decode()
+    asked = re.findall(r'hx-vals=\'\{"form": "(\w+)", "field": "(\w+)"\}', html)
+    assert sorted(asked) == [("followup", "title"), ("note", "body")]
+    assert html.count(u("validate")) == len(asked)
