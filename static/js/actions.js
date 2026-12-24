@@ -59,6 +59,16 @@
     true
   );
 
+  // A form that htmx sends is still on the page when its answer says to go to another one. Until that
+  // page comes, a tap would send it again, so from the answer on it is a form that has been sent.
+  document.addEventListener("htmx:afterRequest", function (event) {
+    var form = event.target;
+    var xhr = event.detail && event.detail.xhr;
+    if (!form || form.tagName !== "FORM" || !xhr || !xhr.getResponseHeader("HX-Redirect")) return;
+    form.setAttribute("data-once", "");
+    alreadySent(form);
+  });
+
   // The Back button can bring a page back exactly as it was left, sent forms and all.
   window.addEventListener("pageshow", function (event) {
     if (!event.persisted) return;
