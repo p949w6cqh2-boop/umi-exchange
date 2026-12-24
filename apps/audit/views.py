@@ -44,7 +44,7 @@ class CoordinatorActivityView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        rows = events(self.community)
+        rows = events(self.community, self.member)
         since, since_raw = self._since()
         if since:
             rows = rows.filter(timestamp__gte=since)

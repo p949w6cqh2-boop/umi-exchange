@@ -139,7 +139,7 @@ def test_cannot_ask_across_a_block(client, w):
 
     resp = _ask(client, w)
 
-    assert resp.status_code == 409
+    assert resp.status_code == 404  # as if the offer were gone
     assert _notices(w).count() == 0
     assert "block" not in resp.content.decode().lower()
 

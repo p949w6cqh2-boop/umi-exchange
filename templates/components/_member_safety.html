@@ -1,8 +1,11 @@
+{% load reports %}
 {% comment %}Report or block a neighbor: whoever posted this ask or offer, or the other
 person in a match, at every point in it. The page decides who sees it (can_flag_member),
-for a local, active counterpart. Requires: community, counterpart (Member),
-can_flag_member. Quiet by design: an ordinary safety control, not a siren.{% endcomment %}
+for a local, active counterpart. Requires: community, counterpart (Member), member
+(whoever is looking), can_flag_member. Quiet by design: an ordinary safety control, not a
+siren. With nobody to read a report, only the block is offered.{% endcomment %}
 {% if can_flag_member and counterpart %}
+{% report_route community "member" counterpart member as route %}
 <details class="mt-8 group border-t border-[var(--umi-border)] pt-4">
   <summary class="inline-flex items-center gap-1.5 text-sm text-parish-ink/70 hover:text-parish-ink cursor-pointer focus-ring rounded-lg px-1 py-1 min-h-[44px] list-none">
     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -13,11 +16,12 @@ can_flag_member. Quiet by design: an ordinary safety control, not a siren.{% end
 
   <div class="mt-3 space-y-4 max-w-md">
     {# Report to a coordinator — reuses the moderation Flag backend (member target). #}
+    {% if route.readers %}
     <form method="post" action="{% url 'moderation:flag' community.slug %}" class="umi-card p-4 space-y-3">
       {% csrf_token %}
       <input type="hidden" name="target_type" value="member">
       <input type="hidden" name="target_id" value="{{ counterpart.pk }}">
-      <p class="text-sm font-medium text-parish-ink">Report {{ counterpart.display_name }} to a coordinator</p>
+      <p class="text-sm font-medium text-parish-ink">Report {{ counterpart.display_name }} to {% if route.note %}another{% else %}a{% endif %} coordinator</p>
       {% include "components/_danger_line.html" %}
       <div>
         <label for="id_member_flag_reason" class="umi-label">What's the concern?</label>
@@ -32,9 +36,12 @@ can_flag_member. Quiet by design: an ordinary safety control, not a siren.{% end
       <textarea name="detail" rows="2" maxlength="500"
                 class="w-full border border-[var(--umi-border)] rounded-lg px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-[var(--umi-primary)]"
                 placeholder="Optional. What should the coordinator know?"></textarea>
-      <p class="text-xs text-parish-ink/70">No names or private details needed. Only coordinators see your report.</p>
+      <p class="text-xs text-parish-ink/70">No names or private details needed.{% if not route.note %} Only coordinators see your report.{% endif %}</p>
       <button type="submit" class="btn-secondary text-sm !min-h-[42px]">Send to a coordinator</button>
     </form>
+    {% else %}
+    <div class="umi-card p-4 space-y-3">{% include "components/_danger_line.html" %}</div>
+    {% endif %}
 
     {# Block, member-initiated: preventative, quiet, not a recall. #}
     <form method="post" action="{% url 'moderation:block' community.slug %}" class="umi-card p-4 space-y-2"

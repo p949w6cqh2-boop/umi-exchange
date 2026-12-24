@@ -67,6 +67,9 @@ A steady, unhurried pace. Each phase is two weeks.
   practice needs and offers.
 - Print the **quick-start guide** (Section 4) and the parish **QR code**.
 - Turn on **2FA** for coordinator accounts (built in; strongly recommended — Section 6).
+- In **Settings → A problem with a coordinator**, name someone outside the site a neighbor can go to
+  about a coordinator. Ask that person first. A report about a coordinator goes to the *other*
+  coordinators, so while there is only one, this name is all a neighbor has.
 - *Outcome:* a team that can post, match, and answer questions confidently.
 
 ### Weeks 5–6 — Soft launch (small group)

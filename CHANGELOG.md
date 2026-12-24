@@ -5,6 +5,29 @@
 
 ## Unreleased
 
+- **When something ends, you get a real page and a way on.** Taking your ask down while a neighbor's
+  offer waited used to answer with one bare line. Now the page says who is waiting and opens the match
+  for you. A notice about a match opens that match. When an old notice or email leads to something that
+  is gone, the page says so and points you to the board. If an offer or an ask runs out, or someone
+  cancels before you both said yes, the other person hears about it, and hears what they can do next.
+  And where nobody but the two of you coordinates, the site no longer says a coordinator will pass
+  your message along.
+- **The server's logs leave you out.** They say which page was opened, when, and what went wrong. They
+  also used to keep each visitor's internet address, and now and then an email address beside an error.
+  From here on they leave out both, along with what you searched for and the private part of any link
+  we send you. They stop at a set size too, and the privacy page says all of this in its table.
+- **A report about a coordinator goes to the other coordinators, never to that one.** They aren't told
+  about it, it isn't on their reports page, and they can't close it. Before you write a word, the form
+  says who will read it. When nobody else would, there is no form: it says so, and names who to go to
+  instead. An admin can name that person in Settings, under "A problem with a coordinator". Ask them
+  first.
+- **A post that was reported can still be looked into after it is taken down.** It leaves the board
+  right away, as before. What it said stays beside the report until a coordinator closes that report,
+  and then it is deleted. From there a coordinator can also remove whoever posted it. The privacy page
+  has this in its table.
+- **If you blocked someone, the site tells you so, and only you.** Try to set up a match with a neighbor
+  you blocked and it says the block is why. The other person isn't told, as the words beside the button
+  promise.
 - **One tap or two, your ask goes up once.** A quick second tap on "Post This Need", a second try after
   your signal dropped, or a phone quietly sending it again by itself could put the same ask on the board
   twice. Now the second one finds the first, and offers work the same way. One that differs in anything

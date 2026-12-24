@@ -72,7 +72,7 @@ The `Match.transition_to()` method enforces this:
 
 - **No behavioural tracking.** There are no analytics events. No scroll depth tracking. No "engagement" metrics. The dashboard shows only *aggregate* counts: how many needs are open, how many are fulfilled, how many are stale. It does not show who is "performing" and who is not.
 
-- **IP addresses are hashed** in the audit log (`AuditLog.log()` uses a one-way hash). We log *that* something happened, not *who* did it from *where*.
+- **IP addresses are hashed** in the audit log (`AuditLog.log()` uses a one-way hash). We log *that* something happened, not *who* did it from *where*. The web server's log and the app's own leave them out altogether.
 
 - **Contact information is encrypted at rest** (Fernet encryption for `on_behalf_of` fields). Even a database breach does not expose the most vulnerable people.
 

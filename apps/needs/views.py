@@ -3,8 +3,7 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.db.models import ProtectedError, Q
-from django.http import HttpResponse
+from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, resolve_url
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -17,7 +16,8 @@ from apps.common.twice import save_once
 from apps.communities.contact_choices import contact_choices, shares_only_a_name
 from apps.communities.models import Community, Member
 from apps.matches.models import Match
-from apps.moderation.services import flag_listed_words, is_blocked_between, review_note
+from apps.matches.refusals import refuse_while_matched, refused
+from apps.moderation.services import flag_listed_words, has_blocked, is_blocked_between, keep_copies, review_note
 from apps.offers.models import Offer
 from apps.tags.badges import verified_badges_for
 
@@ -92,18 +92,8 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         viewer = Member.objects.filter(user=self.request.user, community=obj.community, is_active=True).first()
         if viewer is None:
             raise Http404("You are not a member of this community.")
-        if obj.moderation_hidden and not viewer.is_coordinator:
+        if not obj.readable_by(viewer):
             raise Http404("This post is no longer available.")
-        # Coordinators keep oversight through a block, as through a hidden post (the
-        # founder's call, 2026-10-13, bug hunt L1). The pair is still never matched.
-        if not viewer.is_coordinator and is_blocked_between(viewer, obj.requester):
-            raise Http404("This post is no longer available.")
-        # Taken down by its owner, and kept only because two neighbors were connected through it: it
-        # opens for the people it connected and for coordinators, and for nobody else.
-        if obj.status == "closed" and not (viewer.is_coordinator or viewer == obj.requester):
-            connected = obj.matches.filter(accepted_at__isnull=False)
-            if not connected.filter(Q(proposed_by=viewer) | Q(offer__offerer=viewer)).exists():
-                raise Http404("This post is no longer available.")
         return obj
 
     def get_context_data(self, **kwargs):
@@ -123,30 +113,27 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                 ctx["ask_shares"] = "nothing"
             else:
                 ctx["ask_shares"] = "coordinators" if need.category.coordinators_only_contact else "details"
-        # Only a coordinator reaches a blocked-with neighbor's page (L1, above). They see the post,
-        # but get no contact reveal and no offer buttons: the pair is never matched, and a block
-        # must not hand its blocked person a way to reach the one who blocked them. Another
-        # coordinator still has both.
-        blocked_with_poster = bool(member) and need.requester != member and is_blocked_between(member, need.requester)
-        ctx["blocked_with_poster"] = blocked_with_poster
+        # Only a coordinator reaches a blocked-with neighbor's page (L1, above). A block must not hand
+        # its blocked person a way to reach the one who made it, nor tell them it exists: they get the
+        # page of a neighbor who shares no phone or email, and MatchProposeView never matches the two.
+        # Whoever made it reads that instead of the offer buttons. Another coordinator still has both.
+        shares_block = bool(member) and need.requester != member and is_blocked_between(member, need.requester)
+        ctx["blocked_by_me"] = shares_block and has_blocked(member, need.requester)
         # §8.2: contact stays locked for ordinary members (revealed only via an
         # accepted match). Coordinators get oversight access here — audited (§8.3).
         contact_info = None
-        if (
-            member
-            and member.is_coordinator
-            and need.requester != member
-            and need.requester.is_active
-            and not blocked_with_poster
-        ):
-            contact_info = need.requester.contact_dict(need.contact_pref)
-            emit(
-                "need.contact_disclosed",
-                need,
-                user=self.request.user,
-                request=self.request,
-                details={"viewer_role": member.role},
-            )
+        if member and member.is_coordinator and need.requester != member and need.requester.is_active:
+            if shares_block:
+                contact_info = need.requester.contact_dict("in_app")  # a name and nothing else, so nothing to audit
+            else:
+                contact_info = need.requester.contact_dict(need.contact_pref)
+                emit(
+                    "need.contact_disclosed",
+                    need,
+                    user=self.request.user,
+                    request=self.request,
+                    details={"viewer_role": member.role},
+                )
         ctx["contact_info"] = contact_info
         ctx["show_contact"] = contact_info is not None
         # Federation (§2.3/§4.1): the owner's share-beyond-this-community
@@ -173,7 +160,7 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         from apps.communities.areas import area_rank, bordering_map
         from apps.communities.nearby import beyond_radius, distance_rank
         from apps.communities.related import related_category_ids
-        from apps.moderation.services import blocked_member_ids
+        from apps.moderation.services import left_out_for
 
         related_ids = related_category_ids(need.category)
         ctx["has_related_categories"] = bool(related_ids)
@@ -213,11 +200,11 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                 )
             ctx["suggested_offers"] = nearest(
                 offers.exclude(offerer=member)
-                .exclude(offerer_id__in=blocked_member_ids(member))
+                .exclude(offerer_id__in=left_out_for(member))
                 .select_related("offerer__user", "category")
                 .order_by(same_first, "-created_at")[:50]
             )
-        elif blocked_with_poster:
+        elif ctx["blocked_by_me"]:
             ctx["suggested_offers"] = Offer.objects.none()
         else:
             ctx["suggested_offers"] = nearest(
@@ -284,24 +271,29 @@ class NeedDeleteView(LoginRequiredMixin, DeleteView):
         return redirect("need-detail", slug=kwargs["slug"], pk=kwargs["pk"])
 
     def form_valid(self, form):
+        # Checked and deleted with the ask's own row held, the one every match write and every report
+        # takes first. Without it, help offered in the same moment was deleted along with the ask.
+        with transaction.atomic():
+            held = Need.objects.select_for_update().filter(pk=self.object.pk).first()
+            if held is None:  # a second tap, and the first one took it down
+                return redirect(self.get_success_url())
+            self.object = held
+            return self._take_down(form)
+
+    def _take_down(self, form):
         # Block deletion while a Match is live (proposed/accepted): the cascade
         # would destroy the Match and strand the counterpart Offer in "matched"
         # forever, with no reset path and no notification. Cancel the match first.
-        if self.object.matches.filter(status__in=("proposed", "accepted")).exists():
-            return HttpResponse(
-                "This need has an active match. Cancel the match before deleting it.",
-                status=409,
-                content_type="text/plain",
-            )
+        refusal = refuse_while_matched(self.request, self.object)
+        if refusal is not None:
+            return refusal
         # A need under an active legal hold is evidence: nothing deletes it (docs/specs/legal-hold.md).
         from apps.holds.services import need_is_held
 
         if need_is_held(self.object):
-            return HttpResponse(
-                "This need is under a legal hold and can't be deleted.",
-                status=409,
-                content_type="text/plain",
-            )
+            held = "This need is under a legal hold and can't be deleted."
+            back = [(self.object.get_absolute_url(), "Back to the ask")]
+            return refused(self.request, self.object.community.slug, held, 409, links=back)
         # Two neighbors were connected through this ask, and the match page is where either of them can
         # report or block the other. Deleting the ask took that page with it (2026-12-23), so it is
         # closed and kept, the way an offer with history is (OfferDeleteView).
@@ -324,6 +316,7 @@ class NeedDeleteView(LoginRequiredMixin, DeleteView):
                     request=self.request,
                     details={"status": self.object.status},
                 )
+                keep_copies("need", self.object)  # for a report still waiting on it (key 599)
                 return super().form_valid(form)
         except ProtectedError:
             # A record must outlive the post (a released legal hold still points at it). Keep it

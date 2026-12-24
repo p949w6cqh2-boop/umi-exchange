@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% block title %}That didn't go through{% endblock %}
 {% block content %}
-{% comment %}A refused step on a match, with a way back. It used to be one bare line of text on an
-   empty page. The status code is still the refusal's own (400, 403, 404 or 409).{% endcomment %}
+{% comment %}A refused step on a match, or a post that can't be taken down yet, with a way on. It used to be one
+   bare line of text on an empty page. The status code is still the refusal's own (400, 403, 404 or 409).
+   links: (address, words) pairs, the one to press first (apps/matches/refusals.py).{% endcomment %}
 <div class="max-w-md mx-auto mt-6 md:mt-12 umi-card !p-6 md:!p-8">
   <h1 class="font-serif text-2xl font-semibold tracking-tight text-parish-ink">That didn't go through</h1>
   <p class="text-base text-parish-ink mt-3" role="alert">{{ message }}</p>
   <div class="flex flex-wrap gap-3 mt-6">
-    {% if back_url %}<a href="{{ back_url }}" class="btn-primary">{{ back_text }}</a>{% endif %}
+    {% for url, words in links %}<a href="{{ url }}" class="{% if forloop.first %}btn-primary{% else %}btn-secondary{% endif %}">{{ words }}</a>
+    {% endfor %}
     <a href="{% url 'community-feed' slug %}" class="btn-secondary">See the board</a>
   </div>
 </div>

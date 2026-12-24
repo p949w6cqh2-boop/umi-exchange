@@ -6,11 +6,107 @@ and *complete* (their content leaves the board and their in-flight matches are
 cancelled). Every action is audited (§8.3) with PII-free details.
 """
 
+from typing import NamedTuple
+
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.text import get_text_list
 
 from apps.audit.services import emit
+
+
+def coordinators_who_read(community, *, about=None):
+    """Who is told of a report and can open it: every coordinator who can sign in, but never the one
+    it is about (founder's key 598)."""
+    from apps.communities.models import Member
+
+    serving = Member.objects.filter(
+        community=community, is_active=True, user__is_active=True, role__in=("coordinator", "admin")
+    )
+    return serving.exclude(pk=about.pk if about else None).select_related("user").order_by("display_name", "pk")
+
+
+def person_behind(target_type, target):
+    """Who a report on this is about: the person, or whoever posted it. Nobody for a page, which several
+    coordinators write, edit and publish, and nobody for a match."""
+    owner = {"member": lambda: target, "need": lambda: target.requester, "offer": lambda: target.offerer}
+    return owner[target_type]() if target_type in owner else None
+
+
+class ReportRoute(NamedTuple):
+    """Where a report would go, in the words the form shows before anyone writes one."""
+
+    readers: list
+    note: str = ""
+    outside: str = ""
+
+
+def report_route(community, target_type, *, about=None, reporter=None):
+    """Who would read a report about `about`. No readers means no report: the form is not shown, and one
+    sent from an old page is refused with these same words.
+
+    A report on somebody who doesn't coordinate needs no explaining, so it gets none.
+    """
+    readers = list(coordinators_who_read(community, about=about))
+    contact = community.concerns_contact
+    if not readers:
+        if about and about.is_active and about.is_coordinator:
+            note = (
+                f"{about.display_name} is the only coordinator here, "
+                "so nobody else on this site would read a report about them."
+            )
+        else:
+            note = "Nobody is coordinating here right now, so nobody would read a report."
+        return ReportRoute([], note, f"You can go to: {contact}" if contact else "Please talk to someone you trust.")
+    if target_type == "page":
+        note = "The coordinators here write these pages, and they are the ones who will read this."
+    elif about and about.is_active and about.is_coordinator:
+        others = [r.display_name for r in readers if r != reporter]
+        if not others:
+            who = "Nobody else here"
+        elif len(others) > 3:
+            who = f"The other {len(others)} coordinators"
+        else:
+            who = get_text_list(others, "and")
+        note = (
+            f"{about.display_name} coordinates here. They won't be told about your report, "
+            f"and the reports page won't show it to them. {who} will read it. "
+            "Whoever runs this site's server could still look it up."
+        )
+    else:
+        return ReportRoute(readers)
+    return ReportRoute(readers, note, f"You can also go to: {contact}" if contact else "")
+
+
+def keep_copies(target_type, post):
+    """`post` is about to be deleted: what it said stays with each open report a neighbor made about it.
+
+    Only there, and only until that report is closed (founder's key 599). Nothing is kept of a post
+    nobody reported. Call it inside the delete's transaction, with the post's row locked."""
+    from .models import Flag
+
+    # Never on_behalf_of_name: the person an ask was for did not write it.
+    Flag.objects.filter(target_type=target_type, target_id=post.pk, status="open", reporter__isnull=False).update(
+        kept={
+            "title": post.title,
+            "description": post.description,
+            "category": post.category.name,
+            "area": post.neighborhood,
+            "posted": date_format(timezone.localtime(post.created_at), "M j, Y"),
+        }
+    )
+
+
+def forget_closed_copies():
+    """A copy a legal hold kept when its report was closed goes once no hold covers it. Daily, with the
+    needs' own sweep (apps/needs/tasks.py). Returns how many went."""
+    from apps.holds.services import held_reports_q
+
+    from .models import Flag
+
+    return Flag.objects.exclude(status="open").filter(kept__isnull=False).exclude(held_reports_q()).update(kept=None)
 
 
 def review_note(subject):
@@ -28,7 +124,6 @@ def flag_listed_words(target, target_type, *texts, author, request=None):
     Every coordinator but the author is told, as for a member's report. Returns the listed
     word the text used (whether or not a new flag was needed), or None.
     """
-    from apps.communities.models import Member
     from apps.communities.validators import find_listed_word
     from apps.notifications.adapter import NotificationAdapter
 
@@ -53,11 +148,7 @@ def flag_listed_words(target, target_type, *texts, author, request=None):
     except IntegrityError:
         return word  # already waiting in the queue
     emit("flag.created", flag, request=request, details={"target_type": target_type, "automatic": True})
-    for coordinator in (
-        Member.objects.filter(community=community, is_active=True, role__in=("coordinator", "admin"))
-        .exclude(pk=author.pk)
-        .select_related("user")
-    ):
+    for coordinator in coordinators_who_read(community, about=author):
         NotificationAdapter.send(
             coordinator.user,
             "flag_received",
@@ -76,6 +167,11 @@ def is_blocked_between(member_a, member_b):
     return Block.objects.filter(Q(blocker=member_a, blocked=member_b) | Q(blocker=member_b, blocked=member_a)).exists()
 
 
+def has_blocked(member, other):
+    """Whether `member` made a block on `other`. Only ever said to `member`: the other person is not told."""
+    return member.blocks_made.filter(blocked=other).exists()
+
+
 def blocked_member_ids(member):
     """The set of Member ids `member` is blocked-with, in either direction.
     Used to filter feeds and lists in one query rather than per-row checks."""
@@ -84,6 +180,15 @@ def blocked_member_ids(member):
     made = Block.objects.filter(blocker=member).values_list("blocked_id", flat=True)
     got = Block.objects.filter(blocked=member).values_list("blocker_id", flat=True)
     return set(made) | set(got)
+
+
+def left_out_for(member):
+    """Whose posts the home page and the lists of who could help whom leave out for `member`: everyone they
+    share a block with. A coordinator keeps the whole board (the founder's call, 2026-10-13, L1), so for them it
+    is only whoever they blocked themselves: what those lists say has to agree with the board they see."""
+    if member.is_coordinator:
+        return set(member.blocks_made.values_list("blocked_id", flat=True))
+    return blocked_member_ids(member)
 
 
 def _cancel_in_flight_matches(member):
@@ -147,6 +252,7 @@ def leave_community(member, *, request=None):
     audited counts. Raises LastAdminError, changing nothing, for the community's last admin.
     """
     from apps.communities.models import LastAdminError, Member, lock_admin_seats
+    from apps.matches.endings import tell_it_closed_early
     from apps.needs.models import Need
     from apps.notifications.adapter import NotificationAdapter
     from apps.offers.models import Offer
@@ -180,10 +286,14 @@ def leave_community(member, *, request=None):
     slug = member.community.slug
     for match in cancelled:
         for other in {match.need.requester, match.helper_member} - {member}:
+            title = f"Match on '{match.need.title}' was cancelled"
+            if match.accepted_at is None:
+                tell_it_closed_early(match, other, title, "This one won't go ahead.")
+                continue
             NotificationAdapter.send(
                 other.user,
                 "match_cancelled",
-                f"Match on '{match.need.title}' was cancelled",
+                title,
                 "Open the match to see where things stand.",
                 link=f"/c/{slug}/matches/{match.id}/",
             )

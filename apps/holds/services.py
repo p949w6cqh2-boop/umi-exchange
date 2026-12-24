@@ -59,3 +59,14 @@ def need_is_held(need):
     from apps.needs.models import Need
 
     return everything_held() or Need.objects.filter(held_needs_q(), pk=need.pk).exists()
+
+
+def held_reports_q():
+    """Q matching reports in a community covered by an active hold: what a deleted post said is evidence too."""
+    return Q(community__in=active().filter(scope=LegalHold.SCOPE_COMMUNITY).values("community"))
+
+
+def report_is_held(report):
+    from apps.moderation.models import Flag
+
+    return everything_held() or Flag.objects.filter(held_reports_q(), pk=report.pk).exists()

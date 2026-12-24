@@ -107,10 +107,11 @@ class TestDeletingAnAccount:
         """Clearing the number made a deleted coordinator's acts read as "the system"."""
         community = CommunityFactory()
         coordinator = MemberFactory(community=community, role="coordinator")
+        reader = MemberFactory(community=community, role="coordinator")
         AuditLog.log(coordinator.user, "community.updated", "community", community.pk)
         coordinator.user.delete()
         connection.check_constraints()
-        [row] = describe(events(community), community)
+        [row] = describe(events(community, reader), community)
         assert row["who"] == "a former member"
 
 

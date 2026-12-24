@@ -104,16 +104,18 @@ class NotificationAdapter:
 
             email.send(fail_silently=False)
             logger.info(
-                "Email sent to %s for notification type=%s",
-                recipient_user.email,
+                "Email sent to user %s for notification type=%s",
+                recipient_user.pk,
                 "notification",
             )
             return True
 
         except Exception as e:
+            # What kind of failure, not its words: a mail server's answer repeats the address it refused.
             logger.warning(
-                "Email failed for user %s: %s",
+                "Email failed for user %s: %s %s",
                 recipient_user.pk,
-                str(e),
+                type(e).__name__,
+                getattr(e, "smtp_code", ""),
             )
             return False
