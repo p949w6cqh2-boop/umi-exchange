@@ -259,7 +259,8 @@ def _safe_redirect(request, community):
 class BlockCreateView(LoginRequiredMixin, View):
     """A neighbor blocks another: preventative and quiet. No future matches
     between them, hidden from each other's board. The blocked person is not
-    notified, and contact already revealed by a past match is not recalled."""
+    notified. A past match is not recalled, and what was already seen cannot be:
+    its page stops showing the two of them each other's details."""
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug, is_active=True)
