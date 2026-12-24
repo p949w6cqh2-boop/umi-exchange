@@ -10,7 +10,8 @@
     <h1 class="font-serif text-2xl font-semibold text-parish-ink">Post a need</h1>
   </div>
 
-  <form method="post" class="space-y-6" hx-post="{% url 'need-create' community.slug %}" hx-target="body">
+  {% include "components/_no_contact_note.html" %}
+  <form method="post" class="space-y-6{% if only_a_name %} mt-6{% endif %}" hx-post="{% url 'need-create' community.slug %}" hx-target="body">
     {% csrf_token %}
     {% if form.non_field_errors %}<p class="text-sm text-red-600" role="alert">{{ form.non_field_errors.0 }}</p>{% endif %}
 
@@ -84,9 +85,9 @@
     <fieldset>
       <legend class="umi-label">How should the helper contact you?</legend>
       <div class="space-y-2">
-        {% for value, label in form.fields.contact_pref.choices %}
+        {% for value, label, chosen in contact_choices %}
         <label class="flex items-center gap-3 min-h-[44px] cursor-pointer">
-          <input type="radio" name="contact_pref" value="{{ value }}" {% if form.is_bound %}{% if form.contact_pref.value == value %}checked{% endif %}{% elif value == "in_app" %}checked{% endif %}
+          <input type="radio" name="contact_pref" value="{{ value }}" {% if chosen %}checked{% endif %}
                  class="w-4 h-4 accent-[var(--umi-primary)]">
           <span class="text-base text-parish-ink/80">{{ label }}</span>
         </label>

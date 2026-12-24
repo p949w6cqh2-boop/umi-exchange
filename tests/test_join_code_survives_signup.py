@@ -97,7 +97,9 @@ def test_the_whole_newcomer_path_ends_at_a_filled_join_form(client):
     assert PENDING_JOIN_CODE_KEY not in client.session
 
 
-def test_without_a_kept_code_the_email_link_still_goes_to_settings(client):
+def test_without_a_kept_code_the_email_link_goes_to_the_join_page_too(client):
+    """It used to go to their settings, where nothing says how to join (2026-12-23). Someone who is
+    already in a community still lands on settings (tests/test_first_day.py)."""
     assert _register(client, 2, "colm", "colm@example.org").status_code == 302
     response = client.get(_confirm_link(mail.outbox[-1]))
-    assert response["Location"] == reverse("account-settings")
+    assert response["Location"] == reverse("community-join")

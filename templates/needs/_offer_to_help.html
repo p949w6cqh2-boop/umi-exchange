@@ -1,6 +1,6 @@
 {# For a neighbor with no offer that fits this ask (519). Pressing the button is their yes, so what the #}
 {# asker gets, when they get it, and what the board does not do are all said here, before the press. #}
-<form method="post" action="{% url 'match-propose' community.slug %}" class="umi-card p-5 sm:p-6">
+<form method="post" action="{% url 'match-propose' community.slug %}" class="umi-card p-5 sm:p-6" data-once>
   {% csrf_token %}
   <input type="hidden" name="need_id" value="{{ need.id }}">
   <p class="text-base text-parish-ink/80">You can help without one.</p>

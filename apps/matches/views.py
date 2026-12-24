@@ -9,10 +9,10 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.html import escape
 from django.views import View
 from django.views.generic import DetailView
 
@@ -24,7 +24,7 @@ from apps.communities.models import Community, Member
 from apps.communities.nearby import beyond_radius
 from apps.communities.related import related_category_ids
 from apps.communities.validators import sanitize_text_field
-from apps.moderation.services import flag_listed_words, is_blocked_between, review_note
+from apps.moderation.services import blocked_member_ids, flag_listed_words, is_blocked_between, review_note
 from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
 from apps.offers.models import Offer
@@ -32,15 +32,27 @@ from apps.offers.models import Offer
 from .models import Match, OfferAsk
 
 
-def _reject(request, slug, pk, message, status):
-    """Return an error response, as an HTMX toast when applicable, otherwise a
-    plain response carrying the status code (so callers/tests see 400/403/409)."""
+def _reject(request, slug, pk, message, status, *, back="need-detail"):
+    """Refuse and say why: an HTMX toast when applicable, otherwise a page with a way back, carrying
+    the status code either way (400/403/404/409). The message is plain text: the page escapes it, and
+    so does a toast. `back` names the page `pk` belongs to; None when this person may not open it (a
+    taken-down ask, a block), so the way out is never a dead end."""
     if getattr(request, "htmx", False):
         return HttpResponse(
             status=status,
             headers={"HX-Trigger": json.dumps({"showToast": {"message": message, "type": "error"}})},
         )
-    return HttpResponse(message, status=status)
+    return render(
+        request,
+        "matches/refused.html",
+        {
+            "slug": slug,
+            "message": message,
+            "back_url": reverse(back, kwargs={"slug": slug, "pk": pk}) if back else None,
+            "back_text": "Back to the match" if back == "match-detail" else "Back to the ask",
+        },
+        status=status,
+    )
 
 
 class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
@@ -62,7 +74,7 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         # this, a hidden post stays matchable and its owner's contact is disclosed
         # on accept, defeating the hide.
         if (need.moderation_hidden or (offer is not None and offer.moderation_hidden)) and not member.is_coordinator:
-            return _reject(request, slug, need_id, "This post is no longer available.", 404)
+            return _reject(request, slug, need_id, "This post is no longer available.", 404, back=None)
 
         # Self-matching prevention (Protocol Section 8.6): the proposer must not
         # be the need's requester, and an offer owned by the requester cannot be
@@ -86,7 +98,7 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
             or (offer is not None and is_blocked_between(member, offer.offerer))
             or (offer is not None and is_blocked_between(need.requester, offer.offerer))
         ):
-            return _reject(request, slug, need_id, "This match can't be made.", 409)
+            return _reject(request, slug, need_id, "This match can't be made.", 409, back=None)
 
         # H-2: a member may only propose an OFFER THEY OWN — UNLESS they are a
         # coordinator/admin brokering the match on a member's behalf.
@@ -103,7 +115,7 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         # filed elsewhere cannot help, and a coordinator brokering gets no exemption for the helper.
         helper = offer.offerer if offer is not None else member
         if not need.category.helper_allowed(helper):
-            return _reject(request, slug, need_id, escape(need.category.helper_refusal()), 403)
+            return _reject(request, slug, need_id, need.category.helper_refusal(), 403)
 
         # A volunteer with no offer says how the asker may reach them; an offer already says it.
         # Nothing sent (a page opened before this existed) keeps the old reveal, a name.
@@ -129,8 +141,13 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
             # bug hunt, L40). Under the need's lock, the order every match write takes, an
             # identical live one is the answer instead.
             Need.objects.select_for_update().get(pk=need.pk)
+            # For someone offering their own help, any live one is: the asker already has their name,
+            # and a second match would be a second notice about the same person.
+            same = Q(offer=offer)
+            if helper == member:
+                same = Q(offer__isnull=True) | Q(offer__offerer=member)
             existing = Match.objects.filter(
-                need=need, offer=offer, proposed_by=member, status__in=("proposed", "accepted")
+                same, need=need, proposed_by=member, status__in=("proposed", "accepted")
             ).first()
             if existing is not None:
                 messages.info(request, "You've already proposed this one.")
@@ -166,7 +183,10 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
 
         if helper == member:
             asker = need.requester.display_name
-            messages.success(request, f"{asker} gets a notice, and you'll get one when they answer.")
+            messages.success(
+                request,
+                f"{asker} gets a notice, and you'll get one when they answer. They may not see it right away.",
+            )
         else:
             messages.success(request, "Match proposed! Both parties will be notified.")
         return redirect("match-detail", slug=slug, pk=match.id)
@@ -187,7 +207,7 @@ class MatchAskView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         offer = get_object_or_404(Offer, id=uuid_or_404(request.POST.get("offer_id")), community=community)
 
         if need.moderation_hidden or offer.moderation_hidden:
-            return _reject(request, slug, need.id, "This post is no longer available.", 404)
+            return _reject(request, slug, need.id, "This post is no longer available.", 404, back=None)
         if need.requester_id != member.id or need.requester.user_id != request.user.id:
             return _reject(request, slug, need.id, "Only the person who posted this can ask.", 403)
         if offer.offerer_id == member.id or offer.offerer.user_id == request.user.id:
@@ -284,19 +304,30 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
             ctx["my_yes"], ctx["their_yes"] = match.helper_said_yes, match.asker_said_yes
             ctx["other_party"] = match.need.requester
 
+        # What the accept box may promise, from the rule that will do the revealing.
+        if match.status == "proposed" and ctx["is_participant"]:
+            ctx["promise"] = match.what_a_yes_shares(member)
+
         # Contact revelation (Protocol Section 8.2)
         ctx["contact_info"] = match.get_contact_info_for(member)
         ctx["show_contact"] = ctx["contact_info"] is not None
 
-        # Report/block this neighbor: only for a participant, at every status, and only when the
-        # counterpart is a local, active member (skips federated proxies). It used to wait for the
+        # Report/block this neighbor: only for a participant, at every status. It used to wait for the
         # contact reveal, so a helper could propose, block the asker, and leave them no page to
         # report from: the offer's own page is hidden by the block. Names are on this page from
-        # the start, so waiting protected nobody.
+        # the start, so waiting protected nobody. Someone who has left the community stays
+        # reportable too: a helper could get the asker's details and then leave, and leaving took
+        # both controls off the only page the asker still had. What is skipped is an account that is
+        # nobody here (another community's stand-in, or one that was erased) and someone a
+        # coordinator has removed, about whom there is nothing left to do.
         counterpart = match.counterpart_member_for(member)
         ctx["counterpart"] = counterpart
         ctx["can_flag_member"] = bool(
-            ctx["is_participant"] and counterpart and counterpart.community_id == community.id and counterpart.is_active
+            ctx["is_participant"]
+            and counterpart
+            and counterpart.community_id == community.id
+            and counterpart.user.is_active
+            and counterpart.removed_at is None
         )
 
         # Federation (Stage C2): on a federated match the proxy member carries
@@ -369,7 +400,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
             # community identified by the URL slug.  Without this, a
             # coordinator in Community A could mutate matches in Community B.
             if need.community_id != community.id:
-                return _reject(request, slug, pk, "Match does not belong to this community.", 403)
+                return _reject(request, slug, pk, "Match does not belong to this community.", 403, back=None)
 
             # Authorization (Protocol Section 8.2): only the need requester, the
             # offer owner (or, for a direct-volunteer match, the proposer), or a
@@ -380,18 +411,31 @@ class MatchUpdateView(LoginRequiredMixin, View):
             else:
                 is_offerer = match.proposed_by_id == member.id  # direct volunteer
             if not (is_requester or is_offerer or member.is_coordinator):
-                return _reject(request, slug, pk, "You are not authorized to update this match.", 403)
+                return _reject(
+                    request, slug, pk, "You are not authorized to update this match.", 403, back="match-detail"
+                )
+
+            # The same button twice, or a page left open while the other person acted: the match is
+            # already where this asks it to be, so show it to them. It used to be a refusal.
+            if match.status == new_status:
+                return redirect("match-detail", slug=slug, pk=pk)
+
+            # It ended while this page was open. A yes was still written down ("Your yes is in"), and
+            # the other person was told to open the match and answer it.
+            if not Match.VALID_TRANSITIONS.get(match.status):
+                closed = "This match has already closed, so nothing was changed."
+                return _reject(request, slug, pk, closed, 409, back="match-detail")
 
             # Double-accept guard (Section 8.7): the need must still be open to accept.
             if new_status == "accepted" and need.status != "open":
-                return _reject(request, slug, pk, "This need has already been matched.", 409)
+                return _reject(request, slug, pk, "This need has already been matched.", 409, back="match-detail")
 
             # Offer over-commitment guard (Section 8.7 for the offer): an offer is
             # single-use — once accepted against one need it must not be accepted
             # against another. Checked under the offer's row lock so concurrent
             # accepts of two matches sharing one offer cannot both pass.
             if new_status == "accepted" and match.offer is not None and match.offer.status != "active":
-                return _reject(request, slug, pk, "That offer has already been matched.", 409)
+                return _reject(request, slug, pk, "That offer has already been matched.", 409, back="match-detail")
 
             # Moderation containment on accept (mirrors the propose-time guard and
             # the read gate): a need/offer hidden AFTER this match was proposed
@@ -403,7 +447,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
                 and (need.moderation_hidden or (match.offer is not None and match.offer.moderation_hidden))
                 and not member.is_coordinator
             ):
-                return _reject(request, slug, pk, "This post is no longer available.", 409)
+                return _reject(request, slug, pk, "This post is no longer available.", 409, back="match-detail")
 
             # Block on accept: a block created after the proposal must stop the
             # §8.2 contact reveal — the exact recall a block promises. Party-based
@@ -413,10 +457,10 @@ class MatchUpdateView(LoginRequiredMixin, View):
             if new_status == "accepted":
                 offering_member = match.offer.offerer if match.offer is not None else match.proposed_by
                 if is_blocked_between(need.requester, offering_member):
-                    return _reject(request, slug, pk, "This match can't go ahead.", 409)
+                    return _reject(request, slug, pk, "This match can't go ahead.", 409, back="match-detail")
                 # The required tag (402), checked again: one revoked since the proposal stops it here.
                 if not need.category.helper_allowed(offering_member):
-                    return _reject(request, slug, pk, escape(need.category.helper_refusal()), 403)
+                    return _reject(request, slug, pk, need.category.helper_refusal(), 403, back="match-detail")
 
             # Every person says yes (the founder's call, 2026-10-06). Only the two people in
             # the match can say it, never a coordinator for them (spec §4.1), and contact opens
@@ -425,8 +469,13 @@ class MatchUpdateView(LoginRequiredMixin, View):
             first_yes_only = False
             if new_status == "accepted":
                 if not (is_requester or is_offerer):
-                    return _reject(request, slug, pk, "Only the two people in a match can say yes to it.", 403)
+                    return _reject(
+                        request, slug, pk, "Only the two people in a match can say yes to it.", 403, back="match-detail"
+                    )
+                said_before = match.asker_said_yes if is_requester else match.helper_said_yes
                 if not match.record_yes(member):
+                    if said_before:  # a second tap: the other person has been told already
+                        return redirect("match-detail", slug=slug, pk=pk)
                     first_yes_only = True
 
             if not first_yes_only:
@@ -441,7 +490,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
                 try:
                     match.transition_to(new_status)
                 except ValidationError as e:
-                    return _reject(request, slug, pk, str(e.message), 409)
+                    return _reject(request, slug, pk, str(e.message), 409, back="match-detail")
 
                 # Federation (Stage C2): queue the peer event INSIDE the
                 # transaction so it commits (or rolls back) with the transition —
@@ -525,10 +574,15 @@ class MatchUpdateView(LoginRequiredMixin, View):
                     link=f"/c/{slug}/matches/{match.id}/",
                 )
             if only_a_name:
-                participant_ids = [p.pk for p in (need.requester, match.helper_member) if p is not None]
+                # Not the two of them, not whoever just acted, and nobody who shares a block with
+                # either: a block must not end with that person carrying the messages.
+                leave_out = {member.pk}
+                for participant in (need.requester, match.helper_member):
+                    if participant is not None:
+                        leave_out |= {participant.pk} | blocked_member_ids(participant)
                 for coordinator in (
                     Member.objects.filter(community=community, is_active=True, role__in=("coordinator", "admin"))
-                    .exclude(pk__in=participant_ids + [member.pk])
+                    .exclude(pk__in=leave_out)
                     .select_related("user")
                 ):
                     NotificationAdapter.send(

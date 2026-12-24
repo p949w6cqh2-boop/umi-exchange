@@ -43,6 +43,11 @@ class NeedForm(forms.ModelForm):
         if community:
             self.fields["category"].queryset = community.categories.filter(is_active=True)
         fit_area_field(self, community, {"class": INPUT})
+        if self.instance._state.adding:
+            # A new ask opens on "In-app". Coordinators see a shared phone or email from the moment
+            # it is posted, so sharing one is the asker's choice, never a setting they had to notice
+            # and undo. The page used to force this; the model's own default is "any".
+            self.initial["contact_pref"] = "in_app"
 
     def clean_title(self):
         """Trimmed. A listed word flags the saved post for review; it never refuses it."""

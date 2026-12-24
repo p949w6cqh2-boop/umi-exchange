@@ -29,7 +29,7 @@
           sheet, or just ask them. No code?
           <a href="{% url 'community-directory' %}" class="text-umi-primary hover:underline">See communities that list themselves.</a>
         </p>
-        <form method="post" class="space-y-5 mt-auto">
+        <form method="post" class="space-y-5 mt-auto" data-once>
           {% csrf_token %}
           <div>
             <label for="{{ form.join_code.id_for_label }}" class="umi-label">Invite code</label>

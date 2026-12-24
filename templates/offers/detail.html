@@ -44,7 +44,7 @@
           <p class="text-sm text-parish-ink/70 mt-0.5">{{ need.requester.display_name }} &middot; {{ need.get_urgency_display }}{% if need.category_id != offer.category_id %} &middot; {{ need.category.name }}{% endif %}{% if need.neighborhood %} &middot; {{ need.neighborhood }}{% endif %}</p>
         </div>
         {% if is_own_offer %}
-        <form method="post" action="{% url 'match-propose' community.slug %}">
+        <form method="post" action="{% url 'match-propose' community.slug %}" data-once>
           {% csrf_token %}
           <input type="hidden" name="need_id" value="{{ need.id }}">
           <input type="hidden" name="offer_id" value="{{ offer.id }}">
@@ -56,6 +56,9 @@
       <p class="text-sm text-parish-ink/70">No open needs in this category{% if has_related_categories %} or a related one{% endif %} yet.</p>
       {% endfor %}
     </div>
+    {% if matching_needs and is_own_offer %}
+    <p class="text-sm text-parish-ink/70 mt-3">{% include "components/_limits_line.html" %}</p>
+    {% endif %}
   </div>
   {% endif %}
 
