@@ -11,6 +11,40 @@
 #     and Caddy errors trying to write it)
 #   - header_up X-Real-IP {remote_host}: load-bearing for Django's audit-log IP
 #     hashing + rate limiting; safe only while Caddy is the edge proxy.
+#   - the log keeps which page was asked for, when, and how it went, and leaves out who
+#     asked. The privacy page says so; tests/test_the_server_log_names_nobody.py checks it.
+#   - a change here reaches the running server only when it is loaded (runbook §5).
+
+# What every line this server writes leaves out: who it was, and the private part of a link.
+(no_visitors) {
+    format filter {
+        wrap console
+        fields {
+            request>remote_ip delete
+            request>remote_port delete
+            request>client_ip delete
+            request>headers delete
+            request>tls delete
+            resp_headers delete
+            remote_addr delete
+            user_agent delete
+            request>uri regexp "^(/auth/(?:verify|email/confirm|password/reset)/).+$|\?.*$" "$1(cut)"
+            error regexp "\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?|\[[^\]\s]+\]:\d+" "(cut)"
+        }
+    }
+}
+
+{
+    log {
+        output stdout
+        import no_visitors
+        # When someone loses signal halfway through sending, the reason names their address in its own
+        # words, where the rules above do not reach. That line is dropped. The visit still has a line,
+        # with its status.
+        exclude http.log.error
+    }
+}
+
 www.reciprocalaid.network {
     redir https://reciprocalaid.network{uri} permanent
 }
@@ -20,7 +54,7 @@ reciprocalaid.network {
 
     log {
         output stdout
-        format console
+        import no_visitors
     }
 
     header {
