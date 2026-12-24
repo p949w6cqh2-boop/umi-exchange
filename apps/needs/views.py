@@ -3,7 +3,7 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, resolve_url
 from django.urls import reverse_lazy
@@ -96,6 +96,11 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         # founder's call, 2026-10-13, bug hunt L1). The pair is still never matched.
         if not viewer.is_coordinator and is_blocked_between(viewer, obj.requester):
             raise Http404("This post is no longer available.")
+        # Taken down by its owner, and kept only because two neighbors were connected through it: it
+        # opens for the people matched on it and for coordinators, and for nobody else.
+        if obj.status == "closed" and not (viewer.is_coordinator or viewer == obj.requester):
+            if not obj.matches.filter(Q(proposed_by=viewer) | Q(offer__offerer=viewer)).exists():
+                raise Http404("This post is no longer available.")
         return obj
 
     def get_context_data(self, **kwargs):
