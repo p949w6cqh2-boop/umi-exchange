@@ -29,6 +29,11 @@
     input.dataset.pwToggle = "1";
     if (!input.id) input.id = "umi-pw-" + made;
     made += 1;
+    // Shown, the box is an ordinary text box, and a phone would capitalize the first letter of a new
+    // password or "correct" it. The same password typed hidden next week would then be refused.
+    input.setAttribute("autocapitalize", "none");
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute("spellcheck", "false");
 
     var wrap = document.createElement("span");
     wrap.className = "umi-pw-wrap";

@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -36,14 +37,33 @@ from .services import reinstate_member, remove_member
 TARGET_MODELS = {"need": Need, "offer": Offer, "member": Member, "page": CommunityPage}
 
 
-def _resolve_target(community, target_type, target_id):
-    """The flagged thing, scoped HARD to this community (IDOR guard)."""
+def _were_matched(one, other):
+    """Whether these two members have ever been the two people in a match."""
+
+    def asked_and_helped(asker, helper):
+        return Q(need__requester=asker) & (Q(offer__offerer=helper) | Q(offer__isnull=True, proposed_by=helper))
+
+    return Match.objects.filter(asked_and_helped(one, other) | asked_and_helped(other, one)).exists()
+
+
+def _resolve_target(community, target_type, target_id, *, reporter=None):
+    """The flagged thing, scoped HARD to this community (IDOR guard).
+
+    A neighbor who has left can still be reported, by someone who was matched with them: otherwise a
+    helper could get an asker's details, leave, and be out of reach. The queue (no `reporter`) finds
+    them too, so a coordinator can stop them coming back with the code. Someone already removed, or
+    whose account is gone, is not found: there is nothing left to do about them.
+    """
     target_id = _uuid_or_404(target_id)
     if target_type == "match":
         return get_object_or_404(Match.objects.select_related("need"), pk=target_id, need__community=community)
     model = TARGET_MODELS[target_type]
     if target_type == "member":
-        return get_object_or_404(model, pk=target_id, community=community, is_active=True)
+        here_or_left = Q(is_active=True) | Q(removed_at__isnull=True, user__is_active=True)
+        person = get_object_or_404(model, here_or_left, pk=target_id, community=community)
+        if not person.is_active and reporter is not None and not _were_matched(reporter, person):
+            raise Http404("This neighbor is no longer here.")
+        return person
     if target_type == "page":
         # The queue row names the author (conflict-of-interest line) — fetch it with the page.
         return get_object_or_404(model.objects.select_related("created_by"), pk=target_id, community=community)
@@ -71,7 +91,7 @@ class FlagCreateView(LoginRequiredMixin, View):
         if target_type not in TARGET_MODELS:
             messages.error(request, "That can't be reported.")
             return redirect("community-feed", slug=community.slug)
-        target = _resolve_target(community, target_type, request.POST.get("target_id"))
+        target = _resolve_target(community, target_type, request.POST.get("target_id"), reporter=member)
 
         form = FlagForm(request.POST)
         if not form.is_valid():

@@ -4,7 +4,13 @@ from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 
+from .usernames import account_named
+
 User = get_user_model()
+
+# On a username box: leave the letters the way they were typed. A phone otherwise capitalizes the
+# first one and "corrects" a name it does not know.
+NAME_AS_TYPED = {"autocapitalize": "none", "autocorrect": "off", "spellcheck": "false", "autocomplete": "username"}
 
 
 class ConfirmedEmailPasswordResetForm(PasswordResetForm):
@@ -66,6 +72,7 @@ class RegistrationForm(forms.ModelForm):
                 attrs={
                     "class": "w-full border border-gray-300 rounded-lg px-3 py-3 text-base min-h-[44px]",
                     "placeholder": "Choose a username",
+                    **NAME_AS_TYPED,
                 }
             ),
         }
@@ -112,11 +119,19 @@ class RegistrationForm(forms.ModelForm):
 
 
 class LoginForm(AuthenticationForm):
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        # The stock words say capitals may count in both boxes. In the username they no longer do.
+        "invalid_login": "That username and password don't match. Check both and try again. "
+        "Capital letters count in the password.",
+    }
+
     username = forms.CharField(
         widget=forms.TextInput(
             attrs={
                 "class": "w-full border border-gray-300 rounded-lg px-3 py-3 text-base min-h-[44px]",
                 "placeholder": "Username",
+                **NAME_AS_TYPED,
             }
         )
     )
@@ -128,6 +143,13 @@ class LoginForm(AuthenticationForm):
             }
         )
     )
+
+    def clean_username(self):
+        """Any capitals will do (usernames.py). Only the name is matched this way: the password is
+        still checked against that one account, and the sign-in backend is untouched."""
+        typed = self.cleaned_data["username"]
+        account = account_named(typed)
+        return account.get_username() if account else typed
 
 
 INPUT_CLASS = "w-full border border-gray-300 rounded-lg px-3 py-3 text-base min-h-[44px]"

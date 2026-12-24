@@ -5,6 +5,20 @@
 
 ## Unreleased
 
+- **A first day that goes through, even with an old phone and no email.** Signing in no longer cares
+  about capital letters in your username, and neither does your paper recovery code. (They still count
+  in your password.) The paper now carries your username beside the code, because you need both. A
+  second tap on "Create account" can't skip that page any more. Once a coordinator vouches for you,
+  tap "I've been vouched for" and you are taken to join. After you confirm your email, you land where
+  you join, not in your settings.
+- **The board tells you what will really happen.** Before you accept a match it says whether the other
+  person will see your details or only your name. When you post, it shows only the ways to reach you
+  that would work. If we have no email for you, it says we can't tell you when someone offers, so you
+  know to come back and look. If something you send doesn't go through, it says so and keeps what you
+  typed. Saying yes twice is fine now, and a step that can't be done gives you a way back.
+- **You can still report or block someone who has left.** Leaving the community used to take both away
+  from the person they had been matched with. A coordinator can also keep them from coming back in
+  with the code.
 - **The "first steps" card points the right way, and the spelling is American.** The card said "the
   spotlight above" for something that sits below it, and said it even when no one was waiting. Now it
   says "start with the ask just below these steps", and only when there is one. The last British

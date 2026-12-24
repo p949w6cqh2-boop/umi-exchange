@@ -209,6 +209,8 @@
     transform: translateY(-1px);
   }
   .btn-secondary:active { transform: translateY(0) scale(0.98); }
+  /* Sent, and waiting for the answer (data-once, static/js/actions.js): the tap was felt. */
+  form[aria-busy="true"] button[type="submit"] { opacity: 0.6; cursor: progress; }
   .btn-accent {
     @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 min-h-[48px] font-semibold;
     background-color: var(--umi-accent);

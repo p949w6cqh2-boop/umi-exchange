@@ -4,7 +4,7 @@
 <div class="max-w-md mx-auto">
   <h1 class="font-serif text-2xl font-semibold tracking-tight text-parish-ink mb-6">Use your recovery code</h1>
   <p class="text-base text-parish-ink/70 mb-4">Type your username and the code from your paper. Then you'll choose a new password.</p>
-  <form method="post" class="umi-card space-y-4">
+  <form method="post" class="umi-card space-y-4" data-once>
     {% csrf_token %}
     {% if form.non_field_errors %}<p class="text-sm text-red-600" role="alert">{{ form.non_field_errors.0 }}</p>{% endif %}
     {% for field in form %}

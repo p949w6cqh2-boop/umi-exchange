@@ -30,12 +30,17 @@
         <div class="border border-[var(--umi-border)] rounded-xl p-4">
           <h2 class="font-semibold text-parish-ink mb-1.5">Or ask a coordinator</h2>
           <p class="text-sm text-parish-ink/70">
-            Tell a coordinator at church your username — <strong>{{ user.username }}</strong> — and they
-            can vouch for you in person. That's it; no screens required on your end.
+            Tell a coordinator at church your username, <strong>{{ user.username }}</strong>, and they
+            can vouch for you in person. Once they have, tap this button.
           </p>
-          <p class="text-sm text-parish-ink/70 mt-2">
+          {% if not_yet %}
+          <p class="text-base text-parish-ink mt-3" role="status">Not yet. Ask them to check the name they
+            typed. Yours is <strong class="break-all">{{ user.username }}</strong>.</p>
+          {% endif %}
+          <a href="{% url 'verify-pending' %}?check=1" class="btn-primary mt-3">I've been vouched for</a>
+          <p class="text-sm text-parish-ink/70 mt-3">
             You don't need to have joined a community first. A coordinator can vouch for you by
-            username alone, and you'll still use a join code afterwards like everyone else.
+            username alone. Then you join with your community's invite code, like everyone else.
           </p>
         </div>
       </div>

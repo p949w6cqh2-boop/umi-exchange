@@ -1094,21 +1094,20 @@ class VouchMemberView(LoginRequiredMixin, View):
         username = (request.POST.get("username") or "").strip()
         from django.contrib.auth import get_user_model
 
+        from apps.accounts.usernames import accounts_named
+
         # The exact username first. Ignoring case only when that finds one account: with "Maria"
         # and "maria" both registered, a case-blind .first() vouched for whichever sorted first
         # (2026-10 bug hunt, L31).
-        accounts = get_user_model().objects.filter(is_active=True)
-        target = accounts.filter(username=username).first()
-        if target is None:
-            near = list(accounts.filter(username__iexact=username)[:2])
-            if len(near) > 1:
-                messages.error(
-                    request,
-                    "More than one account has that name with different capital letters. "
-                    "Ask your neighbor to show you their username exactly.",
-                )
-                return redirect(back, slug=slug)
-            target = near[0] if near else None
+        found = accounts_named(username, get_user_model().objects.filter(is_active=True))
+        if len(found) > 1:
+            messages.error(
+                request,
+                "More than one account has that name with different capital letters. "
+                "Ask your neighbor to show you their username exactly.",
+            )
+            return redirect(back, slug=slug)
+        target = found[0] if found else None
         if target is None:
             messages.error(request, "No account with that username. Check the spelling with your neighbor.")
             return redirect(back, slug=slug)
@@ -1141,10 +1140,16 @@ class VouchMemberView(LoginRequiredMixin, View):
             messages.success(
                 request,
                 f"Vouched for {target.username}. When they help with an ask here, the asker's details "
-                "can now reach them.",
+                "can now reach them. Let them know.",
             )
         else:
-            messages.success(request, f"Vouched for {target.username} — they can now join and post.")
+            # In words, because they are standing there: nothing on the site reaches someone who is
+            # signed out and has no email.
+            messages.success(
+                request,
+                f"Vouched for {target.username}. Tell them now: sign in, then type this community's invite "
+                "code to join.",
+            )
         return redirect(back, slug=slug)
 
 
@@ -1276,7 +1281,7 @@ class IntakeRegisterView(LoginRequiredMixin, TemplateView):
             send_registration_email(request, user, email)
             messages.success(request, f"Account {user.username} made. A confirmation link went to their email.")
             return redirect(here)
-        return render_recovery_code(request, code, continue_url=here, first_time=True)
+        return render_recovery_code(request, code, user, continue_url=here, first_time=True)
 
 
 class VouchPageView(LoginRequiredMixin, TemplateView):

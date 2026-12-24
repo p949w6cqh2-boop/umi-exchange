@@ -1,0 +1,519 @@
+"""One person's first day: signed up at the back of a church, an old phone, no email, then home alone.
+
+Each test is a place that person could have been left standing (2026-12-23). The rows are in the
+founder's list: 480, 481, 512, 513, 514, 516, 532, 554, 575.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from django.contrib.auth import get_user
+from django.test import Client
+from django.urls import reverse
+
+from apps.accounts.credentials import issue
+from apps.accounts.models import RecoveryCredential, User
+from apps.accounts.verification import make_add_email_token
+from apps.communities.models import Vouch
+from apps.moderation.models import Block, Flag
+from apps.moderation.services import leave_community
+from apps.notifications.models import Notification
+from tests.conftest import (
+    CategoryFactory,
+    CommunityFactory,
+    MatchFactory,
+    MemberFactory,
+    NeedFactory,
+    OfferFactory,
+    UserFactory,
+    register_payload,
+)
+
+pytestmark = pytest.mark.django_db
+ROOT = Path(__file__).resolve().parent.parent
+PASSWORD = "Str0ng-pass-word!"
+
+
+@pytest.fixture(autouse=True)
+def _no_throttle(settings):
+    from django.core.cache import cache
+
+    settings.RATELIMIT_ENABLED = False
+    cache.clear()
+
+
+def _client(user):
+    client = Client()
+    client.force_login(user)
+    return client
+
+
+def _account(username, **fields):
+    user = UserFactory(username=username, **fields)
+    user.set_password(PASSWORD)
+    user.save()
+    return user
+
+
+def _sign_in(username):
+    client = Client()
+    client.post(reverse("login"), {"username": username, "password": PASSWORD})
+    return get_user(client)
+
+
+def _html(response):
+    return response.content.decode()
+
+
+def _words(response):
+    """What the page says, without its tags, scripts or line breaks."""
+    text = re.sub(r"<(script|style)\b.*?</\1>|<!--.*?-->|<[^>]+>", " ", _html(response), flags=re.S)
+    return re.sub(r"\s+", " ", text).replace("&#x27;", "'").replace("&rsquo;", "'")
+
+
+# ── 514: the phone capitalizes the first letter ───────
+
+
+@pytest.mark.parametrize("page", ["register", "login"])
+def test_the_username_box_asks_the_phone_to_leave_the_letters_alone(page):
+    box = re.search(r'<input[^>]*name="username"[^>]*>', _html(Client().get(reverse(page)))).group()
+    for attribute in ('autocapitalize="none"', 'autocorrect="off"', 'spellcheck="false"', 'autocomplete="username"'):
+        assert attribute in box, attribute
+
+
+@pytest.mark.parametrize("stored, typed", [("Martha", "martha"), ("martha", "Martha"), ("martha", "MARTHA")])
+def test_sign_in_does_not_care_about_capitals(stored, typed):
+    user = _account(stored)
+    assert _sign_in(typed) == user
+
+
+def test_two_old_accounts_that_differ_only_by_capitals_stay_two_people():
+    """Possible for accounts made before sign-up refused it (RegistrationForm.clean_username)."""
+    small, big = _account("martha"), _account("Martha")
+    assert _sign_in("martha") == small
+    assert _sign_in("Martha") == big
+    assert not _sign_in("MARTHA").is_authenticated, "it could be either of them, so it is neither"
+
+
+def test_a_wrong_password_is_still_a_wrong_password():
+    _account("Martha")
+    client = Client()
+    client.post(reverse("login"), {"username": "martha", "password": "not-this-one"})
+    assert not get_user(client).is_authenticated
+
+
+def test_the_paper_code_does_not_care_about_capitals_either():
+    user = _account("Martha", email=None)
+    _cred, code = issue(user, RecoveryCredential.PURPOSE_RECOVERY_CODE)
+    page = Client().post(reverse("recovery-code-redeem"), {"username": "martha", "code": code})
+    assert "Your new recovery code" in _html(page)
+    # 513: the name as it is stored, on a page nobody is signed in to.
+    assert _on_the_sheet(page) == "Martha"
+
+
+# ── 513: a code is no use without the name ───────
+
+
+def _on_the_sheet(page):
+    return re.search(r"Your username</dt>\s*<dd[^>]*>([^<]*)</dd>", _html(page)).group(1)
+
+
+def test_the_paper_carries_the_name_with_the_code():
+    page = Client().post(
+        reverse("register"), register_payload(username="martha", email="", password=PASSWORD, password_confirm=PASSWORD)
+    )
+    assert _on_the_sheet(page) == "martha"
+    assert "You need your username and the code" in _words(page)
+
+
+def test_a_sheet_made_for_a_neighbor_carries_the_neighbor_s_name():
+    """The person signed in there is the coordinator."""
+    community = CommunityFactory()
+    coordinator = MemberFactory(community=community, role="coordinator", user=UserFactory(username="jo"))
+    page = _client(coordinator.user).post(
+        reverse("intake-register", args=[community.slug]),
+        {"username": "martha", "email": "", "password": PASSWORD, "password_confirm": PASSWORD},
+    )
+    assert _on_the_sheet(page) == "martha"
+
+
+@pytest.mark.parametrize("page", ["register", "recovery-code-redeem"])
+def test_the_forms_that_show_a_code_once_are_sent_once(page):
+    """The second send of a paper code is refused, and the new code was on the page it threw away."""
+    form = re.search(r'<form method="post"[^>]*>', _html(Client().get(reverse(page)))).group()
+    assert "data-once" in form
+
+
+# ── 554 and 532: the second tap ───────
+
+
+def _forms_posting_to(html, url):
+    return re.findall(rf'<form[^>]*action="{re.escape(url)}"[^>]*>', html)
+
+
+@pytest.fixture
+def pair():
+    """An asker, a helper with an offer who proposed it, and the match between them."""
+    community = CommunityFactory()
+    category = CategoryFactory(community=community)
+    asker = MemberFactory(community=community, display_name="Rosa", user=UserFactory(phone="555-0100"))
+    helper = MemberFactory(community=community, display_name="Dan", user=UserFactory(phone="555-0199"))
+    need = NeedFactory(community=community, requester=asker, category=category, contact_pref="phone")
+    offer = OfferFactory(community=community, offerer=helper, category=category, contact_pref="phone")
+    match = MatchFactory(need=need, offer=offer, proposed_by=helper, status="proposed")
+    return community, asker, helper, need, offer, match
+
+
+def _match_urls(community, match):
+    where = {"slug": community.slug, "pk": match.pk}
+    return reverse("match-detail", kwargs=where), reverse("match-update", kwargs=where)
+
+
+def test_every_button_on_a_match_is_sent_once(pair):
+    community, asker, helper, need, offer, match = pair
+    page, update = _match_urls(community, match)
+    client = _client(asker.user)
+    for state in ("proposed", "accepted"):
+        type(match).objects.filter(pk=match.pk).update(status=state)
+        forms = _forms_posting_to(_html(client.get(page)), update)
+        assert len(forms) == 2, state
+        assert all("data-once" in form for form in forms), state
+
+
+def test_saying_yes_twice_ends_on_the_match_not_on_a_line_of_text(pair):
+    community, asker, helper, need, offer, match = pair
+    page, update = _match_urls(community, match)
+    client = _client(asker.user)
+    assert client.post(update, {"status": "accepted"}).url == page
+    notices = Notification.objects.count()
+    second = client.post(update, {"status": "accepted"})
+    assert second.status_code == 302 and second.url == page
+    assert "You&rsquo;re connected" in _html(client.get(page))
+    assert Notification.objects.count() == notices, "the second tap told somebody something again"
+
+
+def test_a_first_yes_said_twice_tells_the_other_person_once(pair):
+    community, asker, helper, need, offer, match = pair
+    coordinator = MemberFactory(community=community, role="coordinator")
+    type(match).objects.filter(pk=match.pk).update(proposed_by=coordinator)
+    page, update = _match_urls(community, match)
+    client = _client(asker.user)
+    for _tap in range(2):
+        assert client.post(update, {"status": "accepted"}).url == page
+    assert Notification.objects.filter(recipient=helper.user).count() == 1
+
+
+def test_a_refusal_is_a_page_with_a_way_back(pair):
+    community, asker, helper, need, offer, match = pair
+    other_need = NeedFactory(community=community, requester=asker, category=need.category)
+    other = MatchFactory(need=other_need, offer=offer, proposed_by=helper, status="proposed")
+    client = _client(asker.user)
+    client.post(_match_urls(community, match)[1], {"status": "accepted"})
+    refused = client.post(_match_urls(community, other)[1], {"status": "accepted"})
+    assert refused.status_code == 409
+    html = _html(refused)
+    assert "<title>" in html and "That offer has already been matched." in html
+    assert f'href="{_match_urls(community, other)[0]}"' in html
+    assert f'href="{reverse("community-feed", args=[community.slug])}"' in html
+
+
+# ── 481: vouched for, and nobody said so ───────
+
+
+def test_the_waiting_page_lets_a_vouched_person_carry_on():
+    martha = _account("martha", email=None, verified_at=None, verified_via="")
+    client = _client(martha)
+    waiting = client.get(reverse("verify-pending"))
+    assert waiting.status_code == 200
+    assert "I've been vouched for" in _words(waiting)
+    User.objects.filter(pk=martha.pk).update(verified_at="2026-12-24T17:00Z", verified_via="coordinator")
+    onward = client.get(reverse("verify-pending"), follow=True)
+    assert onward.redirect_chain[-1][0] == reverse("community-join")
+    assert "vouched for" in _words(onward) and "code" in _words(onward)
+
+
+def test_tapping_too_early_says_what_to_check():
+    martha = _account("martha", email=None, verified_at=None, verified_via="")
+    page = _client(martha).get(reverse("verify-pending"), {"check": "1"})
+    assert "Not yet" in _words(page) and "martha" in _words(page)
+
+
+def test_whoever_vouches_is_told_to_say_so():
+    """The person has no email and is standing there. A notice on the site would wait for them unseen."""
+    community = CommunityFactory()
+    coordinator = MemberFactory(community=community, role="coordinator")
+    _account("martha", email=None, verified_at=None, verified_via="")
+    vouched = _client(coordinator.user).post(
+        reverse("member-vouch", args=[community.slug]), {"username": "martha"}, follow=True
+    )
+    assert "Tell them now" in _words(vouched) and "code" in _words(vouched)
+
+
+# ── 516: the email link's landing ───────
+
+
+def test_confirming_an_email_leads_to_the_community_not_to_settings():
+    martha = _account("martha", email=None, email_confirmed_at=None, verified_at=None, verified_via="")
+    client = _client(martha)
+    link = reverse("account-confirm-email", args=[make_add_email_token(martha, "martha@example.org")])
+    landed = client.get(link, follow=True)
+    assert landed.redirect_chain[-1][0] == reverse("community-join")
+    assert "Your email is confirmed" in _words(landed)
+    assert "reset your password" not in _words(landed)
+
+
+def test_the_link_opened_somewhere_else_still_leads_there():
+    """A mail app opens the link in its own browser, where nobody is signed in."""
+    martha = _account("martha", email=None, email_confirmed_at=None, verified_at=None, verified_via="")
+    link = reverse("account-confirm-email", args=[make_add_email_token(martha, "martha@example.org")])
+    client = Client()
+    landed = client.get(link)
+    assert landed.url == f"{reverse('login')}?next={reverse('community-join')}"
+    assert client.post(landed.url, {"username": "martha", "password": PASSWORD}).url == reverse("community-join")
+
+
+def test_someone_already_in_a_community_still_lands_on_settings():
+    member = MemberFactory(user=UserFactory(username="dan"))
+    link = reverse("account-confirm-email", args=[make_add_email_token(member.user, "dan@example.org")])
+    landed = _client(member.user).get(link)
+    assert landed.url == reverse("account-settings")
+
+
+# ── 512: the promise beside "Yes, Accept" ───────
+
+
+def _accept_box(client, page):
+    html = _html(client.get(page))
+    box = html[html.index("Accept this match?") : html.index("Yes, Accept")]
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", box)).replace("&#x27;", "'")
+
+
+def test_the_asker_is_not_told_a_helper_will_see_details_they_will_not(pair):
+    community, asker, helper, need, offer, match = pair
+    page = _match_urls(community, match)[0]
+    before = _accept_box(_client(asker.user), page)
+    assert "Dan will see only your name" in before and "coordinator" in before
+    assert "555" not in before, "the box says who sees what, never the details themselves"
+    Vouch.objects.create(community=community, user=helper.user)
+    after = _accept_box(_client(asker.user), page)
+    assert "Dan sees your contact details once you have both said yes" in after
+    assert "Coordinators can already see them" in after
+
+
+def test_a_helper_is_told_when_the_asker_s_details_will_wait(pair):
+    community, asker, helper, need, offer, match = pair
+    coordinator = MemberFactory(community=community, role="coordinator")
+    type(match).objects.filter(pk=match.pk).update(proposed_by=coordinator)
+    page = _match_urls(community, match)[0]
+    before = _accept_box(_client(helper.user), page)
+    assert "Rosa sees your contact details once you have both said yes" in before
+    assert "You will see Rosa's once someone here has vouched for you" in before
+    Vouch.objects.create(community=community, user=helper.user)
+    assert "vouched for you" not in _accept_box(_client(helper.user), page)
+
+
+@pytest.mark.parametrize("vouched", [True, False])
+@pytest.mark.parametrize("shares", ["phone", "in_app"])
+def test_the_box_agrees_with_what_is_then_shown(pair, vouched, shares):
+    """The words come from the rule that does the reveal, so check the pair of them, every way."""
+    community, asker, helper, need, offer, match = pair
+    type(need).objects.filter(pk=need.pk).update(contact_pref=shares)
+    if vouched:
+        Vouch.objects.create(community=community, user=helper.user)
+    page, update = _match_urls(community, match)
+    box = _accept_box(_client(asker.user), page)
+    promised = "Dan sees your contact details" in box
+    assert promised == (vouched and shares == "phone")
+    assert ("You haven't shared a phone or email" in box) == (shares == "in_app")
+    _client(asker.user).post(update, {"status": "accepted"})
+    assert ("555-0100" in _html(_client(helper.user).get(page))) == promised
+
+
+def test_the_box_keeps_the_communion_rule(pair):
+    """At-home communion: the number stays with the coordinators, whoever helps (phone-codes.md)."""
+    community, asker, helper, need, offer, match = pair
+    Vouch.objects.create(community=community, user=helper.user)
+    type(need.category).objects.filter(pk=need.category_id).update(coordinators_only_contact=True)
+    box = _accept_box(_client(asker.user), _match_urls(community, match)[0])
+    assert "Dan will see only your name" in box
+
+
+# ── a helper who gets the details and then leaves ───────
+
+
+def test_someone_who_left_can_still_be_reported_blocked_and_kept_out(pair):
+    """Leaving took both controls off the match page, the only page the asker still had, and the
+    code let the helper straight back in."""
+    community, asker, helper, need, offer, match = pair
+    coordinator = MemberFactory(community=community, role="coordinator")
+    page, update = _match_urls(community, match)
+    client = _client(asker.user)
+    client.post(update, {"status": "accepted"})
+    leave_community(helper)
+
+    html = _html(client.get(page))
+    assert "Report Dan to a coordinator" in html and "Block Dan" in html
+    client.post(
+        reverse("moderation:flag", args=[community.slug]),
+        {"target_type": "member", "target_id": str(helper.pk), "reason": "unsafe"},
+    )
+    flag = Flag.objects.get(reporter=asker, target_type="member", target_id=helper.pk)
+    client.post(reverse("moderation:block", args=[community.slug]), {"blocked_id": str(helper.pk)})
+    assert Block.objects.filter(blocker=asker, blocked=helper).exists()
+
+    queue = _client(coordinator.user)
+    words = _words(queue.get(reverse("moderation:queue", args=[community.slug])))
+    assert "Dan, who has left" in words and "Yes, remove Dan" in words
+    queue.post(reverse("moderation:resolve", args=[community.slug, flag.pk]), {"action": "hide"})
+    helper.refresh_from_db()
+    assert helper.removed_at is not None
+    _client(helper.user).post(reverse("community-join"), {"join_code": community.join_code, "display_name": "Dan"})
+    helper.refresh_from_db()
+    assert not helper.is_active, "the code let a removed neighbor back in"
+
+
+def test_a_stranger_who_left_cannot_be_reported_by_someone_they_never_met(pair):
+    community, asker, helper, need, offer, match = pair
+    bystander = MemberFactory(community=community)
+    leave_community(helper)
+    refused = _client(bystander.user).post(
+        reverse("moderation:flag", args=[community.slug]),
+        {"target_type": "member", "target_id": str(helper.pk), "reason": "unsafe"},
+    )
+    assert refused.status_code == 404 and not Flag.objects.exists()
+
+
+def test_an_account_that_is_nobody_here_gets_no_report_box(pair):
+    """Another community's stand-in, or an erased account: the sign-in behind it is switched off."""
+    community, asker, helper, need, offer, match = pair
+    type(helper.user).objects.filter(pk=helper.user.pk).update(is_active=False)
+    type(helper).objects.filter(pk=helper.pk).update(is_active=False)
+    assert "to a coordinator" not in _html(_client(asker.user).get(_match_urls(community, match)[0]))
+
+
+# ── offered to help, then posted an offer that fits ───────
+
+
+def test_one_person_makes_one_offer_of_help_on_an_ask(pair):
+    community, asker, helper, need, offer, match = pair
+    type(match).objects.filter(pk=match.pk).update(offer=None)
+    client = _client(helper.user)
+    page = _html(client.get(reverse("need-detail", args=[community.slug, need.pk])))
+    assert "See where it stands" in page and "Propose Match" not in page
+    again = client.post(
+        reverse("match-propose", args=[community.slug]), {"need_id": str(need.pk), "offer_id": str(offer.pk)}
+    )
+    assert again.url == _match_urls(community, match)[0]
+    assert type(match).objects.filter(need=need).count() == 1
+
+
+def test_a_coordinator_who_offered_to_help_can_still_pair_someone_else(pair):
+    community, asker, helper, need, offer, match = pair
+    coordinator = MemberFactory(community=community, role="coordinator")
+    type(match).objects.filter(pk=match.pk).update(offer=None, proposed_by=coordinator)
+    _client(coordinator.user).post(
+        reverse("match-propose", args=[community.slug]), {"need_id": str(need.pk), "offer_id": str(offer.pk)}
+    )
+    assert type(match).objects.filter(need=need, offer=offer, proposed_by=coordinator).exists()
+
+
+# ── the ways to be reached that would work ───────
+
+
+def _ways(html):
+    return re.findall(r'name="contact_pref" value="(\w+)"', html)
+
+
+@pytest.mark.parametrize("page", ["need-create", "offer-create"])
+def test_a_post_form_shows_only_what_would_reach_you(page):
+    community = CommunityFactory()
+    nobody = MemberFactory(community=community, user=UserFactory(email=None, phone=""))
+    phoned = MemberFactory(community=community, user=UserFactory(email=None, phone="555-0100"))
+    where = reverse(page, args=[community.slug])
+
+    html = _html(_client(nobody.user).get(where))
+    assert _ways(html) == ["in_app"]
+    assert re.search(r'value="in_app" checked', html)
+    assert "We don't have a phone number or a confirmed email for you" in html
+    assert html.index("We don't have a phone") < html.index('name="category"'), "said after the typing"
+
+    html = _html(_client(phoned.user).get(where))
+    assert _ways(html) == ["in_app", "phone"]
+    assert "We don't have a phone" not in html
+
+
+def test_an_asker_with_no_email_is_told_to_come_back(pair):
+    community, asker, helper, need, offer, match = pair
+    where = reverse("need-detail", args=[community.slug, need.pk])
+    type(asker.user).objects.filter(pk=asker.user.pk).update(email=None, email_confirmed_at=None)
+    words = _words(_client(asker.user).get(where))
+    assert "sign in again soon and look at your alerts" in words and "You'll get a notification" not in words
+    type(asker.user).objects.filter(pk=asker.user.pk).update(
+        email="rosa@example.org", email_confirmed_at="2026-12-24T17:00Z"
+    )
+    assert "You'll get a notification the moment" in _words(_client(asker.user).get(where))
+
+
+# ── 480: an ask that did not go through ───────
+
+
+def test_a_failed_send_is_answered_on_every_page():
+    """htmx says nothing when a request fails. The ask form is an htmx form."""
+    html = _html(Client().get("/"))
+    for event in ("htmx:sendError", "htmx:timeout", "htmx:responseError"):
+        assert event in html, event
+    assert "What you typed is still here" in html
+
+
+# ── 575: what the board does not do, beside every button that says yes ───────
+
+
+def test_the_limits_stand_beside_the_older_offer_buttons_too(pair):
+    community, asker, helper, need, offer, match = pair
+    match.delete()
+    ask_page = _html(_client(helper.user).get(reverse("need-detail", args=[community.slug, need.pk])))
+    offer_page = _html(_client(helper.user).get(reverse("offer-detail", args=[community.slug, offer.pk])))
+    for html in (ask_page, offer_page):
+        assert "Propose Match" in html
+        assert html.count("It does not vet people") == 1
+    own_ask = _html(_client(asker.user).get(reverse("need-detail", args=[community.slug, need.pk])))
+    assert "Propose Match" not in own_ask and "It does not vet people" not in own_ask
+
+
+# ── the script behind "sent once", run for real ───────
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_second_tap_is_stopped_and_a_later_try_is_not():
+    script = """
+      const fs = require("fs"); const L = {}; let now = 1000;
+      Date.now = () => now;
+      global.window = { addEventListener: (n, f) => (L["w:" + n] = f), confirm: () => true };
+      const form = { a: { "data-once": "" }, tagName: "FORM",
+        getAttribute(k) { return k in this.a ? this.a[k] : null; }, hasAttribute(k) { return k in this.a; },
+        setAttribute(k, v) { this.a[k] = v; }, removeAttribute(k) { delete this.a[k]; } };
+      global.document = { addEventListener: (n, f) => (L[n] = f), querySelectorAll: () => [form] };
+      eval(fs.readFileSync(process.argv[1], "utf8"));
+      const tap = () => { let stopped = false;
+        L.submit({ target: form, preventDefault: () => (stopped = true), stopPropagation() {} }); return stopped; };
+      const out = { first: tap() }; now += 400; out.second = tap(); out.busy = form.a["aria-busy"];
+      now += 60000; out.later = tap();
+      L["w:pageshow"]({ persisted: true }); out.busyAfterBack = form.a["aria-busy"] || null; out.afterBack = tap();
+      console.log(JSON.stringify(out));
+    """
+    run = subprocess.run(
+        ["node", "-e", script, str(ROOT / "static/js/actions.js")], capture_output=True, text=True, timeout=30
+    )
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == {
+        "first": False,
+        "second": True,
+        "busy": "true",
+        "later": False,
+        "busyAfterBack": None,
+        "afterBack": False,
+    }
