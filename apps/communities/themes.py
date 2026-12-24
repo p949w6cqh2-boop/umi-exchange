@@ -43,11 +43,11 @@ THEMES = {
     "kinfolk": _theme("Kinfolk — hearth amber", "#8F5A2B", "#734720", "#4E6E58"),
     "sankofa": _theme("Sankofa — green & gold", "#2F5D33", "#244A28", "#A88434"),
     "forest": _theme("Forest — deep pine", "#1F4D3A", "#173B2D", "#8A7248"),
-    "ocean": _theme("Ocean — harbour teal", "#20606C", "#184C56", "#9C7A3C"),
+    "ocean": _theme("Ocean — harbor teal", "#20606C", "#184C56", "#9C7A3C"),
     "royal": _theme("Royal — vestment purple", "#54407C", "#423263", "#A88434"),
     "rose": _theme("Rose — dried rose", "#8C4157", "#703345", "#9C7A3C"),
     "clay": _theme("Clay — terracotta", "#94512E", "#784124", "#4E6E58"),
-    "slate": _theme("Slate — quiet blue-grey", "#44546A", "#364457", "#9C7A3C"),
+    "slate": _theme("Slate — quiet blue-gray", "#44546A", "#364457", "#9C7A3C"),
     "midnight": _theme("Midnight — ink & bronze", "#2A3A54", "#212E43", "#A88434"),
 }
 

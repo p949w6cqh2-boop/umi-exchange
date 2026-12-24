@@ -380,7 +380,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
             else:
                 is_offerer = match.proposed_by_id == member.id  # direct volunteer
             if not (is_requester or is_offerer or member.is_coordinator):
-                return _reject(request, slug, pk, "You are not authorised to update this match.", 403)
+                return _reject(request, slug, pk, "You are not authorized to update this match.", 403)
 
             # Double-accept guard (Section 8.7): the need must still be open to accept.
             if new_status == "accepted" and need.status != "open":
