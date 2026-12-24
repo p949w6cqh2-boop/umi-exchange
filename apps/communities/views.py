@@ -1131,7 +1131,8 @@ class VouchMemberView(LoginRequiredMixin, View):
                 target.verified_at = dj_timezone.now()
                 target.verified_via = "coordinator"
                 target.save(update_fields=["verified_at", "verified_via"])
-            details = {"vouched_username": target.username, "community": community.slug}
+            # Never their name: this record can't be edited, so it would outlive the account it names.
+            details = {"community": community.slug}
             if was_verified:
                 details["previously"] = target.verified_via
             emit("user.vouched", target, user=request.user, request=request, details=details)

@@ -17,6 +17,7 @@ aren't told") and a reporter's identity (flag.created) must never reach a coordi
 a new action type stays off this page until someone decides it belongs here.
 """
 
+from django.contrib.auth import get_user_model
 from django.db.models import Q
 
 from apps.audit.models import AuditLog
@@ -110,6 +111,10 @@ def describe(rows, community):
     target_ids = {r.resource_id for r in rows if r.action in MEMBER}
     target_ids |= {(r.details or {}).get("target_member") for r in rows if r.action in RESET} - {None}
     targets = {str(m.pk): m.display_name for m in Member.objects.filter(community=community, pk__in=target_ids)}
+    # Looked up, never read from the record: a name written there would outlive the account it names.
+    vouched_ids = {r.resource_id for r in rows if r.action in VOUCH}
+    accounts = get_user_model().objects.filter(pk__in=vouched_ids, is_active=True)
+    vouched = dict(accounts.values_list("pk", "username"))
     out = []
     for r in rows:
         details = r.details or {}
@@ -121,7 +126,7 @@ def describe(rows, community):
         elif r.action in RESET:
             subject = f"for {targets.get(details.get('target_member'), 'a former member')}"
         elif r.action in VOUCH:
-            subject = details.get("vouched_username", "")
+            subject = vouched.get(r.resource_id, "a former neighbor")
         elif r.action in TAG:
             subject = details.get("tag_slug", "")
         elif r.action in RESOURCE:
