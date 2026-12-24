@@ -14,6 +14,7 @@
 | Federation contact payloads | fulfilled + 72 h | crypto-shred both sides | federation retention sweep (built, Stage C) |
 | Local match contact | not stored | reveal renders live from the member's own profile; nothing separate to shred | by construction |
 | Backups | 30 days (`RETENTION_DAYS`, `scripts/backup.sh`) | aged out locally + B2 lifecycle rule; after age-out a shred is absolute | backup.sh + B2 bucket rule |
+| Server logs: the web server's list of visits, the site's own errors, and what the database refused | up to a set size (the database's has no limit yet) | the oldest lines drop off. No visitor's address, browser, email, search words or private link is written down | the `no_visitors` rules in `docker/Caddyfile.prod`; `config/logs.py` on every handler in `config/settings/production.py`; `apps/audit/database_log.py`, which every `migrate` runs; the size limits in `docker/docker-compose.prod.yml` and the rotating files. Checked by `tests/test_the_server_log_names_nobody.py` |
 | Audit log | kept indefinitely | PII-free by design; IPs stored as salted hashes only | `apps.audit` emit discipline + append-only REVOKE |
 
 ## Notes

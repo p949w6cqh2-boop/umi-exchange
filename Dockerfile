@@ -55,4 +55,4 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD curl -sf -H 'X-Forwarded
 # build argument /health/ says "unknown"; an undeclared --build-arg is dropped without a word.
 ARG GIT_SHA=""
 ENV GIT_SHA=${GIT_SHA}
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "--error-logfile", "-"]

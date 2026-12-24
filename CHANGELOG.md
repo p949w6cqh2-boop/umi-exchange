@@ -12,6 +12,10 @@
   cancels before you both said yes, the other person hears about it, and hears what they can do next.
   And where nobody but the two of you coordinates, the site no longer says a coordinator will pass
   your message along.
+- **The server's logs leave you out.** They say which page was opened, when, and what went wrong. They
+  also used to keep each visitor's internet address, and now and then an email address beside an error.
+  From here on they leave out both, along with what you searched for and the private part of any link
+  we send you. They stop at a set size too, and the privacy page says all of this in its table.
 - **A report about a coordinator goes to the other coordinators, never to that one.** They aren't told
   about it, it isn't on their reports page, and they can't close it. Before you write a word, the form
   says who will read it. When nobody else would, there is no form: it says so, and names who to go to
