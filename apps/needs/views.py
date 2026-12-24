@@ -99,9 +99,10 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         if not viewer.is_coordinator and is_blocked_between(viewer, obj.requester):
             raise Http404("This post is no longer available.")
         # Taken down by its owner, and kept only because two neighbors were connected through it: it
-        # opens for the people matched on it and for coordinators, and for nobody else.
+        # opens for the people it connected and for coordinators, and for nobody else.
         if obj.status == "closed" and not (viewer.is_coordinator or viewer == obj.requester):
-            if not obj.matches.filter(Q(proposed_by=viewer) | Q(offer__offerer=viewer)).exists():
+            connected = obj.matches.filter(accepted_at__isnull=False)
+            if not connected.filter(Q(proposed_by=viewer) | Q(offer__offerer=viewer)).exists():
                 raise Http404("This post is no longer available.")
         return obj
 
