@@ -198,6 +198,16 @@ class TestNothingNewAfterABlock:
         match.refresh_from_db()
         assert match.status == status  # the match itself is not recalled
 
+    def test_what_is_handed_over_after_a_block_asks_for_a_coordinator(self, connected):
+        """The name goes with "through a coordinator", as it does for anyone who shares no details."""
+        community, a, b, _cora, match = connected
+        assert match.get_contact_info_for(b)["preference"] == "any", "setup"
+        Block.objects.create(community=community, blocker=a, blocked=b)
+        for viewer, other in ((a, b), (b, a)):
+            shown = match.get_contact_info_for(viewer)
+            assert (shown["display_name"], shown["preference"]) == (other.display_name, "in_app")
+            assert not shown.get("phone") and not shown.get("email")
+
     def test_the_page_never_says_there_is_a_block(self, connected):
         community, a, b, _cora, _match = connected
         Block.objects.create(community=community, blocker=a, blocked=b)
@@ -205,6 +215,46 @@ class TestNothingNewAfterABlock:
         assert "No phone or email is shared here. A coordinator can pass a message along." in page
         words = re.sub(r"<[^>]+>", " ", re.search(r"<main.*?</main>", page, re.S).group(0))
         assert "blocked" not in words.lower()
+
+    REACH_OUT = "Reach out kindly and arrange the rest together."
+
+    def test_it_says_to_reach_out_only_when_there_is_a_way_to(self, connected):
+        """Said beside a name alone, it asked for something the page gives no way to do."""
+        _community, a, b, _cora, _match = connected
+        assert self.REACH_OUT in self._page(a), "control: Ben's phone and email are right above it"
+        User.objects.filter(pk=b.user_id).update(phone="", email=None, email_confirmed_at=None)
+        page = self._page(a)
+        assert "Ben" in page and self.REACH_OUT not in page
+
+    @pytest.mark.parametrize("status", ["accepted", "fulfilled"])
+    def test_whoever_made_the_block_reads_what_it_did(self, connected, status):
+        community, a, b, _cora, match = connected
+        if status == "fulfilled":
+            match.transition_to("fulfilled")
+        assert "You&rsquo;re connected." in self._page(a), "setup"
+        _login(a).post(
+            reverse("moderation:block", kwargs={"slug": community.slug}), {"blocked_id": str(b.pk), "next": self.where}
+        )
+        page = " ".join(self._page(a).split())
+        assert "You blocked Ben. This page no longer shows either of you the other's phone or email." in page
+        assert "You&rsquo;re connected." not in page and self.REACH_OUT not in page
+        still_open = "This match is still open. You can cancel it below."
+        assert (still_open in page) == (status == "accepted")
+        assert ("Yes, cancel it" in page) == (status == "accepted")
+
+    def test_whoever_was_blocked_reads_what_any_two_who_share_nothing_read(self, connected):
+        """The block is private to the person who made it, so their page may not differ by a word."""
+        community, a, b, _cora, _match = connected
+
+        def words():
+            main = re.search(r"<main.*?</main>", self._page(b), re.S).group(0)
+            return " ".join(re.sub(r"<[^>]+>|csrfmiddlewaretoken.*?>", " ", main).split())
+
+        block = Block.objects.create(community=community, blocker=a, blocked=b)
+        blocked = words()
+        block.delete()
+        User.objects.filter(pk=a.user_id).update(phone="", email=None, email_confirmed_at=None)
+        assert blocked == words()
 
     def test_a_helper_waiting_for_a_vouch_reads_the_same_words_before_and_after(self, connected):
         community, a, b, _cora, _match = connected

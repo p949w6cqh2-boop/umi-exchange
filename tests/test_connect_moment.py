@@ -58,7 +58,9 @@ def test_channel_less_contact_gets_the_graceful_line(accepted_match):
     # What the page knows, not a reason it guessed: they may simply have no phone or email saved.
     assert "No phone or email is shared here. A coordinator can pass a message along." in body
     assert "prefer to arrange" not in body
-    assert "Reach out kindly" in body
+    # Kept beside a bare name until 2026-12-24. It named no way to do it, and whoever has been blocked
+    # reads this same page: asking them to reach out is the one thing it should not do.
+    assert "Reach out kindly" not in body
 
 
 def test_contact_with_email_shows_the_email_not_the_fallback(accepted_match):
@@ -74,5 +76,5 @@ def test_contact_with_email_shows_the_email_not_the_fallback(accepted_match):
     Vouch.objects.create(community=community, user=helper.user)
     resp = _login(helper).get(reverse("match-detail", kwargs={"slug": community.slug, "pk": match.pk}))
     body = resp.content.decode()
-    assert "maria@example.org" in body
+    assert "maria@example.org" in body and "Reach out kindly" in body
     assert "No phone or email is shared here" not in body
