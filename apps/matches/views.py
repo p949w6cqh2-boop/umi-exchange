@@ -34,7 +34,7 @@ from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
 from apps.offers.models import Offer
 
-from .endings import tell_it_closed_early
+from .endings import ENDED_BY_A_COORDINATOR, tell_it_closed_early
 from .models import Match, OfferAsk
 from .refusals import refused
 from .waiting import ASKER, TOLD_COLUMN, matches_to_carry, still_answerable
@@ -459,6 +459,12 @@ class MatchUpdateView(LoginRequiredMixin, View):
                 closed = "This match has already closed, so nothing was changed."
                 return _reject(request, slug, pk, closed, 409, back="match-detail")
 
+            # A coordinator who isn't one of the two can end it while they are still deciding (key 625). Once
+            # both have said yes it is theirs, whatever the coordinator's page showed when it was opened.
+            if match.status != "proposed" and not (is_requester or is_offerer):
+                theirs = "They have both said yes, so only the two of them can end it now. Nothing was changed."
+                return _reject(request, slug, pk, theirs, 409, back="match-detail")
+
             # Double-accept guard (Section 8.7): the need must still be open to accept.
             if new_status == "accepted" and need.status != "open":
                 return _reject(request, slug, pk, "This need has already been matched.", 409, back="match-detail")
@@ -508,6 +514,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
             # (§8.2) only once both have: a first yes is recorded and the match stays proposed.
             # A helper who proposed their own offer, or volunteered, said yes by proposing.
             first_yes_only = False
+            ended_for_them = new_status == "cancelled" and not (is_requester or is_offerer)
             if new_status == "accepted":
                 if not (is_requester or is_offerer):
                     return _reject(
@@ -539,6 +546,9 @@ class MatchUpdateView(LoginRequiredMixin, View):
                 from apps.federation.outbox import queue_match_event
 
                 queue_match_event(match, new_status)
+                if ended_for_them:
+                    # For "Who did what". The community is written down, because the match goes with its ask.
+                    emit("match.ended", match, user=member.user, request=request, details={"community": slug})
 
                 closed_proposals = _expire_competing_proposals(match) if new_status == "fulfilled" else []
 
@@ -658,7 +668,8 @@ class MatchUpdateView(LoginRequiredMixin, View):
             }[new_status]
             for other in {need.requester, match.helper_member} - {member}:
                 if new_status == "cancelled" and match.accepted_at is None:
-                    tell_it_closed_early(match, other, title.format(need.title), "This one won't go ahead.")
+                    why = ENDED_BY_A_COORDINATOR if ended_for_them else "This one won't go ahead."
+                    tell_it_closed_early(match, other, title.format(need.title), why)
                     continue
                 NotificationAdapter.send(
                     other.user, kind, title.format(need.title), body, link=f"/c/{slug}/matches/{match.id}/"
@@ -674,7 +685,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
             if new_status == "fulfilled":
                 messages.success(request, "Match marked as fulfilled! Thank you.")
             elif new_status == "cancelled":
-                messages.info(request, "Match cancelled.")
+                messages.info(request, "You ended this match." if ended_for_them else "Match cancelled.")
 
         return redirect("match-detail", slug=slug, pk=pk)
 
