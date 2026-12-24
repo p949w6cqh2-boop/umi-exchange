@@ -5,6 +5,18 @@
 
 ## Unreleased
 
+- **A report about a coordinator goes to the other coordinators, never to that one.** They aren't told
+  about it, it isn't on their reports page, and they can't close it. Before you write a word, the form
+  says who will read it. When nobody else would, there is no form: it says so, and names who to go to
+  instead. An admin can name that person in Settings, under "A problem with a coordinator". Ask them
+  first.
+- **A post that was reported can still be looked into after it is taken down.** It leaves the board
+  right away, as before. What it said stays beside the report until a coordinator closes that report,
+  and then it is deleted. From there a coordinator can also remove whoever posted it. The privacy page
+  has this in its table.
+- **If you blocked someone, the site tells you so, and only you.** Try to set up a match with a neighbor
+  you blocked and it says the block is why. The other person isn't told, as the words beside the button
+  promise.
 - **One tap or two, your ask goes up once.** A quick second tap on "Post This Need", a second try after
   your signal dropped, or a phone quietly sending it again by itself could put the same ask on the board
   twice. Now the second one finds the first, and offers work the same way. One that differs in anything

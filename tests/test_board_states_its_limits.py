@@ -51,6 +51,7 @@ def board():
     category = CategoryFactory(community=community)
     ada = MemberFactory(community=community, display_name="Ada")
     ben = MemberFactory(community=community, display_name="Ben")
+    MemberFactory(community=community, role="coordinator")  # somebody a report can go to
     return community, category, ada, ben
 
 

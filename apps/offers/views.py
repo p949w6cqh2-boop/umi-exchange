@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
@@ -11,7 +12,7 @@ from apps.audit.services import emit
 from apps.common.twice import save_once
 from apps.communities.contact_choices import contact_choices, shares_only_a_name
 from apps.communities.models import Community, Member
-from apps.moderation.services import flag_listed_words, is_blocked_between, review_note
+from apps.moderation.services import flag_listed_words, is_blocked_between, keep_copies, review_note
 from apps.needs.models import Need
 from apps.tags.badges import verified_badges_for
 
@@ -93,23 +94,21 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
         ctx["poster_badges"] = verified_badges_for([offer.offerer_id], member).get(offer.offerer_id, [])
         ctx["is_own_offer"] = member and offer.offerer == member
         # §8.2: contact locked for ordinary members; coordinators get audited oversight, except
-        # the one who shares a block with the offerer (L1: they see the post, not the person).
+        # the one who shares a block with the offerer (L1: they see the post, not the person). Their
+        # page is the one of a neighbor who shares no phone or email: a block never tells of itself.
         contact_info = None
-        if (
-            member
-            and member.is_coordinator
-            and offer.offerer != member
-            and offer.offerer.is_active
-            and not is_blocked_between(member, offer.offerer)
-        ):
-            contact_info = offer.offerer.contact_dict(offer.contact_pref)
-            emit(
-                "offer.contact_disclosed",
-                offer,
-                user=self.request.user,
-                request=self.request,
-                details={"viewer_role": member.role},
-            )
+        if member and member.is_coordinator and offer.offerer != member and offer.offerer.is_active:
+            if is_blocked_between(member, offer.offerer):
+                contact_info = offer.offerer.contact_dict("in_app")  # a name and nothing else, so nothing to audit
+            else:
+                contact_info = offer.offerer.contact_dict(offer.contact_pref)
+                emit(
+                    "offer.contact_disclosed",
+                    offer,
+                    user=self.request.user,
+                    request=self.request,
+                    details={"viewer_role": member.role},
+                )
         ctx["contact_info"] = contact_info
         ctx["show_contact"] = contact_info is not None
         # Federation (§2.3/§4.1): the owner's share panel.
@@ -129,7 +128,7 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
         from apps.communities.areas import area_rank, bordering_map
         from apps.communities.nearby import beyond_radius, distance_rank
         from apps.communities.related import related_category_ids
-        from apps.moderation.services import blocked_member_ids
+        from apps.moderation.services import left_out_for
 
         related_ids = related_category_ids(offer.category)
         ctx["has_related_categories"] = bool(related_ids)
@@ -151,7 +150,7 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
                 moderation_hidden=False,
             )
             .exclude(requester=member)
-            .exclude(requester_id__in=blocked_member_ids(member))
+            .exclude(requester_id__in=left_out_for(member))
             .select_related("requester__user", "category")
             .order_by(most_urgent_first, same_first, "-created_at")[:50]
         )
@@ -181,6 +180,15 @@ class OfferDeleteView(LoginRequiredMixin, DeleteView):
         return redirect("offer-detail", slug=kwargs["slug"], pk=kwargs["pk"])
 
     def form_valid(self, form):
+        # Checked and deleted with the offer's own row held, as an ask is (NeedDeleteView).
+        with transaction.atomic():
+            held = Offer.objects.select_for_update().filter(pk=self.object.pk).first()
+            if held is None:  # a second tap, and the first one took it down
+                return redirect(self.get_success_url())
+            self.object = held
+            return self._take_down(form)
+
+    def _take_down(self, form):
         # Block deletion while a Match is live (proposed/accepted): deleting the
         # offer nulls the Match's offer (SET_NULL) and strands the counterpart
         # Need in "matched" forever. Cancel the match first.
@@ -211,6 +219,7 @@ class OfferDeleteView(LoginRequiredMixin, DeleteView):
             request=self.request,
             details={"status": self.object.status},
         )
+        keep_copies("offer", self.object)  # for a report still waiting on it (key 599)
         return super().form_valid(form)
 
     def get_success_url(self):

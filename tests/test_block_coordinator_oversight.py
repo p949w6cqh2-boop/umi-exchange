@@ -8,6 +8,9 @@ still linked to them. The call: coordinators keep oversight. A coordinator still
 in a community they coordinate, the way they already see posts hidden by moderation. The two are
 still never matched, the member still never sees the coordinator's posts, and the coordinator gets
 no contact reveal for the person they share a block with (another coordinator still does).
+
+Since 2026-12-24 nothing on those pages tells the coordinator that a block is why
+(tests/test_a_block_is_never_told.py).
 """
 
 import pytest
@@ -90,21 +93,19 @@ def test_a_plain_neighbor_block_is_unchanged(board):
     assert n.get(reverse("need-detail", kwargs={"slug": community.slug, "pk": need.pk})).status_code == 404
 
 
-def test_blocked_coordinator_gets_no_contact_reveal_and_no_offer_buttons(board):
+def test_blocked_coordinator_gets_no_contact_reveal(board):
     community, _cat, coord, _other, member, need, offer, coord_offer = board
     _block(community, member, coord)
     c = _client(coord)
 
+    only_a_name = {"display_name": "Mabel", "preference": "in_app"}
     r = c.get(reverse("need-detail", kwargs={"slug": community.slug, "pk": need.pk}))
-    assert r.context["show_contact"] is False
-    body = r.content.decode()
-    # The page would list the coordinator's own offer under a Propose Match button that the
-    # propose view then refuses. The pair is never matched, so the section is not shown.
-    assert coord_offer.title not in body
-    assert reverse("match-propose", kwargs={"slug": community.slug}) not in body
+    assert r.context["contact_info"] == only_a_name
+    # Reversed 2026-12-24: the page reads as it does without a block, offer buttons included.
+    assert coord_offer.title in r.content.decode()
 
     r = c.get(reverse("offer-detail", kwargs={"slug": community.slug, "pk": offer.pk}))
-    assert r.context["show_contact"] is False
+    assert r.context["contact_info"] == only_a_name
     assert not AuditLog.objects.filter(action__in=("need.contact_disclosed", "offer.contact_disclosed")).exists()
 
 
@@ -127,7 +128,7 @@ def test_the_pair_is_still_never_matched(board):
         reverse("match-propose", kwargs={"slug": community.slug}),
         {"need_id": str(need.pk), "offer_id": str(coord_offer.pk)},
     )
-    assert r.status_code == 409
+    assert r.status_code == 302 and r["Location"] == need.get_absolute_url()
     assert not need.matches.exists()
 
 

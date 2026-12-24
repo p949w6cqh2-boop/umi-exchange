@@ -158,6 +158,7 @@ def erase_account(user, *, person=None, no_case_record=False, by=None):
             notes="", custom={}
         )
         Flag.objects.filter(reporter__in=members).update(detail="")
+        Flag.objects.filter(about__in=members).update(kept=None)  # what a post they deleted had said
         Block.objects.filter(blocker__in=members).update(reason="")
         MemberTag.objects.filter(member__in=members).update(evidence_note="", rejection_reason="")
         Consent.objects.filter(participant=user).update(custom={})

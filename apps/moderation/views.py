@@ -23,6 +23,7 @@ from apps.accounts.ratelimit import rate_limit
 from apps.audit.services import emit
 from apps.common.ids import uuid_or_404 as _uuid_or_404
 from apps.communities.models import Community, Member
+from apps.holds.services import report_is_held
 from apps.matches.models import Match
 from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
@@ -31,7 +32,7 @@ from apps.pages.models import CommunityPage
 
 from .forms import FlagForm
 from .models import Block, Flag
-from .services import reinstate_member, remove_member
+from .services import person_behind, reinstate_member, remove_member, report_route
 
 # What a member can report. A match is only flagged automatically, for a listed word in its notes.
 TARGET_MODELS = {"need": Need, "offer": Offer, "member": Member, "page": CommunityPage}
@@ -46,8 +47,11 @@ def _were_matched(one, other):
     return Match.objects.filter(asked_and_helped(one, other) | asked_and_helped(other, one)).exists()
 
 
-def _resolve_target(community, target_type, target_id, *, reporter=None):
+def _resolve_target(community, target_type, target_id, *, reporter=None, lock=False):
     """The flagged thing, scoped HARD to this community (IDOR guard).
+
+    `lock` holds an ask's or an offer's row until the transaction ends, so its owner can't delete it in
+    the middle. The post comes first and the report after it, everywhere: deleting takes them in that order.
 
     A neighbor who has left can still be reported, by someone who was matched with them: otherwise a
     helper could get an asker's details, leave, and be out of reach. The queue (no `reporter`) finds
@@ -67,7 +71,8 @@ def _resolve_target(community, target_type, target_id, *, reporter=None):
     if target_type == "page":
         # The queue row names the author (conflict-of-interest line) — fetch it with the page.
         return get_object_or_404(model.objects.select_related("created_by"), pk=target_id, community=community)
-    return get_object_or_404(model, pk=target_id, community=community)
+    posts = model.objects.select_for_update() if lock else model.objects
+    return get_object_or_404(posts, pk=target_id, community=community)
 
 
 def _target_url(community, target_type, target):
@@ -91,33 +96,41 @@ class FlagCreateView(LoginRequiredMixin, View):
         if target_type not in TARGET_MODELS:
             messages.error(request, "That can't be reported.")
             return redirect("community-feed", slug=community.slug)
-        target = _resolve_target(community, target_type, request.POST.get("target_id"), reporter=member)
+        with transaction.atomic():
+            target = _resolve_target(community, target_type, request.POST.get("target_id"), reporter=member, lock=True)
+            back = redirect(_target_url(community, target_type, target))
 
-        form = FlagForm(request.POST)
-        if not form.is_valid():
-            messages.error(request, "Pick a reason and try again.")
-            return redirect(_target_url(community, target_type, target))
+            form = FlagForm(request.POST)
+            if not form.is_valid():
+                messages.error(request, "Pick a reason and try again.")
+                return back
 
-        try:
-            # Inner atomic block: the duplicate-INSERT rollback stays contained
-            # instead of poisoning the surrounding transaction.
-            with transaction.atomic():
-                flag = Flag.objects.create(
-                    community=community,
-                    reporter=member,
-                    target_type=target_type,
-                    target_id=target.pk,
-                    reason=form.cleaned_data["reason"],
-                    detail=form.cleaned_data["detail"],
-                )
-        except IntegrityError:
-            messages.info(request, "You've already reported this — a coordinator will review it.")
-            return redirect(_target_url(community, target_type, target))
+            about = person_behind(target_type, target)
+            route = report_route(community, target_type, about=about, reporter=member)
+            if not route.readers:
+                # The page shows no form then. This one was sent from a page opened before.
+                messages.error(request, f"Nothing was sent. {route.note} {route.outside}")
+                return back
+
+            try:
+                # Inner atomic block: the duplicate-INSERT rollback stays contained
+                # instead of poisoning the surrounding transaction.
+                with transaction.atomic():
+                    flag = Flag.objects.create(
+                        community=community,
+                        reporter=member,
+                        target_type=target_type,
+                        target_id=target.pk,
+                        about=about,
+                        reason=form.cleaned_data["reason"],
+                        detail=form.cleaned_data["detail"],
+                    )
+            except IntegrityError:
+                messages.info(request, "You've already reported this — a coordinator will review it.")
+                return back
 
         emit("flag.created", flag, user=request.user, request=request, details={"target_type": target_type})
-        for coordinator in Member.objects.filter(
-            community=community, is_active=True, role__in=("coordinator", "admin")
-        ).select_related("user"):
+        for coordinator in route.readers:
             NotificationAdapter.send(
                 coordinator.user,
                 "flag_received",
@@ -126,7 +139,7 @@ class FlagCreateView(LoginRequiredMixin, View):
                 link=f"/c/{community.slug}/moderation/",
             )
         messages.success(request, "Thank you — a coordinator will take a look.")
-        return redirect(_target_url(community, target_type, target))
+        return back
 
 
 class ModerationQueueView(LoginRequiredMixin, ListView):
@@ -145,7 +158,7 @@ class ModerationQueueView(LoginRequiredMixin, ListView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        return Flag.objects.filter(community=self._community, status="open").select_related("reporter")
+        return Flag.objects.readable_by(self._member).filter(status="open").select_related("reporter", "about")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -157,7 +170,7 @@ class ModerationQueueView(LoginRequiredMixin, ListView):
                 target = None  # target gone (e.g. member already deactivated) — dismissable
             rows.append({"flag": flag, "target": target})
         recent = (
-            Flag.objects.filter(community=self._community)
+            Flag.objects.readable_by(self._member)
             .exclude(status="open")
             .select_related("reporter", "resolved_by")
             .order_by("-resolved_at")[:10]
@@ -181,8 +194,12 @@ class ModerationQueueView(LoginRequiredMixin, ListView):
 
 class FlagResolveView(LoginRequiredMixin, View):
     """POST action — hide: content down + resolve; keep: resolve, content
-    stays; dismiss: closed, no action. All audited; the reporter is told it
-    was reviewed, never the outcome details."""
+    stays; dismiss: closed, no action. Once the post is gone, close: resolve;
+    remove: whoever posted it is removed too. All audited; the reporter is told
+    it was reviewed, never the outcome details. Closing it, whichever way, lets
+    go of what a deleted post said."""
+
+    ACTIONS = ("hide", "keep", "dismiss", "close", "remove")
 
     def post(self, request, slug, pk):
         community = get_object_or_404(Community, slug=slug, is_active=True)
@@ -190,18 +207,29 @@ class FlagResolveView(LoginRequiredMixin, View):
         if not member.is_coordinator:
             raise PermissionDenied("Only coordinators and admins can act on reports.")
         action = request.POST.get("action", "")
-        if action not in ("hide", "keep", "dismiss"):
+        queue = redirect("moderation:queue", slug=community.slug)
+        if action not in self.ACTIONS:
             messages.error(request, "Unknown action.")
-            return redirect("moderation:queue", slug=community.slug)
+            return queue
 
+        open_reports = Flag.objects.readable_by(member).filter(status="open")
         with transaction.atomic():
-            flag = get_object_or_404(Flag.objects.select_for_update(), pk=pk, community=community, status="open")
+            flag = get_object_or_404(open_reports, pk=pk)
             if action == "hide" and flag.target_type == "match":
                 # A match is between two people and has nothing to take off the board.
                 messages.error(request, "A match can't be hidden. Open it and talk with the two people in it.")
-                return redirect("moderation:queue", slug=community.slug)
+                return queue
             if action == "hide":
-                target = _resolve_target(community, flag.target_type, flag.target_id)
+                try:
+                    target = _resolve_target(community, flag.target_type, flag.target_id, lock=True)
+                except Http404:
+                    if flag.target_type not in ("need", "offer"):
+                        raise
+                    messages.error(request, "That post is already down. The report about it is still open.")
+                    return queue
+            # Locked now, after the post, and read again: another coordinator may have closed it.
+            flag = get_object_or_404(open_reports.select_for_update(of=("self",)), pk=pk)
+            if action == "hide":
                 if flag.target_type == "member":
                     # One who is serving. Someone who left keeps the role on the row and not the seat.
                     if target.is_active and target.is_coordinator:
@@ -226,11 +254,21 @@ class FlagResolveView(LoginRequiredMixin, View):
                         request=request,
                         details={"target_type": flag.target_type},
                     )
+            elif action == "remove":
+                # While the post is up, the report about the person is what removes them.
+                if not flag.kept or flag.about is None or flag.about.removed_at:
+                    messages.error(request, "Nobody was removed. Please look at that report again.")
+                    return queue
+                if flag.about.is_active and flag.about.is_coordinator:
+                    raise PermissionDenied("Coordinators can't be removed from the queue.")
+                remove_member(flag.about, by=member, request=request)
             flag.status = "dismissed" if action == "dismiss" else "resolved"
             flag.resolution = action
             flag.resolved_by = member
             flag.resolved_at = timezone.now()
-            flag.save(update_fields=["status", "resolution", "resolved_by", "resolved_at"])
+            if not report_is_held(flag):  # else the daily sweep lets go of it (forget_closed_copies)
+                flag.kept = None
+            flag.save(update_fields=["status", "resolution", "resolved_by", "resolved_at", "kept"])
 
         emit(f"flag.{flag.status}", flag, user=request.user, request=request, details={"action": action})
         if flag.reporter is not None:  # an automatic flag has nobody to tell
@@ -242,7 +280,7 @@ class FlagResolveView(LoginRequiredMixin, View):
                 link="",
             )
         messages.success(request, "Handled — thank you.")
-        return redirect("moderation:queue", slug=community.slug)
+        return queue
 
 
 def _safe_redirect(request, community):
