@@ -126,8 +126,8 @@ class TestMatchUpdateAuthorization:
         assert match.status == "accepted"
 
     def test_coordinator_can_update_but_never_says_yes(self):
-        """Coordinators keep oversight (they may still cancel), but a yes is the member's own:
-        spec §4.1, and the founder's call of 2026-10-06."""
+        """Coordinators keep oversight (they may end one the two are still deciding on, key 625), but a yes
+        is the member's own: spec §4.1, and the founder's call of 2026-10-06."""
         community, need, offer, match, requester, offerer = _scenario()
         coordinator = MemberFactory(community=community, role="coordinator")
         client = _client_for(coordinator)
