@@ -76,6 +76,10 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
         # Coordinators keep oversight through a block (the founder's call, 2026-10-13, L1).
         if not viewer.is_coordinator and is_blocked_between(viewer, obj.offerer):
             raise Http404("This post is no longer available.")
+        # Taken down by its owner and kept for its matches, as a closed ask is (NeedDetailView).
+        if obj.status == "withdrawn" and not (viewer.is_coordinator or viewer == obj.offerer):
+            if not obj.matches.filter(need__requester=viewer).exists():
+                raise Http404("This post is no longer available.")
         return obj
 
     def get_context_data(self, **kwargs):
