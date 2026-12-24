@@ -8,6 +8,7 @@ from django.views.generic import CreateView, DeleteView, DetailView
 
 from apps.accounts.verification import VerifiedRequiredMixin
 from apps.audit.services import emit
+from apps.common.twice import save_once
 from apps.communities.contact_choices import contact_choices, shares_only_a_name
 from apps.communities.models import Community, Member
 from apps.moderation.services import flag_listed_words, is_blocked_between, review_note
@@ -40,14 +41,15 @@ class OfferCreateView(LoginRequiredMixin, VerifiedRequiredMixin, CreateView):
         return ctx
 
     def form_valid(self, form):
-        super().form_valid(form)
-        emit(
-            "offer.created",
-            self.object,
-            user=self.request.user,
-            request=self.request,
-            details={"status": self.object.status},
-        )
+        self.object, is_new = save_once(form, self.member, self.member.offers.filter(status="active"), "radius")
+        if is_new:
+            emit(
+                "offer.created",
+                self.object,
+                user=self.request.user,
+                request=self.request,
+                details={"status": self.object.status},
+            )
         if flag_listed_words(
             self.object, "offer", self.object.title, self.object.description, author=self.member, request=self.request
         ):

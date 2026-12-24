@@ -13,6 +13,7 @@ from django_htmx.http import HttpResponseClientRedirect
 
 from apps.accounts.verification import VerifiedRequiredMixin
 from apps.audit.services import emit
+from apps.common.twice import save_once
 from apps.communities.contact_choices import contact_choices, shares_only_a_name
 from apps.communities.models import Community, Member
 from apps.matches.models import Match
@@ -50,14 +51,15 @@ class NeedCreateView(LoginRequiredMixin, VerifiedRequiredMixin, CreateView):
         return ctx
 
     def form_valid(self, form):
-        super().form_valid(form)
-        emit(
-            "need.created",
-            self.object,
-            user=self.request.user,
-            request=self.request,
-            details={"urgency": self.object.urgency},
-        )
+        self.object, is_new = save_once(form, self.member, self.member.needs.filter(status="open"))
+        if is_new:
+            emit(
+                "need.created",
+                self.object,
+                user=self.request.user,
+                request=self.request,
+                details={"urgency": self.object.urgency},
+            )
         if flag_listed_words(
             self.object, "need", self.object.title, self.object.description, author=self.member, request=self.request
         ):
