@@ -5,6 +5,12 @@
 
 ## Unreleased
 
+- **A post you take down is gone for everyone else, and a block covers old matches too.** When an ask
+  that connected two neighbors is deleted, we keep it so that either of them can still report a
+  problem. Now it is off the home page as well, and it opens only for the two of them and for
+  coordinators. The same goes for an offer you take back. And once there is a block between two
+  neighbors, the page of a match they once had shows each of them the other's name, and no phone or
+  email. The words beside the block button say so.
 - **Nobody is left waiting for news we can't send.** When someone offers to help a neighbor and no
   email from us reaches that neighbor, coordinators now see them at the top of the dashboard, longest
   wait first. A coordinator can tell them in private and tap "I told them", so that two people don't

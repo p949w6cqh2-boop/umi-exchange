@@ -112,8 +112,11 @@ def pulse_events(community, cap=PULSE_CAP, viewer=None):
     since = timezone.now() - timedelta(days=PULSE_WINDOW_DAYS)
     blocked = blocked_member_ids(viewer) if viewer is not None else set()
     events = []
+    # A post its owner took down is off this page too, in all four lists. When two neighbors were matched
+    # on it the row is kept ("closed" for an ask, "withdrawn" for an offer), for the two of them only.
     needs = (
         Need.objects.filter(community=community, created_at__gte=since, moderation_hidden=False)
+        .exclude(status="closed")
         .exclude(requester_id__in=blocked)
         .select_related("requester", "category")
         .order_by("-created_at")[:cap]
@@ -133,6 +136,7 @@ def pulse_events(community, cap=PULSE_CAP, viewer=None):
         )
     offers = (
         Offer.objects.filter(community=community, created_at__gte=since, moderation_hidden=False)
+        .exclude(status="withdrawn")
         .exclude(offerer_id__in=blocked)
         .select_related("offerer", "category")
         .order_by("-created_at")[:cap]
@@ -153,6 +157,7 @@ def pulse_events(community, cap=PULSE_CAP, viewer=None):
         Match.objects.filter(
             need__community=community, accepted_at__isnull=False, accepted_at__gte=since, need__moderation_hidden=False
         )
+        .exclude(need__status="closed")
         .exclude(need__requester_id__in=blocked)
         .select_related("need")
         .order_by("-accepted_at")[:cap]
@@ -174,6 +179,7 @@ def pulse_events(community, cap=PULSE_CAP, viewer=None):
             fulfilled_at__gte=since,
             need__moderation_hidden=False,
         )
+        .exclude(need__status="closed")
         .exclude(need__requester_id__in=blocked)
         .select_related("need")
         .order_by("-fulfilled_at")[:cap]

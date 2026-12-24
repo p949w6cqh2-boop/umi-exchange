@@ -6,11 +6,16 @@ board. It is NOT a recall: contact already revealed by a past accepted match is
 not taken back (§3.6 mental model). The blocked person is not told.
 """
 
+import re
+
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.audit.models import AuditLog
+from apps.communities.models import Vouch
 from apps.matches.models import Match
 from apps.moderation.models import Block
 from apps.moderation.services import is_blocked_between
@@ -145,6 +150,82 @@ class TestPreventativeNotRecall:
         match.refresh_from_db()
         assert match.status == "accepted"  # not recalled
         assert match.get_contact_info_for(a) is not None  # past disclosure stands (§3.6)
+
+
+class TestNothingNewAfterABlock:
+    """What was already seen cannot be taken back. After a block, the match page shows the two of them
+    each other's name and nothing else."""
+
+    @pytest.fixture
+    def connected(self, pair):
+        """Ada asked, Ben is helping, both share a phone and an email, and Ben is vouched for."""
+        community, a, b = pair
+        for member, phone in ((a, "555-0100"), (b, "555-0200")):
+            User.objects.filter(pk=member.user_id).update(
+                phone=phone, email=f"{member.display_name.lower()}@example.org", email_confirmed_at=timezone.now()
+            )
+            member.user.refresh_from_db()
+        coordinator = MemberFactory(community=community, role="coordinator", display_name="Cora")
+        Vouch.objects.create(community=community, user=b.user, vouched_by=coordinator.user)
+        cat = CategoryFactory(community=community)
+        need = NeedFactory(community=community, requester=a, category=cat, status="open", contact_pref="any")
+        offer = OfferFactory(community=community, offerer=b, category=cat, status="active", contact_pref="any")
+        match = MatchFactory(need=need, offer=offer, proposed_by=b, status="proposed")
+        match.transition_to("accepted")
+        self.where = reverse("match-detail", kwargs={"slug": community.slug, "pk": match.pk})
+        return community, a, b, coordinator, match
+
+    def _page(self, member):
+        return _login(member).get(self.where).content.decode()
+
+    @pytest.mark.parametrize("status", ["accepted", "fulfilled"])
+    @pytest.mark.parametrize("by_the_asker", [True, False])
+    def test_neither_neighbor_is_handed_the_other_ones_details(self, connected, by_the_asker, status):
+        community, a, b, _cora, match = connected
+        if status == "fulfilled":
+            match.transition_to("fulfilled")
+        before = self._page(a) + self._page(b)
+        for detail in ("555-0100", "555-0200", "ada@example.org", "ben@example.org"):
+            assert detail in before, "setup: both were shown"
+        blocker, blocked = (a, b) if by_the_asker else (b, a)
+        Block.objects.create(community=community, blocker=blocker, blocked=blocked)
+        blocker.user.phone = "555-0999"
+        blocker.user.save(update_fields=["phone"])
+        for viewer, other in ((a, b), (b, a)):
+            page = self._page(viewer)
+            assert other.display_name in page
+            assert "555-0" not in page and "@example.org" not in page
+        match.refresh_from_db()
+        assert match.status == status  # the match itself is not recalled
+
+    def test_the_page_never_says_there_is_a_block(self, connected):
+        community, a, b, _cora, _match = connected
+        Block.objects.create(community=community, blocker=a, blocked=b)
+        page = self._page(b)
+        assert "No phone or email is shared here. A coordinator can pass a message along." in page
+        words = re.sub(r"<[^>]+>", " ", re.search(r"<main.*?</main>", page, re.S).group(0))
+        assert "blocked" not in words.lower()
+
+    def test_a_helper_waiting_for_a_vouch_reads_the_same_words_before_and_after(self, connected):
+        community, a, b, _cora, _match = connected
+        Vouch.objects.all().delete()
+        words = "once this community has"
+        assert words in self._page(b), "setup"
+        Block.objects.create(community=community, blocker=a, blocked=b)
+        assert words in self._page(b)
+
+    def test_a_coordinator_still_sees_both_and_lifting_the_block_brings_them_back(self, connected):
+        community, a, b, cora, _match = connected
+        block = Block.objects.create(community=community, blocker=a, blocked=b)
+        seen = self._page(cora)
+        assert "555-0100" in seen and "555-0200" in seen
+        block.delete()
+        assert "555-0100" in self._page(b) and "555-0200" in self._page(a)
+
+    def test_the_block_box_says_what_a_block_does_to_contact_details(self, connected):
+        _community, a, _b, _cora, _match = connected
+        page = " ".join(self._page(a).split())
+        assert "They may have kept contact details you already shared, but this site stops showing them." in page
 
 
 class TestBlockViews:

@@ -276,8 +276,11 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
             if any(is_blocked_between(viewer, p) for p in participants):
                 raise Http404("This match is not available.")
             # A hidden post's title stays off this page too, as on the need page (2026-10 bug
-            # hunt, L8); the two people in it and coordinators keep it.
+            # hunt, L8), and so does one its owner took down; the two people in it and
+            # coordinators keep it.
             if obj.need.moderation_hidden or (obj.offer is not None and obj.offer.moderation_hidden):
+                raise Http404("This match is not available.")
+            if obj.need.status == "closed" or (obj.offer is not None and obj.offer.status == "withdrawn"):
                 raise Http404("This match is not available.")
         return obj
 
