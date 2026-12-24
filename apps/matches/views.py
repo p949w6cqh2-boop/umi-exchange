@@ -141,11 +141,11 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
             # bug hunt, L40). Under the need's lock, the order every match write takes, an
             # identical live one is the answer instead.
             Need.objects.select_for_update().get(pk=need.pk)
-            # So is an "Offer to help" they made before posting an offer that fits: the asker already
-            # has their name, and a second match would be a second notice about the same person.
+            # For someone offering their own help, any live one is: the asker already has their name,
+            # and a second match would be a second notice about the same person.
             same = Q(offer=offer)
             if helper == member:
-                same |= Q(offer__isnull=True)
+                same = Q(offer__isnull=True) | Q(offer__offerer=member)
             existing = Match.objects.filter(
                 same, need=need, proposed_by=member, status__in=("proposed", "accepted")
             ).first()
@@ -315,7 +315,8 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
         # the start, so waiting protected nobody. Someone who has left the community stays
         # reportable too: a helper could get the asker's details and then leave, and leaving took
         # both controls off the only page the asker still had. What is skipped is an account that is
-        # nobody here: another community's stand-in, or one that was erased.
+        # nobody here (another community's stand-in, or one that was erased) and someone a
+        # coordinator has removed, about whom there is nothing left to do.
         counterpart = match.counterpart_member_for(member)
         ctx["counterpart"] = counterpart
         ctx["can_flag_member"] = bool(
@@ -323,6 +324,7 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
             and counterpart
             and counterpart.community_id == community.id
             and counterpart.user.is_active
+            and counterpart.removed_at is None
         )
 
         # Federation (Stage C2): on a federated match the proxy member carries
