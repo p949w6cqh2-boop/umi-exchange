@@ -88,6 +88,9 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
 
         existing = Member.objects.filter(user=self.request.user, community=community).first()
         if existing is not None:
+            role_before = existing.role
+            # Reads the row again: a coordinator may have removed them since the line above.
+            came_back = not existing.is_active and existing.come_back()
             if existing.removed_at is not None:
                 # Removed by a coordinator. Removal is durable: a removed member
                 # cannot silently walk back in by re-entering the still-valid
@@ -97,8 +100,8 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
                     "You can't rejoin this community right now. Please reach out to a coordinator.",
                 )
                 return redirect("landing")
-            if not existing.is_active:
-                # Returning member: reactivate the archived row (Member is unique
+            if came_back:
+                # Returning member: reactivated the archived row (Member is unique
                 # per (user, community), so a stale is_active=False row can't be
                 # replaced — and feed access requires is_active=True, so without
                 # this the returning member is told "already a member" and then
@@ -107,10 +110,6 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
                 # comes back as a member: a coordinator who left got the seat, and
                 # casework on every standard case, back by re-entering the code
                 # (2026-10 bug hunt, L3). An admin can make them a coordinator again.
-                role_before = existing.role
-                existing.is_active = True
-                existing.role = "member"
-                existing.save(update_fields=["is_active", "role"])
                 details = {"role": "member", "rejoined": True}
                 if role_before != "member":
                     details["role_before"] = role_before

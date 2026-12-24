@@ -34,8 +34,9 @@ from .models import Match, OfferAsk
 
 def _reject(request, slug, pk, message, status, *, back="need-detail"):
     """Refuse and say why: an HTMX toast when applicable, otherwise a page with a way back, carrying
-    the status code either way (400/403/404/409). `back` names the page `pk` belongs to; None when
-    this person may not see it. The message is plain text: the page escapes it, and so does a toast."""
+    the status code either way (400/403/404/409). The message is plain text: the page escapes it, and
+    so does a toast. `back` names the page `pk` belongs to; None when this person may not open it (a
+    taken-down ask, a block), so the way out is never a dead end."""
     if getattr(request, "htmx", False):
         return HttpResponse(
             status=status,
@@ -73,7 +74,7 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         # this, a hidden post stays matchable and its owner's contact is disclosed
         # on accept, defeating the hide.
         if (need.moderation_hidden or (offer is not None and offer.moderation_hidden)) and not member.is_coordinator:
-            return _reject(request, slug, need_id, "This post is no longer available.", 404)
+            return _reject(request, slug, need_id, "This post is no longer available.", 404, back=None)
 
         # Self-matching prevention (Protocol Section 8.6): the proposer must not
         # be the need's requester, and an offer owned by the requester cannot be
@@ -97,7 +98,7 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
             or (offer is not None and is_blocked_between(member, offer.offerer))
             or (offer is not None and is_blocked_between(need.requester, offer.offerer))
         ):
-            return _reject(request, slug, need_id, "This match can't be made.", 409)
+            return _reject(request, slug, need_id, "This match can't be made.", 409, back=None)
 
         # H-2: a member may only propose an OFFER THEY OWN — UNLESS they are a
         # coordinator/admin brokering the match on a member's behalf.
@@ -203,7 +204,7 @@ class MatchAskView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         offer = get_object_or_404(Offer, id=uuid_or_404(request.POST.get("offer_id")), community=community)
 
         if need.moderation_hidden or offer.moderation_hidden:
-            return _reject(request, slug, need.id, "This post is no longer available.", 404)
+            return _reject(request, slug, need.id, "This post is no longer available.", 404, back=None)
         if need.requester_id != member.id or need.requester.user_id != request.user.id:
             return _reject(request, slug, need.id, "Only the person who posted this can ask.", 403)
         if offer.offerer_id == member.id or offer.offerer.user_id == request.user.id:

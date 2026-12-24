@@ -15,6 +15,7 @@ L31  The vouch form matched usernames ignoring case and took the first, so with 
      case variant in the first place.
 """
 
+import re
 import threading
 import uuid
 from unittest import mock
@@ -181,7 +182,9 @@ def test_refusals_do_not_tell_a_blocked_person_about_the_block():
 
     assert accept.status_code == 409 and propose.status_code == 409
     for resp in (accept, propose):
-        assert "neighbor" not in resp.content.decode().lower()
+        # What the refusal says, not the site's own menu around it.
+        said = re.search(r'role="alert">([^<]+)<', resp.content.decode()).group(1).lower()
+        assert "neighbor" not in said and "block" not in said
 
 
 # ── L9 ─────────────────────────────────────────────────────────
