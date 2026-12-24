@@ -13,6 +13,7 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views import View
 from django.views.generic import DetailView
 
@@ -30,6 +31,7 @@ from apps.notifications.adapter import NotificationAdapter
 from apps.offers.models import Offer
 
 from .models import Match, OfferAsk
+from .waiting import ASKER, TOLD_COLUMN, matches_to_carry, still_answerable
 
 
 def _reject(request, slug, pk, message, status, *, back="need-detail"):
@@ -660,3 +662,37 @@ def _expire_competing_proposals(match):
         emit("match.expired", sibling, details={"reason": "fulfilled_elsewhere"})
         queue_match_event(sibling, "expired")
     return siblings
+
+
+class MatchToldView(LoginRequiredMixin, View):
+    """POST: a coordinator says they told a neighbor, in person, that an offer is waiting (option 586).
+
+    For the list in waiting.py: a neighbor no email of ours reaches. It is not a yes, which only the two
+    people can say (spec §4.1), and it sends nobody anything. It moves the row down, so that a second
+    coordinator doesn't also go, and writes down who told them.
+    """
+
+    def post(self, request, slug, pk):
+        community = get_object_or_404(Community, slug=slug, is_active=True)
+        member = get_object_or_404(Member, user=request.user, community=community, is_active=True)
+        if not member.is_coordinator:
+            return _reject(request, slug, pk, "Only a coordinator can do that.", 403, back=None)
+        # Another board's match, one this coordinator is part of, and one with somebody they share a
+        # block with all answer the same way, so the address never says which.
+        matches = matches_to_carry(member)
+        match = get_object_or_404(matches.select_related("need", "offer__offerer", "proposed_by"), pk=pk)
+        who = request.POST.get("who")
+        if who not in TOLD_COLUMN:
+            return HttpResponse(status=400)
+
+        said_yes = match.asker_said_yes if who == ASKER else match.helper_said_yes
+        if said_yes or not still_answerable(matches.filter(pk=pk)).exists():
+            messages.info(request, "That one has already been answered or closed.")
+        else:
+            column = TOLD_COLUMN[who]
+            with transaction.atomic():
+                # One statement decides, so two coordinators tapping at once leave one time and one row.
+                first = Match.objects.filter(pk=pk, **{f"{column}__isnull": True}).update(**{column: timezone.now()})
+                if first:
+                    emit("match.told", match, user=request.user, request=request, details={"who": who})
+        return redirect(f"{reverse('community-dashboard', args=[slug])}#waiting")

@@ -8,7 +8,7 @@
     <div class="flex items-center gap-3">
       <a href="{% url 'dashboard-export' community.slug %}?type=needs" class="text-sm text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex items-center" aria-label="Export needs CSV">Export Needs</a>
       <a href="{% url 'dashboard-export' community.slug %}?type=matches" class="text-sm text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex items-center" aria-label="Export matches CSV">Export Matches</a>
-      <select name="period" hx-get="{% url 'community-dashboard' community.slug %}" hx-target="#dashboard-content" hx-swap="innerHTML"
+      <select name="period" hx-get="{% url 'community-dashboard' community.slug %}" hx-target="#dashboard-content" hx-select="#dashboard-content" hx-swap="outerHTML"
               class="border border-parish-border rounded-lg px-3 py-2 text-base min-h-[44px]">
         <option value="week">This Week</option><option value="month" selected>This Month</option>
         <option value="quarter">This Quarter</option><option value="year">This Year</option>
@@ -16,6 +16,9 @@
     </div>
   </div>
 
+  {% include "dashboard/_waiting.html" %}
+
+  {# The period list answers with this whole page, so it takes only this part of it (hx-select). #}
   <div id="dashboard-content">
     {# Metric cards #}
     <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
