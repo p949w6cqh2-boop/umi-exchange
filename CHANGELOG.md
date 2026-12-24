@@ -5,6 +5,14 @@
 
 ## Unreleased
 
+- **Nobody is left waiting for news we can't send.** When someone offers to help a neighbor and no
+  email from us reaches that neighbor, coordinators now see them at the top of the dashboard, longest
+  wait first. A coordinator can tell them in private and tap "I told them", so that two people don't
+  both go. The list shows a name and an ask, never a phone or an email, and nothing is sent to anyone.
+  Only the neighbor can say yes. Coordinators also have a way in to the dashboard and to neighbors'
+  reports from their home page. Before, no page linked to the dashboard, and the reports were linked
+  only from there. And picking another period on the dashboard changes the numbers instead of putting
+  a second page inside the first.
 - **A first day that goes through, even with an old phone and no email.** Signing in no longer cares
   about capital letters in your username, and neither does your paper recovery code. (They still count
   in your password.) The paper now carries your username beside the code, because you need both. A

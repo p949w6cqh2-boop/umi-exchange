@@ -51,6 +51,20 @@
     </nav>
   </header>
 
+  {% if member.is_coordinator %}
+  {# Who is waiting to hear, and a standing door to two pages that no other page linked to (option 586). #}
+  <section class="umi-card umi-rise" aria-labelledby="hub-coordinating-h">
+    <p class="umi-kicker" id="hub-coordinating-h">For coordinators</p>
+    {% if neighbors_waiting %}
+    <p class="mt-2.5 text-base"><a href="{% url 'community-dashboard' community.slug %}#waiting" class="font-medium text-umi-primary underline decoration-1 underline-offset-2">{{ neighbors_waiting }} neighbor{{ neighbors_waiting|pluralize }} {{ neighbors_waiting|pluralize:"is,are" }} waiting to hear about an offer</a></p>
+    {% endif %}
+    <p class="mt-3 flex flex-wrap gap-2">
+      <a href="{% url 'community-dashboard' community.slug %}" class="btn-secondary text-sm">Dashboard</a>
+      <a href="{% url 'moderation:queue' community.slug %}" class="btn-secondary text-sm">Reports from neighbors</a>
+    </p>
+  </section>
+  {% endif %}
+
   {# One ask, right now #}
   {% include "hub/_first_steps.html" %}
 

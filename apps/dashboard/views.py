@@ -13,6 +13,7 @@ from django.views.generic import TemplateView
 
 from apps.communities.models import Community, Member
 from apps.matches.models import Match
+from apps.matches.waiting import waiting_on_a_yes
 from apps.needs.models import Need
 from apps.offers.models import Offer
 
@@ -66,6 +67,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
         ctx["community"] = c
         ctx["member"] = self.member
+        ctx["waiting"] = waiting_on_a_yes(self.member)
         ctx["active_needs"] = Need.objects.filter(community=c, status="open").count()
         ctx["active_offers"] = Offer.objects.filter(community=c, status="active").count()
         ctx["pending_matches"] = Match.objects.filter(need__community=c, status="proposed").count()
