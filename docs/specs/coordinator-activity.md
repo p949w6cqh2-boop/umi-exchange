@@ -33,6 +33,8 @@ for events after the deploy, so the page would start empty and stay blind to his
 | `content.hidden / unhidden` | `resource_id` ∈ its needs, offers, pages |
 | `page.*` | `resource_id` ∈ its pages |
 | `tag.verified / rejected / revoked` | `resource_id` ∈ tags of its members |
+| `match.told` | `resource_id` ∈ matches on its needs |
+| `match.ended` (2026-12-24) | `details.community` = its slug: a match goes when its need is deleted, and this record must not |
 | `user.vouched` | `details.community` = its slug (already recorded) |
 
 No schema change, no migration on the audit table, full history from day one.
@@ -49,6 +51,9 @@ No schema change, no migration on the audit table, full history from day one.
   **Never** the raw `details` blob, the IP hash, or an email. Content titles are not shown.
 - **Never a report about the coordinator who is reading** (2026-12-24). The form told whoever made it
   that this person would not be told, so its closing is left off their page and on everyone else's.
+- **Never whose match it was.** "I told them" and an ended match say what the coordinator did, and neither
+  names the two neighbors or their posts. A neighbor's own no is not on the page at all, and that goes for a
+  coordinator who is one of the two.
 - **Never another community's rows.** Tested per scope, including a vouch in a neighboring parish.
 
 ## Honest limits

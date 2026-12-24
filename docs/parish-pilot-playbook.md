@@ -297,7 +297,17 @@ but the **consent belongs to the neighbor, never to the coordinator**.
 2. Tap **Mark Fulfilled**. You may add a short note (e.g., "ride completed").
 3. The need closes. The timeline shows Proposed → Accepted → Fulfilled.
 
-### E. Use the coordinator dashboard
+### E. End a match that shouldn't go ahead
+While two people are still deciding, you can end a match for them: one set up by mistake, or one on a post
+you have to take down.
+1. Open the match and tap **End this match**, then **Yes, end it**.
+2. Both of them get a notice that a coordinator ended it, and that they can ask why. So be ready to say.
+3. The ask and the offer stay on the board. "Who did what" in **Community Settings** shows that you ended a
+   match, and never whose.
+
+Once both have said yes, ending it is theirs.
+
+### F. Use the coordinator dashboard
 Open **Community Settings → Dashboard** (coordinators/admins only).
 - **Metrics:** open needs, active offers, pending matches, and fulfilled counts
   for the period (week/month/quarter/year).
