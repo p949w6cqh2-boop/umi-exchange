@@ -35,6 +35,10 @@
     if (form.umiSentAt && now - form.umiSentAt < ONCE_MS) return true;
     form.umiSentAt = now;
     form.setAttribute("aria-busy", "true");
+    // No answer came and the page is still here: the button works again, so it stops looking busy.
+    setTimeout(function () {
+      if (form.umiSentAt === now) form.removeAttribute("aria-busy");
+    }, ONCE_MS);
     return false;
   }
 

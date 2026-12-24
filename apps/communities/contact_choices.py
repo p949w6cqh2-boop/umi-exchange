@@ -12,8 +12,9 @@ def contact_choices(form, member):
     """(value, label, chosen) for each way that would really reach `member`, in the form's order.
 
     A choice already sent stays on the page even if it reaches nobody, so a form that comes back for
-    a missing title comes back as it was. A new form opens on its own first choice when that works,
-    else on the fullest one that does. The words are the ones "Offer to help" uses.
+    a missing title comes back as it was. A new form opens on the value the form starts with ("In-app"
+    for an ask, NeedForm) when that would reach them, else on the fullest way that does. The words are
+    the ones "Offer to help" uses.
     """
     ways = member.contact_ways()
     chosen = form["contact_pref"].value()

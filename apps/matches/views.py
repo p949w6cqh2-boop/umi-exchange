@@ -24,7 +24,7 @@ from apps.communities.models import Community, Member
 from apps.communities.nearby import beyond_radius
 from apps.communities.related import related_category_ids
 from apps.communities.validators import sanitize_text_field
-from apps.moderation.services import flag_listed_words, is_blocked_between, review_note
+from apps.moderation.services import blocked_member_ids, flag_listed_words, is_blocked_between, review_note
 from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
 from apps.offers.models import Offer
@@ -183,7 +183,10 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
 
         if helper == member:
             asker = need.requester.display_name
-            messages.success(request, f"{asker} gets a notice, and you'll get one when they answer.")
+            messages.success(
+                request,
+                f"{asker} gets a notice, and you'll get one when they answer. They may not see it right away.",
+            )
         else:
             messages.success(request, "Match proposed! Both parties will be notified.")
         return redirect("match-detail", slug=slug, pk=match.id)
@@ -417,6 +420,12 @@ class MatchUpdateView(LoginRequiredMixin, View):
             if match.status == new_status:
                 return redirect("match-detail", slug=slug, pk=pk)
 
+            # It ended while this page was open. A yes was still written down ("Your yes is in"), and
+            # the other person was told to open the match and answer it.
+            if not Match.VALID_TRANSITIONS.get(match.status):
+                closed = "This match has already closed, so nothing was changed."
+                return _reject(request, slug, pk, closed, 409, back="match-detail")
+
             # Double-accept guard (Section 8.7): the need must still be open to accept.
             if new_status == "accepted" and need.status != "open":
                 return _reject(request, slug, pk, "This need has already been matched.", 409, back="match-detail")
@@ -565,10 +574,15 @@ class MatchUpdateView(LoginRequiredMixin, View):
                     link=f"/c/{slug}/matches/{match.id}/",
                 )
             if only_a_name:
-                participant_ids = [p.pk for p in (need.requester, match.helper_member) if p is not None]
+                # Not the two of them, not whoever just acted, and nobody who shares a block with
+                # either: a block must not end with that person carrying the messages.
+                leave_out = {member.pk}
+                for participant in (need.requester, match.helper_member):
+                    if participant is not None:
+                        leave_out |= {participant.pk} | blocked_member_ids(participant)
                 for coordinator in (
                     Member.objects.filter(community=community, is_active=True, role__in=("coordinator", "admin"))
-                    .exclude(pk__in=participant_ids + [member.pk])
+                    .exclude(pk__in=leave_out)
                     .select_related("user")
                 ):
                     NotificationAdapter.send(

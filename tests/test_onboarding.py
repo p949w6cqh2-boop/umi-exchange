@@ -116,7 +116,7 @@ class TestOwnerHint:
         need = NeedFactory(community=community, requester=member, category=category)
         where = reverse("need-detail", kwargs={"slug": community.slug, "pk": need.pk})
         # No email we may write to: told to come back and look, not promised a notification.
-        assert b"sign in again soon and look at your alerts" in _login(member).get(where).content
+        assert b"Sign in again soon and look at your alerts" in _login(member).get(where).content
         type(member.user).objects.filter(pk=member.user.pk).update(
             email="owner@example.org", email_confirmed_at=timezone.now()
         )

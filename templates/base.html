@@ -288,18 +288,25 @@
       });
       // htmx leaves the page exactly as it was when a request fails, and says nothing. Someone who
       // posted an ask on a weak signal was left to think it was on the board.
-      function failed(e, why) {
-        var sent = e.detail && e.detail.requestConfig && e.detail.requestConfig.verb !== "get";
-        window.umiToast((sent ? "That didn't go through. " : "That didn't load. ") + why +
+      function failed(e, notSent, why) {
+        var asked = (e.detail && e.detail.requestConfig) || {};
+        // The page checking for news by itself (hub/_hub_body.html). Nobody did anything, and on a
+        // weak signal this would have come up once a minute.
+        if ((asked.headers || {})["X-Umi-Background"]) return;
+        var sent = asked.verb !== "get";
+        window.umiToast((sent ? notSent : "That didn't load. ") + why +
           (sent ? " What you typed is still here." : ""), "error");
       }
       ["htmx:sendError", "htmx:timeout"].forEach(function (name) {
-        document.body.addEventListener(name, function (e) { failed(e, "Check your connection and try again."); });
+        // "May": the board can have it, and only the answer was lost on the way back.
+        document.body.addEventListener(name, function (e) {
+          failed(e, "That may not have gone through. ", "Check your connection and try again.");
+        });
       });
       document.body.addEventListener("htmx:responseError", function (e) {
         // A refusal that brought its own words (showToast, above) has already spoken.
         if (e.detail.xhr && e.detail.xhr.getResponseHeader("HX-Trigger")) return;
-        failed(e, "Try again in a moment.");
+        failed(e, "That didn't go through. ", "Try again in a moment.");
       });
       // Convert server-rendered Django messages into toasts (progressive enhancement).
       document.addEventListener("DOMContentLoaded", function () {

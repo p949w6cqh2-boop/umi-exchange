@@ -63,6 +63,11 @@ class NeedCreateView(LoginRequiredMixin, VerifiedRequiredMixin, CreateView):
             messages.info(self.request, "Your ask is on the board. " + review_note("It"))
         else:
             messages.success(self.request, "Your need has been posted!")
+        user = self.request.user
+        if not (user.deliverable_email and user.email_notifications):
+            # Nobody can write to them when a neighbor offers. Their ask's own page says to come back
+            # and look; the board does not, and it is where they stopped reading.
+            return redirect("need-detail", slug=self.community.slug, pk=self.object.pk)
         return redirect("community-feed", slug=self.community.slug)
 
 
@@ -97,6 +102,14 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         ctx["member"] = member
         ctx["poster_badges"] = verified_badges_for([need.requester_id], member).get(need.requester_id, [])
         ctx["is_own_need"] = member and need.requester == member
+        if ctx["is_own_need"]:
+            # What the page tells the asker about their own details, by what would really be shared:
+            # "Email" on an ask whose owner never confirmed one shares nothing.
+            shared = member.contact_dict(need.contact_pref)
+            if not (shared.get("email") or shared.get("phone")):
+                ctx["ask_shares"] = "nothing"
+            else:
+                ctx["ask_shares"] = "coordinators" if need.category.coordinators_only_contact else "details"
         # Only a coordinator reaches a blocked-with neighbor's page (L1, above). They see the post,
         # but get no contact reveal and no offer buttons: the pair is never matched, and a block
         # must not hand its blocked person a way to reach the one who blocked them. Another
@@ -276,6 +289,16 @@ class NeedDeleteView(LoginRequiredMixin, DeleteView):
                 status=409,
                 content_type="text/plain",
             )
+        # Two neighbors were connected through this ask, and the match page is where either of them can
+        # report or block the other. Deleting the ask took that page with it (2026-12-23), so it is
+        # closed and kept, the way an offer with history is (OfferDeleteView).
+        if self.object.matches.filter(accepted_at__isnull=False).exists():
+            return self._close_and_keep(
+                "Your ask is closed and off the board."
+                if self.object.requester.user_id == self.request.user.id
+                else "This ask is closed and off the board.",
+                "It is kept, because two neighbors were connected through it.",
+            )
         # The audit row and the delete go together or not at all: the audit table is append-only,
         # so a delete that then failed left a need.deleted row that could never be taken back.
         try:
@@ -292,16 +315,19 @@ class NeedDeleteView(LoginRequiredMixin, DeleteView):
         except ProtectedError:
             # A record must outlive the post (a released legal hold still points at it). Keep it
             # and take it off the board instead of failing with a 500 (2026-10 bug hunt).
-            Need.objects.filter(pk=self.object.pk).update(status="closed", updated_at=timezone.now())
-            emit(
-                "need.closed",
-                self.object,
-                user=self.request.user,
-                request=self.request,
-                details={"status": self.object.status, "kept": True},
-            )
-            messages.info(self.request, "This need was closed and taken off the board.")
-            return redirect(self.get_success_url())
+            return self._close_and_keep("This need was closed and taken off the board.")
+
+    def _close_and_keep(self, *words):
+        Need.objects.filter(pk=self.object.pk).update(status="closed", updated_at=timezone.now())
+        emit(
+            "need.closed",
+            self.object,
+            user=self.request.user,
+            request=self.request,
+            details={"status": self.object.status, "kept": True},
+        )
+        messages.info(self.request, " ".join(words))
+        return redirect(self.get_success_url())
 
     def get_success_url(self):
         return reverse_lazy("community-feed", kwargs={"slug": self.object.community.slug})
