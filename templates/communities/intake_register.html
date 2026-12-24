@@ -14,7 +14,7 @@
     your name.
   </p>
   {% if messages %}{% for m in messages %}<p class="text-sm text-parish-ink bg-parish-soft rounded-lg px-4 py-3">{{ m }}</p>{% endfor %}{% endif %}
-  <form method="post" class="umi-card space-y-4">
+  <form method="post" class="umi-card space-y-4" data-once>
     {% csrf_token %}
     <div style="position:absolute;left:-9999px;top:-9999px" aria-hidden="true">
       <label for="id_website">Website</label>

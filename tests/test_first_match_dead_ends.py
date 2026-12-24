@@ -28,6 +28,7 @@ from .conftest import (
     MemberFactory,
     NeedFactory,
     OfferFactory,
+    UserFactory,
 )
 
 pytestmark = pytest.mark.django_db
@@ -119,7 +120,8 @@ def _chosen(html, name):
 def test_a_new_offer_page_opens_on_a_way_to_reach_the_helper():
     community = CommunityFactory()
     CategoryFactory(community=community)
-    helper = MemberFactory(community=community)
+    # Both ways on the account: a form offers only what would really reach them (test_first_day.py).
+    helper = MemberFactory(community=community, user=UserFactory(email="ben@example.org", phone="555-0100"))
 
     html = _client(helper).get(reverse("offer-create", args=[community.slug])).content.decode()
 
@@ -186,11 +188,14 @@ def test_a_neighbor_outside_the_match_is_offered_no_report_on_it():
     assert _forms(html, reverse("moderation:block", args=[community.slug])) == []
 
 
-def test_there_is_no_report_box_for_someone_who_is_no_longer_here():
-    # Also the stand-in member for another community's proposer, which is always inactive.
+def test_there_is_no_report_box_for_an_account_that_is_nobody_here():
+    # The stand-in member for another community's proposer: its membership and its account are both
+    # off. Someone who only left keeps the box (tests/test_first_day.py).
     community, asker, helper, match = _world(status="proposed")
     helper.is_active = False
     helper.save(update_fields=["is_active"])
+    helper.user.is_active = False
+    helper.user.save(update_fields=["is_active"])
 
     assert _forms(_match_page(asker, match), reverse("moderation:flag", args=[community.slug])) == []
 

@@ -1,0 +1,8 @@
+{# Above the first box, so nobody has to leave a half-written post to add a number. #}
+{% if only_a_name %}
+<p class="umi-card p-4 text-base text-parish-ink/80">
+  We don't have a phone number or a confirmed email for you. You can still post, and a coordinator can
+  put you in touch. If you'd like a neighbor to reach you themselves, add one in
+  <a href="{% url 'account-settings' %}" class="underline decoration-1 underline-offset-2">settings</a> first.
+</p>
+{% endif %}

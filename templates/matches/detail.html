@@ -46,7 +46,7 @@
   {% if my_yes %}
   <p class="text-sm text-parish-ink/70 mt-6">You said yes. Contact opens once {{ other_party.display_name }} says yes too.</p>
   <div class="flex gap-3 mt-3">
-    <form method="post" action="{% url 'match-update' community.slug match.id %}">
+    <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once>
       {% csrf_token %}
       <input type="hidden" name="status" value="cancelled">
       <button type="submit" class="btn-secondary text-sm">Decline</button>
@@ -57,7 +57,7 @@
   <p class="text-sm text-parish-ink/70 mt-6">{{ other_party.display_name }} has said yes. Contact opens when you say yes too.</p>
   {% endif %}
   <div class="flex gap-3 mt-6">
-    <form method="post" action="{% url 'match-update' community.slug match.id %}"
+    <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once
           x-data="confirmDialog">
       {% csrf_token %}
       <input type="hidden" name="status" value="accepted">
@@ -66,7 +66,16 @@
       <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
         <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
           <h3 class="font-serif text-lg font-semibold text-parish-ink">Accept this match?</h3>
-          <p class="text-base text-parish-ink/70 mt-2">Your neighbor sees your contact details once you have both said yes. Coordinators can already see them.</p>
+          {# Chosen by the rule that does the revealing (Match.what_a_yes_shares), so it holds in this match. #}
+          <p class="text-base text-parish-ink/70 mt-2">
+            {% if promise.mine == "details" %}{{ other_party.display_name }} sees your contact details once you have both said yes. Coordinators can already see them.
+            {% elif promise.mine == "held" %}{{ other_party.display_name }} will see only your name for now. A coordinator can put the two of you in touch.
+            {% else %}You haven't shared a phone or email, so {{ other_party.display_name }} will see only your name. A coordinator can put the two of you in touch.
+            {% endif %}
+          </p>
+          {% if promise.theirs_wait %}
+          <p class="text-base text-parish-ink/70 mt-2">You will see {{ other_party.display_name }}'s once someone here has vouched for you in person.</p>
+          {% endif %}
           {# Gate item 5: the limits are stated BEFORE contact is exchanged, not after. #}
           <p class="text-sm text-parish-ink/70 mt-3">{% include "components/_limits_line.html" %}</p>
           <div class="flex gap-3 mt-6 justify-end">
@@ -76,7 +85,7 @@
         </div>
       </div>
     </form>
-    <form method="post" action="{% url 'match-update' community.slug match.id %}">
+    <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once>
       {% csrf_token %}
       <input type="hidden" name="status" value="cancelled">
       <button type="submit" class="btn-secondary text-sm">Decline</button>
@@ -85,13 +94,13 @@
   {% endif %}
   {% elif match.status == "accepted" and is_participant %}
   <div class="flex gap-3 mt-6">
-    <form method="post" action="{% url 'match-update' community.slug match.id %}">
+    <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once>
       {% csrf_token %}
       <input type="hidden" name="status" value="fulfilled">
       <button type="submit" class="btn-primary">Mark fulfilled</button>
     </form>
     {# Cancelling closes contact and this match can never be reopened, so it asks first. #}
-    <form method="post" action="{% url 'match-update' community.slug match.id %}"
+    <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once
           x-data="confirmDialog">
       {% csrf_token %}
       <input type="hidden" name="status" value="cancelled">

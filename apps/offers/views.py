@@ -8,6 +8,7 @@ from django.views.generic import CreateView, DeleteView, DetailView
 
 from apps.accounts.verification import VerifiedRequiredMixin
 from apps.audit.services import emit
+from apps.communities.contact_choices import contact_choices, shares_only_a_name
 from apps.communities.models import Community, Member
 from apps.moderation.services import flag_listed_words, is_blocked_between, review_note
 from apps.needs.models import Need
@@ -34,6 +35,8 @@ class OfferCreateView(LoginRequiredMixin, VerifiedRequiredMixin, CreateView):
         ctx = super().get_context_data(**kwargs)
         ctx["community"] = self.community
         ctx["categories"] = self.community.categories.filter(is_active=True)
+        ctx["contact_choices"] = contact_choices(ctx["form"], self.member)
+        ctx["only_a_name"] = shares_only_a_name(self.member)
         return ctx
 
     def form_valid(self, form):

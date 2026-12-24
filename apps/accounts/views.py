@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model, login
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.views import LoginView as DjangoLoginView
-from django.contrib.auth.views import LogoutView
+from django.contrib.auth.views import LogoutView, redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.core.mail import send_mail
 from django.db import transaction
@@ -47,6 +47,7 @@ from .forms import (
 from .idle import SESSION_KEY as IDLE_SESSION_KEY
 from .models import RecoveryCredential
 from .ratelimit import check as rate_check
+from .usernames import account_named
 from .verification import (
     PENDING_EMAIL_KEY,
     PENDING_JOIN_CODE_KEY,
@@ -100,7 +101,7 @@ class RegisterView(CreateView):
             code = None if email else issue_recovery_code(self.request, self.object)
         login(self.request, self.object, backend="django.contrib.auth.backends.ModelBackend")
         if code:
-            return render_recovery_code(self.request, code, continue_url=self.success_url, first_time=True)
+            return render_recovery_code(self.request, code, self.object, continue_url=self.success_url, first_time=True)
         if email:
             # Option C: the address is NOT on the account. It rides in the link, and the
             # click writes it. It waits in the session (set AFTER login, which rotates the
@@ -337,12 +338,25 @@ class ConfirmAddEmailView(View):
             # by someone else would otherwise finish in silence, with resets going to them.
             mail_quietly(send_email_changed_notice, user, old_address, email)
 
-        messages.success(request, "Email confirmed — you can now reset your password by email.")
-        if request.user.is_authenticated and request.user.pk == user.pk and request.session.get(PENDING_JOIN_CODE_KEY):
-            # They came by a join link (the parish flyer's QR) and confirming was the last step
-            # before joining: back to the join page, which has their code ready (option 289).
+        # Say what comes next for this person. It used to say "you can now reset your password by
+        # email" to someone who had just made an account, and leave them on their settings.
+        joined = _in_a_community(user)
+        if not request.user.is_authenticated:
+            if joined:
+                messages.success(request, "Your email is confirmed. Now sign in.")
+                return redirect("login")
+            messages.success(request, "Your email is confirmed. Sign in, then join your community.")
+            return redirect_to_login(reverse("community-join"), login_url=reverse("login"))
+        if request.user.pk != user.pk:
+            # Opened where somebody else is signed in: nothing here is about their account.
+            messages.success(request, "That email address is confirmed.")
+            return redirect("account-settings")
+        if not joined or request.session.get(PENDING_JOIN_CODE_KEY):
+            # A code from a join link (the parish flyer's QR) is waiting there, filled in (option 289).
+            messages.success(request, "Your email is confirmed. Now join your community.")
             return redirect("community-join")
-        return redirect("account-settings" if request.user.is_authenticated else "login")
+        messages.success(request, "Your email is confirmed. If you forget your password, we can send you a link.")
+        return redirect("account-settings")
 
 
 @method_decorator(ratelimit(key="ip", rate="5/m", method="POST", block=True), name="post")
@@ -463,13 +477,37 @@ class VerifySendView(LoginRequiredMixin, View):
         return redirect("verify-pending" if needs_human else "account-settings")
 
 
+def _in_a_community(user):
+    from apps.communities.models import Member
+
+    return Member.objects.filter(user=user, is_active=True, community__is_active=True).exists()
+
+
 class VerifyPendingView(LoginRequiredMixin, TemplateView):
-    """The soft gate's landing page: plain words, both exits."""
+    """The soft gate's landing page: plain words, both exits.
+
+    Someone vouched for since they last looked is sent on. The page used to go on asking them to be
+    vouched for, however often they opened it, with nothing on it that led to joining."""
 
     template_name = "accounts/verify_pending.html"
 
+    def get(self, request, *args, **kwargs):
+        if request.user.is_human_verified:
+            if _in_a_community(request.user):
+                return redirect("hub:index")
+            vouched = request.user.verified_via == "coordinator"
+            messages.success(
+                request,
+                f"{'You have been vouched for' if vouched else 'Your account is confirmed'}. "
+                "Now type your community's code to join.",
+            )
+            return redirect("community-join")
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        # They tapped "I've been vouched for" and nobody has yet.
+        ctx["not_yet"] = "check" in self.request.GET
         # An address typed at registration is not on the account until its link is
         # clicked (option C); the session is the only place it waits.
         ctx["pending_email"] = self.request.session.get(PENDING_EMAIL_KEY)
@@ -494,11 +532,20 @@ def issue_recovery_code(request, user):
     return plaintext
 
 
-def render_recovery_code(request, code, *, continue_url, first_time=False, reset_url=None):
+def render_recovery_code(request, code, owner, *, continue_url, first_time=False, reset_url=None):
+    """The page with the paper code. `owner` is whose code it is, passed in and never read off the
+    request: after an assisted sign-up the person signed in is the coordinator, and after a code is
+    redeemed nobody is. The code is useless without the username, so the sheet carries both."""
     return render(
         request,
         RECOVERY_CODE_TEMPLATE,
-        {"code": code, "continue_url": reset_url or continue_url, "first_time": first_time, "reset_url": reset_url},
+        {
+            "code": code,
+            "username": owner.get_username(),
+            "continue_url": reset_url or continue_url,
+            "first_time": first_time,
+            "reset_url": reset_url,
+        },
     )
 
 
@@ -512,10 +559,10 @@ class RecoveryCodeRedeemView(FormView):
 
     template_name = "accounts/recovery_code_redeem.html"
     form_class = RecoveryCodeForm
-    FAILED = "That username and recovery code don't match. Check the code on your paper and try again."
+    FAILED = "That username and recovery code don't match. Check both on your paper and try again."
 
     def form_valid(self, form):
-        user = get_user_model().objects.filter(username=form.cleaned_data["username"].strip()).first()
+        user = account_named(form.cleaned_data["username"])
         # The paper code, or a one-hour code the board's staff issued (A4). Same page, same answer.
         for purpose, action in (
             (RecoveryCredential.PURPOSE_RECOVERY_CODE, "account.recovery_code.redeemed"),
@@ -538,7 +585,7 @@ class RecoveryCodeRedeemView(FormView):
             # for whoever redeemed it (2026-10 bug hunt, L49).
             return redirect(reset_url)
         fresh = issue_recovery_code(self.request, user)
-        return render_recovery_code(self.request, fresh, continue_url=reset_url, reset_url=reset_url)
+        return render_recovery_code(self.request, fresh, user, continue_url=reset_url, reset_url=reset_url)
 
 
 @method_decorator(ratelimit(key="user", rate="5/m", method="POST", block=True), name="post")
@@ -561,7 +608,7 @@ class RecoveryCodeNewView(LoginRequiredMixin, View):
             messages.error(request, "Enter your current password to print a new recovery code.")
             return redirect("account-settings")
         code = issue_recovery_code(request, user)
-        return render_recovery_code(request, code, continue_url=reverse("account-settings"))
+        return render_recovery_code(request, code, user, continue_url=reverse("account-settings"))
 
 
 # ── The audited admin unlock (docs/specs/account-recovery.md §A4) ──────────────
@@ -778,7 +825,7 @@ class PhoneRecoverView(FormView):
 
     def form_valid(self, form):
         self.request.session.pop(PHONE_RECOVER_KEY, None)
-        user = get_user_model().objects.filter(username=form.cleaned_data["username"].strip()).first()
+        user = account_named(form.cleaned_data["username"])
         number = phone.normalize(user.deliverable_phone) if user else None
         channel = form.cleaned_data["channel"]
         state = None
