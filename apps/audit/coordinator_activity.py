@@ -9,6 +9,7 @@ with one query:
   * a member of the community     member.role_changed / removed / reinstated
   * a resource, flag, need,       resource.*, flag.resolved / dismissed, content.*,
     offer, page or member tag     page.*, tag.verified / rejected / revoked
+  * a match                       match.told, through the ask it is about
   * a vouch                       user.vouched records the community slug in details
 
 The action list is an ALLOW-LIST on purpose. A member's private acts (member.blocked — "they
@@ -28,12 +29,14 @@ FLAG = ("flag.resolved", "flag.dismissed")
 CONTENT = ("content.hidden", "content.unhidden")
 PAGE = ("page.created", "page.updated", "page.published", "page.unpublished", "page.archived", "page.restored")
 TAG = ("tag.verified", "tag.rejected", "tag.revoked")
+# "I told them" (option 586): so two coordinators don't both go. Never whom, on this page.
+MATCH = ("match.told",)
 VOUCH = ("user.vouched",)
 # A2's coordinator-issued reset records {community, issuer_member, target_member}. The most
 # sensitive coordinator power, so the one this page most needs to show.
 RESET = ("account.reset.coordinator",)
 
-ACTIONS = COMMUNITY + MEMBER + RESOURCE + FLAG + CONTENT + PAGE + TAG + VOUCH + RESET
+ACTIONS = COMMUNITY + MEMBER + RESOURCE + FLAG + CONTENT + PAGE + TAG + MATCH + VOUCH + RESET
 
 LABELS = {
     "community.updated": "changed the community settings",
@@ -57,6 +60,7 @@ LABELS = {
     "tag.verified": "verified a tag",
     "tag.rejected": "declined a tag",
     "tag.revoked": "revoked a tag",
+    "match.told": "told a neighbor that an offer is waiting",
     "user.vouched": "vouched for a neighbor",
     "account.reset.coordinator": "made a password reset code",
 }
@@ -65,6 +69,7 @@ LABELS = {
 def scope(community) -> Q:
     """Rows of the allow-listed actions that belong to `community`, as one Q for one query."""
     from apps.communities.models import Member, Resource
+    from apps.matches.models import Match
     from apps.moderation.models import Flag
     from apps.needs.models import Need
     from apps.offers.models import Offer
@@ -83,6 +88,7 @@ def scope(community) -> Q:
         | Q(action__in=CONTENT, resource_id__in=ids(Offer.objects.filter(community=community)))
         | Q(action__in=CONTENT + PAGE, resource_id__in=ids(CommunityPage.objects.filter(community=community)))
         | Q(action__in=TAG, resource_id__in=ids(MemberTag.objects.filter(member__community=community)))
+        | Q(action__in=MATCH, resource_id__in=ids(Match.objects.filter(need__community=community)))
         | Q(action__in=VOUCH + RESET, details__community=community.slug)
     )
 

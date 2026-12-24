@@ -62,6 +62,10 @@ class Match(models.Model):
     # (helper_said_yes); these record the yeses a coordinator-brokered match still needs.
     asker_yes_at = models.DateTimeField(null=True, blank=True)
     helper_yes_at = models.DateTimeField(null=True, blank=True)
+    # When a coordinator said "I told them", for a neighbor no email of ours reaches (waiting.py).
+    # Never a yes: only the two people say that.
+    asker_told_at = models.DateTimeField(null=True, blank=True)
+    helper_told_at = models.DateTimeField(null=True, blank=True)
     # How the other person may reach a helper who volunteered with no offer posted; an offer carries
     # its own contact_pref, so with one this stays empty. Nullable on purpose: empty means "only a
     # name" (older matches, and every proposal from another community), and a release rolled back to
