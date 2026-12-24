@@ -316,6 +316,13 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
         # Contact revelation (Protocol Section 8.2)
         ctx["contact_info"] = match.get_contact_info_for(member)
         ctx["show_contact"] = ctx["contact_info"] is not None
+        # Only ever for the one who made the block. The other person is not told, so their page keeps the
+        # words any two neighbors who share no phone or email would read.
+        ctx["blocked_by_me"] = bool(
+            ctx["is_participant"]
+            and ctx["show_contact"]
+            and member.blocks_made.filter(blocked=ctx["other_party"]).exists()
+        )
 
         # Report/block this neighbor: only for a participant, at every status. It used to wait for the
         # contact reveal, so a helper could propose, block the asker, and leave them no page to

@@ -44,6 +44,8 @@ No schema change, no migration on the audit table, full history from day one.
   by construction, and a new action stays off until someone decides it belongs.
 - **Only chosen fields.** Who (their display name in this community), what (a plain label), a short
   subject (the member affected, the vouched username, a tag slug, a resource category), and when.
+  Since 2026-12-24 a vouch's own record keeps no name: the page looks the person up when it is drawn,
+  and an account that has been erased reads "a former neighbor".
   **Never** the raw `details` blob, the IP hash, or an email. Content titles are not shown.
 - **Never another community's rows.** Tested per scope, including a vouch in a neighboring parish.
 

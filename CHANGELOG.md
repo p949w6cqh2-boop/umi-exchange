@@ -5,6 +5,18 @@
 
 ## Unreleased
 
+- **One tap or two, your ask goes up once.** A quick second tap on "Post This Need", a second try after
+  your signal dropped, or a phone quietly sending it again by itself could put the same ask on the board
+  twice. Now the second one finds the first, and offers work the same way. One that differs in anything
+  is still its own, and so is the same one ten minutes later.
+- **Small things put right before the first sign-ups.** Opening the link in your confirmation email a
+  second time says your email is confirmed, where it used to say the link was no good. A post somebody
+  took down opens only for the neighbor it connected them with, and for coordinators. When you block
+  someone you were matched with, that match's page tells you, and only you, what the block did. "Reach
+  out kindly" shows only when there is a phone or an email to do it with. The page for writing up a
+  visit names people only when there is a case to write about, and the quick check while you type on a
+  case's page answers about typed words and nothing else. And the record of a vouch no longer keeps
+  anyone's name.
 - **Posting an ask lands you on a real page.** With a confirmed email, you could end up on a page of
   loose cards with no menu, and nothing to say it had worked. Now the board opens in full with "Your
   need has been posted!" at the top. What you typed still stays on the screen if your signal drops.

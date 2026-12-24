@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from apps.communities.models import Member
 from apps.consent.models import Consent
+from apps.moderation.services import blocked_member_ids
 from apps.people.models import Person
 
 from . import access
@@ -171,6 +172,13 @@ class RecordConsentForm(forms.Form):
         return data
 
 
+def people_to_name(community, member):
+    """Who `member` may pick from a list of people here: everyone, less anybody with a block between the
+    two of them. A coordinator keeps the whole list, as on the board."""
+    people = Member.objects.filter(community=community, is_active=True)
+    return people if access.is_coordinator(member) else people.exclude(pk__in=blocked_member_ids(member))
+
+
 class NoteForm(forms.Form):
     """The 3-minute note/visit form (design §3.6). Plain POST works without JS."""
 
@@ -190,9 +198,9 @@ class NoteForm(forms.Form):
     )
     client_uuid = forms.UUIDField(required=False, widget=forms.HiddenInput)
 
-    def __init__(self, community, *args, **kwargs):
+    def __init__(self, community, member, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["co_visitor"].queryset = Member.objects.filter(community=community, is_active=True)
+        self.fields["co_visitor"].queryset = people_to_name(community, member)
 
     def aid_cents(self):
         amt = self.cleaned_data.get("aid_amount")
@@ -204,9 +212,13 @@ class VisitForm(NoteForm):
 
     case = forms.ModelChoiceField(queryset=None, empty_label="— choose case —")
 
-    def __init__(self, community, case_qs, *args, **kwargs):
-        super().__init__(community, *args, **kwargs)
+    def __init__(self, community, member, case_qs, *args, **kwargs):
+        super().__init__(community, member, *args, **kwargs)
         self.fields["case"].queryset = case_qs
+        if not case_qs.exists():
+            # Nothing here for them to write about, so nobody to name. The page itself stays open to any
+            # member: notes saved on their phone with no signal wait there to be sent.
+            self.fields["co_visitor"].queryset = Member.objects.none()
         self.fields["case"].label_from_instance = lambda c: f"{c.short_code} · {c.subject_person.initials}"
         # field order: case first
         self.order_fields(["case", *[n for n in self.fields if n != "case"]])
@@ -226,9 +238,9 @@ class FollowUpForm(forms.Form):
     assigned_to = forms.ModelChoiceField(queryset=Member.objects.none())
     source_note = forms.UUIDField(required=False, widget=forms.HiddenInput)
 
-    def __init__(self, community, *args, **kwargs):
+    def __init__(self, community, member, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["assigned_to"].queryset = Member.objects.filter(community=community, is_active=True)
+        self.fields["assigned_to"].queryset = people_to_name(community, member)
         self.fields["due_date"].initial = timezone.localdate() + timedelta(days=7)
 
 

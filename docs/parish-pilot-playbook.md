@@ -190,17 +190,18 @@ and create the parish's community (this also generates the join code).
 > private way to ask for a hand and to offer one. Need a ride to an appointment,
 > a meal during illness, help with yard work, or a tutor for a child? Able to
 > give a little time or a skill? Join the [Parish] Care Board, a members-only
-> board where neighbors quietly connect. Your phone number stays private until
-> *you* agree to a match. Scan the code in this bulletin or ask a parish
-> coordinator after Mass to get started. *"There were no needy persons among
+> board where neighbors quietly connect. Your neighbor sees your contact details
+> only after you both say yes. Coordinators can see them sooner, so they can
+> help. Scan the code in this bulletin or ask a parish coordinator after Mass to
+> get started. *"There were no needy persons among
 > them."* (Acts 4:34)
 
 ### Pulpit script (≈30 seconds, after Mass)
 > "Before you go — our parish has a new, simple way to care for one another.
 > It's called the [Parish] Care Board. If you need help — a ride, a meal, a
-> repair — or if you have a little time or a skill to share, you can join. It's
-> private: your contact information is never shown until you choose to accept a
-> match. There's a code in today's bulletin, and coordinators are at the doors to
+> repair — or if you have a little time or a skill to share, you can join. Your
+> neighbor sees your contact details only after you both say yes. Our coordinators
+> can see them sooner, so they can help. There's a code in today's bulletin, and coordinators are at the doors to
 > help you sign up. Let's make sure no one in our parish family is overlooked."
 
 ### QR code / join code
@@ -238,16 +239,16 @@ open it and tap **Propose Match**. The other person is notified. *On screen:* a
 timeline shows the steps — Proposed → Accepted → Fulfilled.
 
 **6. Share contact only when ready.** When someone proposes a match to you, you'll
-see **Accept** and **Decline**. *On screen:* tapping Accept shows a gentle pop-up:
-"Your contact info will be shared with the other party." Only **after you accept**
-do phone/email appear — for the two of you and your coordinator, so someone
-trustworthy always has eyes on the introductions. Reach out, arrange the help, done.
+see **Accept** and **Decline**. *On screen:* tapping Accept asks you once more, and
+says what the other person will see. A phone or email opens only **after you have
+both said yes**. Coordinators can see yours sooner, so someone trustworthy always
+has eyes on the introductions. Reach out, arrange the help, done.
 
 **7. Finish.** Once the help has happened, open the match and tap **Mark
 Fulfilled**. That's it.
 
 **Your privacy:** Nobody browsing the board ever sees your contact details, and no
-other member sees them until you accept a match. Your parish coordinators can see
+other member sees them until you have both said yes. Your parish coordinators can see
 them — that is on purpose, so a trusted person is watching out for scams and
 strangers. You never have to post your home address — a general neighborhood is
 enough. If you get stuck, ask a coordinator. Thank you for caring for our parish

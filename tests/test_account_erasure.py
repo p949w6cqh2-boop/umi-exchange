@@ -9,6 +9,8 @@ from django.apps import apps
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db.models import CharField, JSONField, TextField
+from django.test import Client
+from django.urls import reverse
 
 from apps.audit.models import AuditLog
 from apps.holds.models import LegalHold
@@ -227,3 +229,21 @@ def test_another_neighbors_words_are_untouched(world):
     own.refresh_from_db()
     world["helper"].refresh_from_db()
     assert own.title == title and world["helper"].display_name == "Ruth" and world["helper"].is_active
+
+
+def test_a_vouch_keeps_no_name_so_none_outlives_the_account(world):
+    """The record of who did what can never be edited, so it may not hold the name of the person vouched for."""
+    slug, coordinator = world["community"].slug, Client()
+    coordinator.force_login(world["coordinator"].user)
+    coordinator.post(reverse("member-vouch", args=[slug]), {"username": f"{MARK}1"})
+    row = AuditLog.objects.get(action="user.vouched")
+    assert row.resource_id == world["user"].pk and MARK not in json.dumps(row.details)
+
+    page = reverse("community-activity", args=[slug])
+    coordinator.get(page)  # shows "Vouched for ..." once, so what is read next is the list itself
+    assert f"{MARK}1" in coordinator.get(page).content.decode()
+    _erase(world["user"], "--confirm", "--no-case-record")
+    assert _rows_holding(MARK) == []
+    after = coordinator.get(page).content.decode()
+    assert "vouched for a neighbor" in after and "a former neighbor" in after
+    assert MARK not in after and "erased-" not in after
