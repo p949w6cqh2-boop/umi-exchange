@@ -25,12 +25,24 @@
     <p class="text-base text-parish-ink">If you ever forget your password, this code lets you set a new one. You have no email on your account, so this is your way back in.</p>
     {% endif %}
 
-    <p class="text-center font-mono font-semibold tracking-[0.2em] text-parish-ink text-4xl sm:text-5xl py-4 select-all" aria-label="Recovery code {{ code }}">{{ code }}</p>
+    {# Both, because the way back in asks for both. A sheet with the code alone sent people away. #}
+    <dl class="text-center space-y-4 py-2">
+      <div>
+        <dt class="text-base text-parish-ink/70">Your username</dt>
+        <dd class="font-mono font-semibold text-parish-ink text-2xl break-words select-all">{{ username }}</dd>
+      </div>
+      <div>
+        <dt class="text-base text-parish-ink/70">Your code</dt>
+        {# One line on any phone: people copy it by hand, and a code in two pieces looks like two codes. #}
+        <dd class="font-mono font-semibold tracking-wide whitespace-nowrap text-parish-ink text-3xl sm:text-5xl select-all" aria-label="Recovery code {{ code }}">{{ code }}</dd>
+      </div>
+    </dl>
 
     <ul class="text-base text-parish-ink space-y-2 list-disc pl-5">
-      <li><strong>Write it on paper</strong> or print this page, and keep it with something you don't lose, like your wallet.</li>
-      <li><strong>Only you should have it.</strong> Anyone holding this code can set a new password for your account.</li>
+      <li><strong>Write both on paper</strong> or print this page. You need your username and the code to get back in. Keep them with something you don't lose, like your wallet.</li>
+      <li><strong>Only you should have it.</strong> Anyone holding this paper can set a new password for your account.</li>
       <li><strong>It works once.</strong> When you use it, you'll get a new one right away.</li>
+      <li><strong>Lost this paper?</strong> Sign in, open your settings, and print a new code. The old one stops working.</li>
       <li>We don't keep a copy, and we will never ask you for it by email or on the phone.</li>
     </ul>
     <p class="text-sm text-parish-ink/70">To use it: on the sign-in page, choose "Have a recovery code?"</p>

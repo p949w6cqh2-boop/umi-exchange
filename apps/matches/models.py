@@ -223,6 +223,61 @@ class Match(models.Model):
 
         return Vouch.objects.filter(community_id=self.need.community_id, user_id=member.user_id).exists()
 
+    def _asker_as_shown_to(self, helper):
+        """The asker's side of the §8.2 reveal, as the helper gets it. One copy, so what the accept
+        box says beforehand and what the page shows afterwards cannot disagree."""
+        requester = self.need.requester
+        # Communion at home (the founder's decision 2026-10-02, phone-codes.md): the asker's
+        # number stays with the coordinators who arrange the visit; the helper sees the name.
+        pref = "in_app" if self.need.category.coordinators_only_contact else self.need.contact_pref
+        shown = self._contact_dict(requester, pref)
+        # A helper whom this community has not vouched for does not receive the asker's contact,
+        # offer or not; a coordinator makes the introduction instead. Closes the gap
+        # docs/ethics-and-safety.md names under "The stranger at the door"
+        # (docs/specs/vouch-before-volunteer-reveal.md). Offers included on the founder's 17a
+        # (2026-11-22): held for offer-less volunteers only, a stranger could post an offer and
+        # propose it. Marked held only when it withholds something, so an asker who shares
+        # nothing, or who left, keeps the usual line.
+        if (shown.get("email") or shown.get("phone")) and not self._vouched_here(helper):
+            held = self._contact_dict(requester, "in_app")
+            held["vouch_pending"] = True
+            return held
+        return shown
+
+    def what_a_yes_shares(self, viewer):
+        """What the accept box may promise one of the two people, before either has the other's
+        details. Words to choose between, never a detail, and never why the other person is held.
+
+        `mine` is what the other person will get of the viewer's: "details"; "name", when the viewer
+        shares no phone or email; "held", when they do but it waits for a coordinator; or
+        "coordinators", when it never goes to whoever helps (communion at home). `theirs` is why the
+        viewer will get only a name, when that is theirs to know: "vouch", until this community has
+        vouched for them, or "coordinators". Otherwise it is empty.
+        """
+
+        def reaches(info):
+            return bool(info.get("email") or info.get("phone"))
+
+        never_goes = self.need.category.coordinators_only_contact
+        if viewer == self.need.requester:
+            if not reaches(self._contact_dict(viewer, self.need.contact_pref)):
+                mine = "name"
+            elif never_goes:
+                mine = "coordinators"
+            # Another community's helper is not vouched for here, and the asker's details still go
+            # to them with the acceptance (apps/federation/outbox.py).
+            elif getattr(self, "federated", None) is not None or reaches(self._asker_as_shown_to(self.helper_member)):
+                mine = "details"
+            else:
+                mine = "held"
+            return {"mine": mine, "theirs": ""}
+        pref = self.offer.contact_pref if self.offer is not None else self.helper_contact_pref or "in_app"
+        waits = "vouch" if self._asker_as_shown_to(viewer).get("vouch_pending") else ""
+        return {
+            "mine": "details" if reaches(self._contact_dict(viewer, pref)) else "name",
+            "theirs": "coordinators" if never_goes else waits,
+        }
+
     def get_contact_info_for(self, requesting_member):
         """
         Contact revelation logic (UMI Protocol Section 8.2).
@@ -262,27 +317,20 @@ class Match(models.Model):
         if is_requester:
             return self._contact_dict(offering_member, offering_pref) if offering_member else None
         if is_offerer:
-            # Communion at home (the founder's decision 2026-10-02, phone-codes.md): the asker's
-            # number stays with the coordinators who arrange the visit; the helper sees the name.
-            pref = "in_app" if self.need.category.coordinators_only_contact else requester_pref
-            shown = self._contact_dict(requester, pref)
-            # A helper whom this community has not vouched for does not receive the asker's contact,
-            # offer or not; a coordinator makes the introduction instead. Closes the gap
-            # docs/ethics-and-safety.md names under "The stranger at the door"
-            # (docs/specs/vouch-before-volunteer-reveal.md). Offers included on the founder's 17a
-            # (2026-11-22): held for offer-less volunteers only, a stranger could post an offer and
-            # propose it. Marked held only when it withholds something, so an asker who shares
-            # nothing, or who left, keeps the usual line.
-            if (shown.get("email") or shown.get("phone")) and not self._vouched_here(requesting_member):
-                held = self._contact_dict(requester, "in_app")
-                held["vouch_pending"] = True
-                return held
-            return shown
+            return self._asker_as_shown_to(requesting_member)
 
-        # Coordinator (not a participant): reveal both parties for oversight.
-        parties = [self._contact_dict(requester, requester_pref)]
+        # Coordinator (not a participant): reveal both parties for oversight, except someone they share
+        # a block with (the founder's call, 2026-10-13: another coordinator still sees them). The ask
+        # and offer pages kept to that and this one did not. What is left out reads like anyone who
+        # shares only a name, so the page never says there is a block.
+        from apps.moderation.services import is_blocked_between
+
+        def overseen(person, pref):
+            return self._contact_dict(person, "in_app" if is_blocked_between(requesting_member, person) else pref)
+
+        parties = [overseen(requester, requester_pref)]
         if offering_member:
-            parties.append(self._contact_dict(offering_member, offering_pref))
+            parties.append(overseen(offering_member, offering_pref))
         primary = dict(parties[0])
         primary["parties"] = parties
         return primary

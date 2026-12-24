@@ -88,6 +88,9 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
 
         existing = Member.objects.filter(user=self.request.user, community=community).first()
         if existing is not None:
+            role_before = existing.role
+            # Reads the row again: a coordinator may have removed them since the line above.
+            came_back = not existing.is_active and existing.come_back()
             if existing.removed_at is not None:
                 # Removed by a coordinator. Removal is durable: a removed member
                 # cannot silently walk back in by re-entering the still-valid
@@ -97,8 +100,8 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
                     "You can't rejoin this community right now. Please reach out to a coordinator.",
                 )
                 return redirect("landing")
-            if not existing.is_active:
-                # Returning member: reactivate the archived row (Member is unique
+            if came_back:
+                # Returning member: reactivated the archived row (Member is unique
                 # per (user, community), so a stale is_active=False row can't be
                 # replaced — and feed access requires is_active=True, so without
                 # this the returning member is told "already a member" and then
@@ -107,10 +110,6 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
                 # comes back as a member: a coordinator who left got the seat, and
                 # casework on every standard case, back by re-entering the code
                 # (2026-10 bug hunt, L3). An admin can make them a coordinator again.
-                role_before = existing.role
-                existing.is_active = True
-                existing.role = "member"
-                existing.save(update_fields=["is_active", "role"])
                 details = {"role": "member", "rejoined": True}
                 if role_before != "member":
                     details["role_before"] = role_before
@@ -1094,21 +1093,20 @@ class VouchMemberView(LoginRequiredMixin, View):
         username = (request.POST.get("username") or "").strip()
         from django.contrib.auth import get_user_model
 
+        from apps.accounts.usernames import accounts_named
+
         # The exact username first. Ignoring case only when that finds one account: with "Maria"
         # and "maria" both registered, a case-blind .first() vouched for whichever sorted first
         # (2026-10 bug hunt, L31).
-        accounts = get_user_model().objects.filter(is_active=True)
-        target = accounts.filter(username=username).first()
-        if target is None:
-            near = list(accounts.filter(username__iexact=username)[:2])
-            if len(near) > 1:
-                messages.error(
-                    request,
-                    "More than one account has that name with different capital letters. "
-                    "Ask your neighbor to show you their username exactly.",
-                )
-                return redirect(back, slug=slug)
-            target = near[0] if near else None
+        found = accounts_named(username, get_user_model().objects.filter(is_active=True))
+        if len(found) > 1:
+            messages.error(
+                request,
+                "More than one account has that name with different capital letters. "
+                "Ask your neighbor to show you their username exactly.",
+            )
+            return redirect(back, slug=slug)
+        target = found[0] if found else None
         if target is None:
             messages.error(request, "No account with that username. Check the spelling with your neighbor.")
             return redirect(back, slug=slug)
@@ -1141,10 +1139,16 @@ class VouchMemberView(LoginRequiredMixin, View):
             messages.success(
                 request,
                 f"Vouched for {target.username}. When they help with an ask here, the asker's details "
-                "can now reach them.",
+                "can now reach them. Let them know.",
             )
         else:
-            messages.success(request, f"Vouched for {target.username} — they can now join and post.")
+            # In words, because they are standing there: nothing on the site reaches someone who is
+            # signed out and has no email.
+            messages.success(
+                request,
+                f"Vouched for {target.username}. Tell them now: sign in, then type this community's invite "
+                "code to join.",
+            )
         return redirect(back, slug=slug)
 
 
@@ -1276,7 +1280,7 @@ class IntakeRegisterView(LoginRequiredMixin, TemplateView):
             send_registration_email(request, user, email)
             messages.success(request, f"Account {user.username} made. A confirmation link went to their email.")
             return redirect(here)
-        return render_recovery_code(request, code, continue_url=here, first_time=True)
+        return render_recovery_code(request, code, user, continue_url=here, first_time=True)
 
 
 class VouchPageView(LoginRequiredMixin, TemplateView):

@@ -96,7 +96,7 @@ def test_contact_details_are_shown_once(match):
 def test_a_match_still_waiting_shows_the_locked_box_and_no_picture(match):
     type(match).objects.filter(pk=match.pk).update(status="proposed")
     body = _page(match.need.requester, match)
-    assert body.count("Contact info will appear here after this match is accepted.") == 1
+    assert body.count("contact details until both have said yes.") == 1
     assert 'data-scene="exchange"' not in body
     assert "ben@example.org" not in body
 
@@ -122,3 +122,14 @@ def test_the_built_stylesheet_knows_where_the_circles_go():
     # A class the build never saw does nothing, and every other check would still pass.
     css = (ROOT / "static/css/output.css").read_text()
     assert r".-left-\[37px\]{left:-37px}" in css
+
+
+def test_the_ways_back_in_keep_clear_of_the_next_link():
+    """Side by side on a phone, "Have a recovery code?" ran into "Create an account". It is the only way
+    back in for someone with no email (2026-12-23)."""
+    html = Client().get(reverse("login")).content.decode()
+    for name in ("password_reset", "username_recovery", "recovery-code-redeem"):
+        link = re.search(rf'<a href="{reverse(name)}" class="([^"]*)"', html)
+        assert "whitespace-nowrap" in link.group(1), name
+    rows = html[: html.index("Forgot password?")].rsplit("<div", 1)[1]
+    assert "flex-col" in rows, "the links and the sign-up line each get their own row"

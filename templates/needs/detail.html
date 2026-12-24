@@ -58,7 +58,7 @@
   {% if is_own_need and need.status == "open" %}
   <div class="umi-card p-4 text-sm text-parish-ink/70 flex items-start gap-2.5">
     <svg class="w-4 h-4 mt-0.5 text-[var(--umi-primary)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-    <span>It's on the board. You'll get a notification the moment a neighbor offers, and a coordinator may connect you too. Other neighbors see your contact details only after you both say yes to a match. Coordinators here can already see them, so they can help.</span>
+    <span>It's on the board. {% if member.user.deliverable_email and member.user.email_notifications %}You'll get a notification the moment a neighbor offers, and a coordinator may connect you too.{% else %}Sign in again soon and look at your alerts, because a neighbor may be waiting for you. We won't call, text or email you about it.{% if member.user.email and not member.user.deliverable_email %} Confirm your email in <a href="{% url 'account-settings' %}" class="underline decoration-1 underline-offset-2">settings</a> and we can write to you next time.{% endif %} A coordinator may connect you too.{% endif %}{% if ask_shares == "nothing" %} This ask shares no phone or email.{% elif ask_shares == "coordinators" %} Coordinators here can see your contact details, and one of them arranges this with you. The neighbor who helps will see only your name.{% else %} Other neighbors see your contact details only after you both say yes to a match. Coordinators here can already see them, so they can help.{% endif %}</span>
   </div>
   {% endif %}
   {% include "federation/_share_panel.html" %}
@@ -75,6 +75,10 @@
     {% if helper_refusal %}
     {# 402: this category requires a tag the viewer does not hold, verified. Say why, not a dead button. #}
     <p class="mt-4 text-sm text-parish-ink/80" role="note">{{ helper_refusal }}</p>
+    {% elif my_help %}
+    {# Before the list, not only when it is empty: someone who offered to help and then posted an offer #}
+    {# that fits lost this line and was invited to propose a second time. #}
+    <p class="mt-4 text-base text-parish-ink/80">You offered to help with this one. <a href="{% url 'match-detail' community.slug my_help.id %}" class="underline decoration-1 underline-offset-2">See where it stands</a>.</p>
     {% else %}
     <div class="mt-4 space-y-3">
       {% for offer in suggested_offers %}
@@ -84,7 +88,7 @@
           <p class="text-sm text-parish-ink/70 mt-0.5">{{ offer.offerer.display_name }}{% if offer.category_id != need.category_id %} &middot; {{ offer.category.name }}{% endif %}{% if offer.neighborhood %} &middot; {{ offer.neighborhood }}{% endif %}</p>
         </div>
         {% if not is_own_need %}
-        <form method="post" action="{% url 'match-propose' community.slug %}">
+        <form method="post" action="{% url 'match-propose' community.slug %}" data-once>
           {% csrf_token %}
           <input type="hidden" name="need_id" value="{{ need.id }}">
           <input type="hidden" name="offer_id" value="{{ offer.id }}">
@@ -94,7 +98,7 @@
         <span class="text-sm text-parish-ink/70 shrink-0">Asked</span>
         {% else %}
         {# Key 156a: a notice to the offerer only; they still propose, so Protocol 8.6 stands. #}
-        <form method="post" action="{% url 'match-ask' community.slug %}">
+        <form method="post" action="{% url 'match-ask' community.slug %}" data-once>
           {% csrf_token %}
           <input type="hidden" name="need_id" value="{{ need.id }}">
           <input type="hidden" name="offer_id" value="{{ offer.id }}">
@@ -104,13 +108,14 @@
       </div>
       {% empty %}
       <p class="text-sm text-parish-ink/70">{% if is_own_need %}No offers in this category{% if has_related_categories %} or a related one{% endif %} yet.{% else %}You have no offers in this category{% if has_related_categories %} or a related one{% endif %}.{% endif %}</p>
-      {% if my_help %}
-      <p class="text-base text-parish-ink/80">You offered to help with this one. <a href="{% url 'match-detail' community.slug my_help.id %}" class="underline decoration-1 underline-offset-2">See where it stands</a>.</p>
-      {% elif not is_own_need %}
+      {% if not is_own_need %}
       {% include "needs/_offer_to_help.html" %}
       {% endif %}
       {% endfor %}
     </div>
+    {% if suggested_offers and not is_own_need %}
+    <p class="text-sm text-parish-ink/70 mt-3">{% include "components/_limits_line.html" %}</p>
+    {% endif %}
     {% endif %}
   </div>
   {% endif %}

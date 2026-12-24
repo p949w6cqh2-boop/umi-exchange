@@ -171,7 +171,8 @@ def leave_community(member, *, request=None):
             offerer=member, status__in=("active", "matched"), moderation_hidden=False
         ).update(moderation_hidden=True, hidden_on_leave_at=now)
         member.is_active = False
-        member.save(update_fields=["is_active"])
+        member.left_at = now
+        member.save(update_fields=["is_active", "left_at"])
         _release_case_ties(member, reason="left", user=member.user, request=request)
 
     counts = {"matches_cancelled": len(cancelled), "needs_hidden": needs_hidden, "offers_hidden": offers_hidden}
@@ -197,12 +198,19 @@ def remove_member(member, *, by, request=None):
     in-flight match they are a party to (which re-opens the counterpart's need
     or offer). Each other person is told the match ended, never why: they may have
     been counting on it. Returns the audited counts.
+
+    Someone who has already left can be removed too: it stops the code letting them back in.
     """
+    from apps.communities.models import Member
     from apps.needs.models import Need
     from apps.notifications.adapter import NotificationAdapter
     from apps.offers.models import Offer
 
     with transaction.atomic():
+        # Read under a lock: they may be coming back with the code at this moment.
+        now_here = Member.objects.select_for_update().get(pk=member.pk)
+        # Those who left before left_at was kept have no date. That they had left is what counts.
+        member.left_at = None if now_here.is_active else (now_here.left_at or timezone.now())
         cancelled = _cancel_in_flight_matches(member)
 
         needs_hidden = Need.objects.filter(requester=member, status="open", moderation_hidden=False).update(
@@ -215,7 +223,7 @@ def remove_member(member, *, by, request=None):
         member.is_active = False
         member.removed_at = timezone.now()
         member.removed_by = by
-        member.save(update_fields=["is_active", "removed_at", "removed_by"])
+        member.save(update_fields=["is_active", "left_at", "removed_at", "removed_by"])
         _release_case_ties(member, reason="removed", user=by.user, request=request)
 
     emit(
@@ -252,6 +260,10 @@ def reinstate_member(member, *, by, request=None):
     """Reverse a removal: re-activate the membership, clear the removal stamp,
     and put their still-open content back on the board.
 
+    Someone who had left before they were removed is not put back: only the stamp goes, so the
+    code works for them again if they want it. Switching the membership on would have undone their
+    own choice, and with it given their contact details to old match partners again.
+
     Note: this unhides their open needs / active offers. If a single item had
     also been hidden by a separate content flag, reinstating the member unhides
     it too — the `moderation_hidden` boolean does not distinguish who hid it. A
@@ -261,16 +273,18 @@ def reinstate_member(member, *, by, request=None):
     from apps.needs.models import Need
     from apps.offers.models import Offer
 
+    had_left = member.left_at is not None
     with transaction.atomic():
-        Need.objects.filter(
-            requester=member, status="open", moderation_hidden=True, hidden_on_leave_at__isnull=True
-        ).update(moderation_hidden=False)
-        Offer.objects.filter(
-            offerer=member, status="active", moderation_hidden=True, hidden_on_leave_at__isnull=True
-        ).update(moderation_hidden=False)
-        member.is_active = True
+        if not had_left:
+            Need.objects.filter(
+                requester=member, status="open", moderation_hidden=True, hidden_on_leave_at__isnull=True
+            ).update(moderation_hidden=False)
+            Offer.objects.filter(
+                offerer=member, status="active", moderation_hidden=True, hidden_on_leave_at__isnull=True
+            ).update(moderation_hidden=False)
+            member.is_active = True
         member.removed_at = None
         member.removed_by = None
         member.save(update_fields=["is_active", "removed_at", "removed_by"])
 
-    emit("member.reinstated", member, user=by.user, request=request, details={})
+    emit("member.reinstated", member, user=by.user, request=request, details={"had_left": True} if had_left else {})

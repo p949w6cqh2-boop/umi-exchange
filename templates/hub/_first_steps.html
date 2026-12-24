@@ -9,15 +9,13 @@
          x-data="firstSteps" data-slug="{{ community.slug }}"
          x-show="visible" x-cloak>
   <div class="flex items-start justify-between gap-4">
-    <div>
-      <h2 id="hub-first-steps-h" class="umi-h2">Your first steps</h2>
-      <p class="text-sm text-parish-ink/70 mt-1">Three moves and you'll have met a neighbor. That's the whole point.</p>
-    </div>
+    <h2 id="hub-first-steps-h" class="umi-h2">Your first steps</h2>
     <button class="text-sm text-parish-ink/70 hover:text-parish-ink min-h-[44px] px-2 focus-ring rounded-lg shrink-0"
             @click="dismiss">
       I'll explore on my own
     </button>
   </div>
+  <p class="text-sm text-parish-ink/70 mt-1">Three moves and you'll have met a neighbor. That's the whole point.</p>
   <ol class="mt-4 space-y-3">
     <li class="flex items-start gap-3">
       {% if first_steps.posted %}

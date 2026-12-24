@@ -5,6 +5,7 @@ progress is read from what the member has actually done."""
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.hub import selectors
 from tests.conftest import (
@@ -113,12 +114,17 @@ class TestOwnerHint:
     def test_owner_sees_what_happens_next(self, world):
         community, member, other, category = world
         need = NeedFactory(community=community, requester=member, category=category)
-        resp = _login(member).get(reverse("need-detail", kwargs={"slug": community.slug, "pk": need.pk}))
-        assert b"You&#x27;ll get a notification" in resp.content or b"You'll get a notification" in resp.content
+        where = reverse("need-detail", kwargs={"slug": community.slug, "pk": need.pk})
+        # No email we may write to: told to come back and look, not promised a notification.
+        assert b"Sign in again soon and look at your alerts" in _login(member).get(where).content
+        type(member.user).objects.filter(pk=member.user.pk).update(
+            email="owner@example.org", email_confirmed_at=timezone.now()
+        )
+        assert b"You'll get a notification" in _login(member).get(where).content
 
     def test_visitor_does_not_see_the_owner_hint(self, world):
         community, member, other, category = world
         need = NeedFactory(community=community, requester=member, category=category)
         resp = _login(other).get(reverse("need-detail", kwargs={"slug": community.slug, "pk": need.pk}))
-        assert b"You&#x27;ll get a notification" not in resp.content
+        assert b"It's on the board." not in resp.content
         assert b"You'll get a notification" not in resp.content

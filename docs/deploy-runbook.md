@@ -176,7 +176,13 @@ docker logs --tail 20 docker-worker-1
 
 ## Rollback
 
-If a deploy goes bad, put the database back to the step 3 dump and run the previous commit.
+**First look at what the deploy's migrations did.** If they only added nullable columns, leave the
+database alone: the previous code ignores a column it does not know, so build and run the previous
+commit (the last two steps below) and nothing written since is lost. `communities.0011_member_left_at`
+is one of these. While the previous code runs, do not press "Reinstate" for someone who had left the
+community before they were removed: it would put them back in, which the newer code does not do.
+
+In every other case, put the database back to the step 3 dump and run the previous commit.
 Anything written since that dump is lost, so decide that first. The restore runs in the `db`
 container, which needs no app keys; the app comes back up from the laptop, as in step 5.
 

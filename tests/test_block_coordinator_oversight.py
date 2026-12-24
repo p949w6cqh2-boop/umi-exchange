@@ -16,7 +16,16 @@ from django.urls import reverse
 
 from apps.audit.models import AuditLog
 from apps.moderation.models import Block
-from tests.conftest import CategoryFactory, CommunityFactory, MemberFactory, NeedFactory, OfferFactory
+from apps.notifications.models import Notification
+from tests.conftest import (
+    CategoryFactory,
+    CommunityFactory,
+    MatchFactory,
+    MemberFactory,
+    NeedFactory,
+    OfferFactory,
+    UserFactory,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -120,3 +129,43 @@ def test_the_pair_is_still_never_matched(board):
     )
     assert r.status_code == 409
     assert not need.matches.exists()
+
+
+@pytest.fixture
+def match(board):
+    """Mabel's ask, answered by Hal. Each shares a phone number, and both have said yes."""
+    community, cat, _coord, _other, member, need, _offer, _coord_offer = board
+    type(member.user).objects.filter(pk=member.user.pk).update(phone="555-0100")
+    helper = MemberFactory(community=community, display_name="Hal", user=UserFactory(phone="555-0199"))
+    type(need).objects.filter(pk=need.pk).update(contact_pref="phone")
+    lift = OfferFactory(community=community, offerer=helper, category=cat, contact_pref="phone")
+    return MatchFactory(need=need, offer=lift, proposed_by=helper, status="proposed")
+
+
+@pytest.mark.parametrize("blocked", ["asker", "helper"])
+def test_the_match_page_keeps_to_it_too(board, match, blocked):
+    """The ask and offer pages held the contact back and the match page, one tap further, gave it."""
+    community, _cat, coord, other, member, _need, _offer, _coord_offer = board
+    person, number = (member, "555-0100") if blocked == "asker" else (match.offer.offerer, "555-0199")
+    neighbor = "555-0199" if blocked == "asker" else "555-0100"
+    type(match).objects.filter(pk=match.pk).update(status="accepted")
+    page = reverse("match-detail", kwargs={"slug": community.slug, "pk": match.pk})
+    assert number in _client(coord).get(page).content.decode(), "the control: before the block"
+
+    _block(community, person, coord)
+    body = _client(coord).get(page).content.decode()
+    assert number not in body and neighbor in body
+    assert "block" not in body.split("Contact Information")[1].split("</div>")[0].lower(), "never why"
+    seen_by_other = _client(other).get(page).content.decode()
+    assert number in seen_by_other and neighbor in seen_by_other
+
+
+def test_a_blocked_coordinator_is_not_asked_to_connect_them(board, match):
+    community, _cat, coord, other, member, need, _offer, _coord_offer = board
+    type(need).objects.filter(pk=need.pk).update(contact_pref="in_app")
+    _block(community, match.offer.offerer, coord)
+    _client(member).post(
+        reverse("match-update", kwargs={"slug": community.slug, "pk": match.pk}), {"status": "accepted"}
+    )
+    asked = Notification.objects.filter(title="Two neighbors need you to connect them")
+    assert [n.recipient for n in asked] == [other.user]
