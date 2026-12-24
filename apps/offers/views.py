@@ -80,7 +80,7 @@ class OfferDetailView(LoginRequiredMixin, DetailView):
             raise Http404("This post is no longer available.")
         # Taken down by its owner and kept for its matches, as a closed ask is (NeedDetailView).
         if obj.status == "withdrawn" and not (viewer.is_coordinator or viewer == obj.offerer):
-            if not obj.matches.filter(need__requester=viewer).exists():
+            if not obj.matches.filter(need__requester=viewer, accepted_at__isnull=False).exists():
                 raise Http404("This post is no longer available.")
         return obj
 
