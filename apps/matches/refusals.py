@@ -31,8 +31,8 @@ def refuse_while_matched(request, post):
     nothing. So it says who that is and opens the match, where the button is. The answer used to be one bare line
     of text on an empty page, naming a button a waiting match doesn't have (key 608).
 
-    Ending a match belongs to the two people in it. A coordinator who isn't one of them has no button for it, so
-    they are told that instead of being sent to look for one.
+    A coordinator who isn't one of the two can end a match they are still deciding on (key 625), and is led to
+    that button. Once both have said yes, ending it is theirs, so the coordinator is told that instead.
     """
     live = list(
         post.matches.filter(status__in=("proposed", "accepted"))
@@ -52,10 +52,18 @@ def refuse_while_matched(request, post):
 
     name = other(in_the_way[0]).display_name
     if any(match.counterpart_member_for(member) is None for match in in_the_way):
-        if len(in_the_way) == 1:
+        if agreed:
             message = "Two neighbors have a match on this. It can't be deleted until they finish it or end it."
+        elif len(in_the_way) == 1:
+            message = (
+                "Two neighbors have a match on this and haven't both said yes. Open the match and end it first. "
+                "Then you can take this down."
+            )
         else:
-            message = "Neighbors have matches on this. It can't be deleted until they finish them or end them."
+            message = (
+                f"{len(in_the_way)} matches are waiting on this. Open each one and end it first. "
+                "Then you can take this down."
+            )
     elif agreed:
         message = (
             f"You and {name} are matched on this. Open the match to cancel it, or to mark it fulfilled if the help "

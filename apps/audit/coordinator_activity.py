@@ -10,7 +10,8 @@ with one query:
   * a resource, flag, need,       resource.*, flag.resolved / dismissed, content.*,
     offer, page or member tag     page.*, tag.verified / rejected / revoked
   * a match                       match.told, through the ask it is about
-  * a vouch                       user.vouched records the community slug in details
+  * a vouch, a match they ended   user.vouched and match.ended record the community slug in details
+                                  (an ended match goes with its ask, and what was done must not)
 
 The action list is an ALLOW-LIST on purpose. A member's private acts (member.blocked — "they
 aren't told") and a reporter's identity (flag.created) must never reach a coordinator's screen, and
@@ -35,12 +36,14 @@ PAGE = ("page.created", "page.updated", "page.published", "page.unpublished", "p
 TAG = ("tag.verified", "tag.rejected", "tag.revoked")
 # "I told them" (option 586): so two coordinators don't both go. Never whom, on this page.
 MATCH = ("match.told",)
+# A coordinator ended a match between two neighbors (key 625). Never whose, on this page.
+ENDED = ("match.ended",)
 VOUCH = ("user.vouched",)
 # A2's coordinator-issued reset records {community, issuer_member, target_member}. The most
 # sensitive coordinator power, so the one this page most needs to show.
 RESET = ("account.reset.coordinator",)
 
-ACTIONS = COMMUNITY + MEMBER + RESOURCE + FLAG + CONTENT + PAGE + TAG + MATCH + VOUCH + RESET
+ACTIONS = COMMUNITY + MEMBER + RESOURCE + FLAG + CONTENT + PAGE + TAG + MATCH + ENDED + VOUCH + RESET
 
 LABELS = {
     "community.updated": "changed the community settings",
@@ -66,6 +69,7 @@ LABELS = {
     "tag.rejected": "declined a tag",
     "tag.revoked": "revoked a tag",
     "match.told": "told a neighbor that an offer is waiting",
+    "match.ended": "ended a match between two neighbors",
     "user.vouched": "vouched for a neighbor",
     "account.reset.coordinator": "made a password reset code",
 }
@@ -95,7 +99,7 @@ def scope(community, reader) -> Q:
         | Q(action__in=CONTENT + PAGE, resource_id__in=ids(CommunityPage.objects.filter(community=community)))
         | Q(action__in=TAG, resource_id__in=ids(MemberTag.objects.filter(member__community=community)))
         | Q(action__in=MATCH, resource_id__in=ids(Match.objects.filter(need__community=community)))
-        | Q(action__in=VOUCH + RESET, details__community=community.slug)
+        | Q(action__in=ENDED + VOUCH + RESET, details__community=community.slug)
     )
 
 

@@ -126,6 +126,32 @@
       </div>
     </form>
   </div>
+  {% elif match.status == "proposed" and is_coordinator %}
+  {% comment %}Key 625: a coordinator who isn't one of the two can end it while they are still deciding. Once both
+     have said yes it is theirs, and MatchUpdateView holds that. The button is the same for a coordinator who
+     shares a block with either of them, because a missing button would tell on it.{% endcomment %}
+  <p class="text-sm text-parish-ink/70 mt-6">{{ match.need.requester.display_name }} and {{ match.helper_member.display_name }} haven't both said yes. If this one shouldn't go ahead, you can end it.</p>
+  <div class="flex gap-3 mt-3">
+    <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once
+          x-data="confirmDialog">
+      {% csrf_token %}
+      <input type="hidden" name="status" value="cancelled">
+      <button type="button" @click="show" class="btn-secondary text-sm">End this match</button>
+      <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
+          <h3 class="font-serif text-lg font-semibold text-parish-ink">End this match?</h3>
+          <p class="text-base text-parish-ink/70 mt-2">{{ match.need.requester.display_name }} and {{ match.helper_member.display_name }}
+            each get a notice that a coordinator ended it, and that they can ask why.
+            {% if match.offer %}The ask and the offer stay where they are.{% else %}The ask stays where it is.{% endif %}
+            This match can't be reopened.</p>
+          <div class="flex gap-3 mt-6 justify-end">
+            <button type="button" @click="hide" class="btn-secondary text-sm">Keep the match</button>
+            <button type="submit" class="btn-primary text-sm">Yes, end it</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
   {% endif %}
 
   {% include "components/_member_safety.html" %}

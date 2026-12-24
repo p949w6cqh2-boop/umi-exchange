@@ -5,6 +5,13 @@
 
 ## Unreleased
 
+- **A coordinator can end a match you haven't both said yes to, and you are both told.** Some matches
+  shouldn't go ahead: two people paired by mistake, or a post that has to come down. Until now only the
+  two of you could turn one down, so a coordinator could be stuck. Now a coordinator has a button for it
+  while either of you is still deciding. You each get a notice that says a coordinator ended it, and you
+  can ask them why. Your ask stays where it is. Once you have both said yes, ending it is yours alone,
+  even if a coordinator still has the old page open. The coordinators' own record shows who ended a
+  match, never whose.
 - **When something ends, you get a real page and a way on.** Taking your ask down while a neighbor's
   offer waited used to answer with one bare line. Now the page says who is waiting and opens the match
   for you. A notice about a match opens that match. When an old notice or email leads to something that
@@ -15,7 +22,9 @@
 - **The server's logs leave you out.** They say which page was opened, when, and what went wrong. They
   also used to keep each visitor's internet address, and now and then an email address beside an error.
   From here on they leave out both, along with what you searched for and the private part of any link
-  we send you. They stop at a set size too, and the privacy page says all of this in its table.
+  we send you. They stop at a set size too, and the privacy page says all of this in its table. On
+  reciprocalaid.network, the web server's old log, with those internet addresses in it, was deleted on
+  December 24, 2026.
 - **A report about a coordinator goes to the other coordinators, never to that one.** They aren't told
   about it, it isn't on their reports page, and they can't close it. Before you write a word, the form
   says who will read it. When nobody else would, there is no form: it says so, and names who to go to

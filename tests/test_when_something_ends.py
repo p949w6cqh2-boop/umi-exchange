@@ -3,6 +3,8 @@
 Each of these was a dead end: one bare line of text naming a button that wasn't there, a notice whose link had
 gone, an offer that ran out without a word to the person it was waiting for, and a promise that a coordinator
 would connect two people when no coordinator had been told.
+
+A coordinator can end a match two neighbors are still deciding on, and both are told (key 625).
 """
 
 import re
@@ -15,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.audit.models import AuditLog
 from apps.communities.models import Vouch
 from apps.matches.endings import tell_it_closed_early
 from apps.matches.models import Match, OfferAsk
@@ -189,20 +192,19 @@ def test_several_waiting_matches_each_get_their_own_link(world):
         assert links[f"Open the match with {name}"] == world.url("match-detail", match.pk)
 
 
-@pytest.mark.parametrize("status", ["proposed", "accepted"])
-def test_a_coordinator_is_not_told_to_press_a_button_they_do_not_have(world, status):
-    match = world.match(status=status)
+def test_a_coordinator_is_not_told_to_press_a_button_they_do_not_have(world):
+    """Once both have said yes, ending it is theirs."""
+    match = world.match(status="accepted")
+    world.match(offer=world.offer(world.member("Dan")))  # still waiting, and settled by the one above
     for post, other in ((world.ask, "Ben"), (world.rides, "Ada")):
         answer = world.delete(world.cora, post)
         words = _words(answer)
         assert answer.status_code == 409
         assert "Two neighbors have a match on this. It can't be deleted until they finish it or end it." in words
         assert "Decline" not in words and "cancel" not in words.lower()
-        assert _links(answer)[f"Open the match with {other}"] == world.url("match-detail", match.pk)
-    world.match(offer=world.offer(world.member("Dan")))
-    if status == "proposed":
-        many = _words(world.delete(world.cora, world.ask))
-        assert "Neighbors have matches on this. It can't be deleted until they finish them or end them." in many
+        links = _links(answer)
+        assert links[f"Open the match with {other}"] == world.url("match-detail", match.pk)
+        assert "Open the match with Dan" not in links
 
 
 def test_a_coordinator_who_is_the_helper_has_the_button_and_is_told_so(world):
@@ -218,6 +220,261 @@ def test_an_ask_under_a_legal_hold_answers_with_a_way_back_too(world, monkeypatc
     assert answer.status_code == 409 and Need.objects.filter(pk=world.ask.pk).exists()
     assert "This need is under a legal hold and can't be deleted." in _words(answer)
     assert _links(answer)["Back to the ask"] == world.ask.get_absolute_url()
+
+
+# ── a coordinator ends one they are both still deciding on (625) ──
+
+ENDED = "A coordinator ended it before you both said yes, and you can ask them why."
+STILL_OPEN = "While your ask is on the board, others can still offer."
+THEIRS_NOW = "They have both said yes, so only the two of them can end it now. Nothing was changed."
+
+
+def _end_form(world, member, match):
+    """What the End button on this person's page of the match would send, or None when there isn't one."""
+    page = _main(_client(member).get(world.url("match-detail", match.pk)))
+    for form in re.findall(r"<form.*?</form>", page, re.S):
+        if "End this match" in form:
+            assert f'action="{world.url("match-update", match.pk)}"' in form
+            return dict(re.findall(r'<input type="hidden" name="(\w+)" value="(\w+)">', form))
+    return None
+
+
+def _end(world, match, member=None, form=None):
+    """Tap it: the fields come from the page itself, so a page that sends the wrong thing fails here."""
+    member = member or world.cora
+    form = form or _end_form(world, member, match)
+    return _client(member).post(world.url("match-update", match.pk), form)
+
+
+@pytest.mark.parametrize("who_proposed", ["ben", "cora"])
+def test_a_coordinator_ends_it_and_both_of_them_are_told(world, who_proposed):
+    User.objects.filter(pk=world.ada.user_id).update(email="ada@example.org", email_confirmed_at=timezone.now())
+    match = world.match(by=getattr(world, who_proposed))
+    page = _words(_client(world.cora).get(world.url("match-detail", match.pk)))
+    assert "Ada and Ben haven't both said yes. If this one shouldn't go ahead, you can end it." in page
+    assert (
+        "End this match? Ada and Ben each get a notice that a coordinator ended it, and that they can ask why. "
+        "The ask and the offer stay where they are. This match can't be reopened." in page
+    )
+
+    answer = _end(world, match)
+
+    assert answer.status_code == 302 and answer["Location"] == world.url("match-detail", match.pk)
+    for thing in (match, world.ask, world.rides):
+        thing.refresh_from_db()
+    assert (match.status, world.ask.status, world.rides.status) == ("cancelled", "open", "active")
+    ada, ben = _notice(world.ada), _notice(world.ben)
+    assert ada.title == ben.title == "Match on 'Ride to the clinic' was cancelled"
+    assert ada.body == f"{ENDED} {STILL_OPEN}"
+    assert ben.body == f"{ENDED} Thank you for being ready to help."
+    assert ada.link == world.ask.get_absolute_url() and ben.link == world.board
+    for member, told in ((world.ada, ada), (world.ben, ben)):
+        assert "Cora" not in told.title + told.body
+        assert _client(member).get(told.link).status_code == 200
+    assert Notification.objects.count() == 2, "nobody but the two of them"
+    assert [message.to for message in mail.outbox] == [["ada@example.org"]], "by email too, where there is one"
+
+
+def test_the_coordinator_is_told_it_worked_and_the_button_is_gone(world):
+    match = world.match()
+    client = _client(world.cora)
+    done = client.post(world.url("match-update", match.pk), _end_form(world, world.cora, match), follow=True)
+    assert "You ended this match." in done.content.decode()
+    assert "Cancelled" in _words(done) and "End this match" not in _words(done)
+
+
+def test_without_an_offer_the_box_names_only_the_ask(world):
+    match = MatchFactory(need=world.ask, offer=None, proposed_by=world.ben, status="proposed")
+    page = _words(_client(world.cora).get(world.url("match-detail", match.pk)))
+    assert "The ask stays where it is. This match can't be reopened." in page
+    _end(world, match)
+    assert _notice(world.ben).body == f"{ENDED} Thank you for being ready to help."
+
+
+def test_only_a_coordinator_who_is_not_in_the_match_gets_that_button(world):
+    match = world.match()
+    for member in (world.ada, world.ben, world.member("Dan"), world.member("Ines", role="intake")):
+        assert _end_form(world, member, match) is None, member.display_name
+    for member in (world.cora, world.member("Ann", role="admin")):
+        assert _end_form(world, member, match)["status"] == "cancelled", member.display_name
+    # In the match themselves, they answer it like anybody else.
+    hers = world.match(offer=world.offer(world.cora))
+    assert _end_form(world, world.cora, hers) is None
+    assert "Decline" in _words(_client(world.cora).get(world.url("match-detail", hers.pk)))
+
+
+def test_nobody_else_can_end_it_by_sending_the_same_thing(world):
+    match = world.match()
+    form = _end_form(world, world.cora, match)
+    for member in (world.member("Dan"), world.member("Ines", role="intake")):
+        assert _end(world, match, member, form).status_code == 403
+    match.refresh_from_db()
+    assert match.status == "proposed" and not Notification.objects.exists()
+
+
+@pytest.mark.parametrize("status", ["accepted", "fulfilled", "cancelled", "expired"])
+def test_the_button_is_there_only_while_they_are_deciding(world, status):
+    if status in ("accepted", "fulfilled"):
+        match = world.match(status=status)
+    else:
+        match = world.match()
+        match.transition_to(status)
+    assert _end_form(world, world.cora, match) is None
+
+
+def test_a_page_left_open_does_not_end_what_they_have_since_agreed_on(world):
+    match = world.match()
+    form = _end_form(world, world.cora, match)
+    world.press(world.ada, match, "accepted")
+    Notification.objects.all().delete()
+
+    answer = _end(world, match, form=form)
+
+    assert answer.status_code == 409
+    assert THEIRS_NOW in _words(answer)
+    assert _links(answer)["Back to the match"] == world.url("match-detail", match.pk)
+    for thing in (match, world.ask, world.rides):
+        thing.refresh_from_db()
+    assert (match.status, world.ask.status, world.rides.status) == ("accepted", "matched", "matched")
+    assert not Notification.objects.exists() and not AuditLog.objects.filter(action="match.ended").exists()
+    Vouch.objects.create(community=world.community, user=world.ben.user)
+    assert "555-0100" in _words(_client(world.ben).get(world.url("match-detail", match.pk)))
+
+
+@pytest.mark.parametrize("status", ["cancelled", "fulfilled", "unfulfilled"])
+@pytest.mark.parametrize("role", ["coordinator", "admin"])
+def test_once_both_have_said_yes_the_site_itself_keeps_it_theirs(world, role, status):
+    """There is no button for it, and the site doesn't lean on that."""
+    match = world.match(status="accepted")
+
+    answer = world.press(world.member("Ann", role=role), match, status)
+
+    assert answer.status_code == 409 and THEIRS_NOW in _words(answer)
+    for thing in (match, world.ask, world.rides):
+        thing.refresh_from_db()
+    assert (match.status, world.ask.status, world.rides.status) == ("accepted", "matched", "matched")
+    assert not Notification.objects.exists() and not AuditLog.objects.filter(action="match.ended").exists()
+
+
+@pytest.mark.parametrize("status", ["cancelled", "fulfilled"])
+@pytest.mark.parametrize("who", ["ada", "ben", "cora"])
+def test_the_two_of_them_still_can_even_when_one_is_a_coordinator(world, who, status):
+    match = world.match(offer=world.offer(world.cora) if who == "cora" else None, status="accepted")
+    assert world.press(getattr(world, who), match, status).status_code == 302
+    match.refresh_from_db()
+    assert match.status == status
+    assert not AuditLog.objects.filter(action="match.ended").exists(), "their own match is not a coordinator's act"
+
+
+def test_a_page_left_open_on_a_match_that_is_over_changes_nothing(world):
+    match = world.match()
+    form = _end_form(world, world.cora, match)
+    world.press(world.ada, match, "cancelled")
+    assert Notification.objects.count() == 1, "setup: Ben heard that Ada said no"
+    assert _end(world, match, form=form)["Location"] == world.url("match-detail", match.pk)
+
+    Match.objects.filter(pk=match.pk).update(status="expired")
+    answer = _end(world, match, form=form)
+    assert answer.status_code == 409
+    assert "This match has already closed, so nothing was changed." in _words(answer)
+    assert Notification.objects.count() == 1 and not AuditLog.objects.filter(action="match.ended").exists()
+
+
+@pytest.mark.parametrize("by_the_coordinator", [True, False])
+@pytest.mark.parametrize("who", ["ada", "ben"])
+def test_a_block_with_the_coordinator_changes_not_one_word_of_it(who, by_the_coordinator):
+    def read(blocked):
+        world = World(slug=f"there-{blocked}".lower())
+        if blocked:
+            pair = (world.cora, getattr(world, who))
+            blocker, other = pair if by_the_coordinator else reversed(pair)
+            Block.objects.create(community=world.community, blocker=blocker, blocked=other)
+        match = world.match()
+        page = _words(_client(world.cora).get(world.url("match-detail", match.pk)))
+        refused = [_words(world.delete(world.cora, post)) for post in (world.ask, world.rides)]
+        _end(world, match)
+        told = [(notice.title, notice.body) for notice in (_notice(world.ada), _notice(world.ben))]
+        pages = [_words(_client(member).get(world.url("match-detail", match.pk))) for member in (world.ada, world.ben)]
+        return page, refused, told, pages
+
+    # The time on the page is the one thing that may differ.
+    def timeless(value):
+        return re.sub(r"\d+:\d\d [AP]M", "", repr(value))
+
+    assert timeless(read(blocked=True)) == timeless(read(blocked=False))
+
+
+def test_an_ask_nobody_can_see_is_not_said_to_be_open_to_others(world):
+    match = world.match()
+    _hide_ask(world)
+    _end(world, match)
+    told = _notice(world.ada)
+    assert told.body == ENDED and told.link == world.board
+
+
+@pytest.mark.parametrize("which", ["ask", "offer"])
+def test_a_coordinator_taking_a_post_down_is_led_to_the_button(world, which):
+    match = world.match()
+    post, other = (world.ask, "Ben") if which == "ask" else (world.rides, "Ada")
+
+    answer = world.delete(world.cora, post)
+
+    assert answer.status_code == 409
+    assert (
+        "Two neighbors have a match on this and haven't both said yes. Open the match and end it first. "
+        "Then you can take this down." in _words(answer)
+    )
+    assert _links(answer)[f"Open the match with {other}"] == world.url("match-detail", match.pk)
+    _end(world, match)
+    assert world.delete(world.cora, post).status_code == 302
+    # What they were told a moment ago holds, now that the post is gone too.
+    for member in (world.ada, world.ben):
+        told = _notice(member)
+        assert "still on the board" not in told.body
+        page = _client(member).get(told.link)
+        assert page.status_code == 200 or _links(page)["See the board"] == world.board
+
+
+def test_a_coordinator_with_several_in_the_way_is_led_through_each(world):
+    matches = {"Ben": world.match(), "Dan": world.match(offer=world.offer(world.member("Dan")))}
+    # One of them is their own to answer, with the button they have for that.
+    matches["Cora"] = world.match(offer=world.offer(world.cora))
+    answer = world.delete(world.cora, world.ask)
+    assert "3 matches are waiting on this. Open each one and end it first. Then you can take this down." in _words(
+        answer
+    )
+    links = _links(answer)
+    assert links["Open the match with Ben"] == world.url("match-detail", matches["Ben"].pk)
+    assert links["Open the match with Dan"] == world.url("match-detail", matches["Dan"].pk)
+    assert links["Open the match with Ada"] == world.url("match-detail", matches["Cora"].pk)
+
+
+def _who_did_what(member):
+    return _words(_client(member).get(reverse("community-activity", args=[member.community.slug])))
+
+
+def test_who_did_what_shows_it_and_keeps_it_once_the_ask_is_gone(world):
+    _end(world, world.match())
+    world.delete(world.cora, world.ask)
+    assert not Match.objects.exists(), "setup: the match went with the ask"
+    page = _who_did_what(world.member("Ann", role="admin"))
+    assert page.count("Cora ended a match between two neighbors") == 1
+    for private in ("Ada", "Ben", "Ride to the clinic", "Rides most mornings"):
+        assert private not in page
+    assert "ended a match" not in _who_did_what(World(slug="elsewhere").cora)
+
+
+def test_a_neighbors_own_no_is_not_on_that_page(world):
+    """Turning down an offer is private, and that goes for a coordinator who is one of the two."""
+    world.press(world.ada, world.match(), "cancelled")
+    world.press(world.ben, world.match(), "cancelled")
+    world.press(world.cora, world.match(offer=world.offer(world.cora)), "cancelled")
+    assert Match.objects.filter(status="cancelled").count() == 3
+    assert "ended a match" not in _who_did_what(world.cora)
+
+
+def test_the_terms_page_says_a_coordinator_can():
+    assert "take a post down or end a match you haven't both said yes to" in _words(Client().get(reverse("terms")))
 
 
 # ── the way back to a match ───────────────────────────────────────
