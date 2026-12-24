@@ -89,9 +89,9 @@
 
   {# Theme — each community its own look #}
   {% comment %}
-    Own colours apply only with "Use my own colours" ticked: a colour picker always
+    Own colors apply only with "Use my own colors" ticked: a color picker always
     submits a value, so before 2026-10-02 the untouched pickers silently undid every
-    preset. The preview shows where the colours land: live with JavaScript, as saved
+    preset. The preview shows where the colors land: live with JavaScript, as saved
     without it.
   {% endcomment %}
   <form method="post" class="umi-card"
@@ -103,7 +103,7 @@
     {% csrf_token %}
     <input type="hidden" name="action" value="set_theme">
     <h2 class="text-lg text-parish-ink">Appearance</h2>
-    <p class="text-sm text-parish-ink/70 mt-1">Pick a look for your community. Your colours show on buttons, links, and the edges of request and offer cards.</p>
+    <p class="text-sm text-parish-ink/70 mt-1">Pick a look for your community. Your colors show on buttons, links, and the edges of request and offer cards.</p>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
       {% for key, t in themes.items %}
@@ -122,7 +122,7 @@
 
     <label class="flex items-center gap-3 mt-4 min-h-[44px] cursor-pointer">
       <input type="checkbox" name="use_custom" @change="setCustom" class="w-5 h-5" {% if theme_custom %}checked{% endif %}>
-      <span class="text-sm text-parish-ink">Use my own colours instead</span>
+      <span class="text-sm text-parish-ink">Use my own colors instead</span>
     </label>
     <div class="mt-2 flex flex-wrap items-end gap-4" x-show="custom">
       <div>
@@ -148,7 +148,7 @@
     </div>
 
     <div class="mt-4 flex flex-wrap items-center gap-4">
-      <button type="submit" class="btn-primary">Save colours</button>
+      <button type="submit" class="btn-primary">Save colors</button>
       <p class="text-xs text-parish-ink/70">Changes apply to everyone in this community.</p>
     </div>
   </form>

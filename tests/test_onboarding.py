@@ -74,6 +74,22 @@ class TestHubCard:
         resp = _login(member).get(reverse("hub:community", kwargs={"slug": community.slug}))
         assert b"Your first steps" not in resp.content
 
+    def test_the_second_step_points_at_the_waiting_ask_where_it_is(self, world):
+        # 579: it said "The spotlight above", and that card is the next one down.
+        community, member, other, category = world
+        NeedFactory(community=community, requester=other, category=category, title="A ride on Friday")
+        html = _login(member).get(reverse("hub:community", kwargs={"slug": community.slug})).content.decode()
+        assert "or start with the ask just below these steps." in html
+        steps, ask = html.index('id="hub-first-steps-h"'), html.index("A ride on Friday")
+        assert steps < html.index("just below these steps") < html.index('id="hub-spotlight"') < ask
+        assert "spotlight above" not in html
+
+    def test_the_second_step_points_at_nothing_when_nothing_is_waiting(self, world):
+        community, member, other, category = world
+        html = _login(member).get(reverse("hub:community", kwargs={"slug": community.slug})).content.decode()
+        assert "Browse the board and offer to help." in html
+        assert "just below these steps" not in html and "spotlight above" not in html
+
 
 class TestEmptyStates:
     def test_filtered_board_offers_to_clear_filters(self, world):
