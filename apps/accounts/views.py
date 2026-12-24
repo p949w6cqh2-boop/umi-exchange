@@ -302,8 +302,12 @@ class ConfirmAddEmailView(View):
         if user is None:
             messages.error(request, "That confirmation link is invalid or has expired. You can request a new one.")
             return redirect("login")
-        # The account's email changed since this link was sent (a newer address was confirmed,
-        # or this very link was already used): it is spent.
+        # Opened a second time (another tap, or a mail app that looked at the link first), and the
+        # address it confirmed is still the one on the account: nothing is left to do, so nothing is
+        # written, and they read what the first tap said.
+        if (user.deliverable_email or "").lower() == email.lower():
+            return self._what_comes_next(request, user)
+        # The account's email changed since this link was sent (a newer address was confirmed): it is spent.
         if state is not None and state != email_state(user):
             messages.error(request, "That confirmation link is invalid or has expired. You can request a new one.")
             return redirect("account-settings" if request.user.is_authenticated else "login")
@@ -331,15 +335,17 @@ class ConfirmAddEmailView(View):
         # A coordinator vouch was a human act performed at church in front of a
         # witness; it is not ours to overwrite with a weaker machine fact.
         user.save(update_fields=fields)
-        # Clicked in the same browser that registered: nothing is pending any more.
-        request.session.pop(PENDING_EMAIL_KEY, None)
         if old_address and old_address.lower() != email.lower():
             # The proven address it replaces hears about it (2026-10 bug hunt, L48): a change made
             # by someone else would otherwise finish in silence, with resets going to them.
             mail_quietly(send_email_changed_notice, user, old_address, email)
+        return self._what_comes_next(request, user)
 
-        # Say what comes next for this person. It used to say "you can now reset your password by
-        # email" to someone who had just made an account, and leave them on their settings.
+    def _what_comes_next(self, request, user):
+        """Say what comes next for this person. It used to say "you can now reset your password by
+        email" to someone who had just made an account, and leave them on their settings."""
+        # Clicked in the same browser that registered: nothing is pending any more.
+        request.session.pop(PENDING_EMAIL_KEY, None)
         joined = _in_a_community(user)
         if not request.user.is_authenticated:
             if joined:

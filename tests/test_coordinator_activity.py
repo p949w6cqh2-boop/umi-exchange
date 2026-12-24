@@ -83,7 +83,7 @@ def test_shows_each_kind_of_coordinator_action_with_who_did_it(parish):
     emit("flag.resolved", flag, user=coord.user, details={"action": "hide"})
     emit("page.published", page, user=coord.user, details={"slug": page.slug})
     emit("community.updated", parish, user=coord.user, details={"visibility": "private"})
-    emit("user.vouched", vouched, user=coord.user, details={"vouched_username": "newbie", "community": parish.slug})
+    emit("user.vouched", vouched, user=coord.user, details={"community": parish.slug})
 
     body = _page(coord).content.decode()
     assert body.count("Dan") >= 8
@@ -113,7 +113,7 @@ def test_another_communitys_actions_never_appear(parish):
         "user.vouched",
         UserFactory(username="elsewhere"),
         user=other_coord.user,
-        details={"vouched_username": "elsewhere", "community": other.slug},
+        details={"community": other.slug},
     )
     body = _page(coord).content.decode()
     for leaked in ["Stranger", "Zed", "elsewhere"]:

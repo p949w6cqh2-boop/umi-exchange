@@ -103,6 +103,22 @@ def test_a_post_taken_down_opens_only_for_the_people_it_was_kept_for(w, kind, wo
         assert page.status_code == 200 and words in page.content.decode()
 
 
+def test_a_deleted_ask_is_kept_for_a_helper_a_coordinator_put_forward(w):
+    """Cora pairs the two of them with Bob's offer, so the match carries her name as the one who
+    proposed it. Bob is still the neighbor Ann was matched with."""
+    _c(w.cora).post(reverse("match-propose", args=[w.slug]), {"need_id": str(w.need.pk), "offer_id": str(w.offer.pk)})
+    match = Match.objects.get(need=w.need)
+    assert match.proposed_by == w.cora and match.offer.offerer == w.bob, "setup"
+    for member, status in ((w.bob, "accepted"), (w.ann, "accepted"), (w.ann, "cancelled")):  # both say yes
+        _c(member).post(reverse("match-update", args=[w.slug, match.pk]), {"status": status})
+    match.refresh_from_db()
+    assert match.status == "cancelled" and match.accepted_at, "setup"
+    _take_down(w, "need")
+    where = reverse("need-detail", args=[w.slug, w.need.pk])
+    assert _c(w.bob).get(where).status_code == 200
+    assert _c(w.dan).get(where).status_code == 404  # the control
+
+
 @pytest.mark.parametrize("kind", ["need", "offer"])
 def test_the_match_page_shows_a_post_taken_down_to_nobody_new(w, kind):
     match = _match(w, "cancelled")
@@ -111,3 +127,34 @@ def test_the_match_page_shows_a_post_taken_down_to_nobody_new(w, kind):
     assert _c(w.dan).get(where).status_code == 404
     for kept_for in (w.ann, w.bob, w.cora):
         assert _c(kept_for).get(where).status_code == 200
+
+
+@pytest.mark.parametrize("who_ended_it", ["ann", "dan"], ids=["she said no", "he took it back"])
+def test_an_ask_taken_down_does_not_open_for_someone_it_never_connected(w, who_ended_it):
+    """Bob and Ann were connected through it. Dan only offered, and it went no further."""
+    _match(w, "cancelled")
+    _c(w.dan).post(reverse("match-propose", args=[w.slug]), {"need_id": str(w.need.pk), "contact_pref": "in_app"})
+    dans = Match.objects.get(need=w.need, proposed_by=w.dan)
+    _c(getattr(w, who_ended_it)).post(reverse("match-update", args=[w.slug, dans.pk]), {"status": "cancelled"})
+    dans.refresh_from_db()
+    assert (dans.status, dans.accepted_at) == ("cancelled", None), "setup"
+    page = reverse("need-detail", args=[w.slug, w.need.pk])
+    assert _c(w.dan).get(page).status_code == 200, "setup: while it is on the board"
+    _take_down(w, "need")
+    assert _c(w.bob).get(page).status_code == 200
+    assert _c(w.dan).get(page).status_code == 404
+
+
+def test_an_offer_taken_back_does_not_open_for_someone_it_never_connected(w):
+    _match(w, "cancelled")
+    need = NeedFactory(community=w.community, category=w.cat, requester=w.dan, title="Dan needs a ride too")
+    _c(w.bob).post(reverse("match-propose", args=[w.slug]), {"need_id": str(need.pk), "offer_id": str(w.offer.pk)})
+    dans = Match.objects.get(need=need)
+    _c(w.dan).post(reverse("match-update", args=[w.slug, dans.pk]), {"status": "cancelled"})
+    dans.refresh_from_db()
+    assert (dans.status, dans.accepted_at) == ("cancelled", None), "setup"
+    page = reverse("offer-detail", args=[w.slug, w.offer.pk])
+    assert _c(w.dan).get(page).status_code == 200, "setup: while it is on the board"
+    _take_down(w, "offer")
+    assert _c(w.ann).get(page).status_code == 200
+    assert _c(w.dan).get(page).status_code == 404

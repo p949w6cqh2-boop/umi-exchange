@@ -341,8 +341,8 @@ class CaseDetailView(CommunityMixin, View):
                 "followups": case.followups.filter(status="open").select_related("assigned_to"),
                 "grants": case.grants.filter(revoked_at__isnull=True).select_related("member"),
                 "handoffs": case.handoffs.select_related("from_member", "to_member")[:5],
-                "note_form": NoteForm(self.community),
-                "followup_form": FollowUpForm(self.community),
+                "note_form": NoteForm(self.community, self.membership),
+                "followup_form": FollowUpForm(self.community, self.membership),
                 "assign_form": AssignForm(self.community, exclude_member=case.assigned_to),
                 "grant_form": GrantForm(self.community),
                 "can_contribute": can_contribute,
@@ -510,7 +510,7 @@ class NoteCreateView(CommunityMixin, View):
             return _forbidden("Consent was revoked — new notes are frozen; close the case via status instead.")
         if case.status == "closed":
             return _conflict(CLOSED_CASE)
-        form = NoteForm(self.community, request.POST)
+        form = NoteForm(self.community, self.membership, request.POST)
         if not form.is_valid():
             return HttpResponse(form.errors.as_text(), status=400)
         d = form.cleaned_data
@@ -674,7 +674,7 @@ class NoteDiscardView(CommunityMixin, View):
 # ---------------------------------------------------------------------------
 class VisitCaptureView(CommunityMixin, View):
     def get(self, request, slug):
-        form = VisitForm(self.community, self.contributable_cases())
+        form = VisitForm(self.community, self.membership, self.contributable_cases())
         return render(
             request,
             "casework/visit.html",
@@ -682,7 +682,7 @@ class VisitCaptureView(CommunityMixin, View):
         )
 
     def post(self, request, slug):
-        form = VisitForm(self.community, self.contributable_cases(), data=request.POST)
+        form = VisitForm(self.community, self.membership, self.contributable_cases(), data=request.POST)
         if not form.is_valid():
             return render(request, "casework/visit.html", {"community": self.community, "form": form, "saved": ""})
         d = form.cleaned_data
@@ -933,7 +933,7 @@ class FollowUpCreateView(CommunityMixin, View):
             return _forbidden("Consent was revoked — new follow-ups are frozen.")
         if case.status == "closed":
             return _conflict(CLOSED_CASE)
-        form = FollowUpForm(self.community, request.POST)
+        form = FollowUpForm(self.community, self.membership, request.POST)
         if not form.is_valid():
             return HttpResponse(form.errors.as_text(), status=400)
         d = form.cleaned_data
@@ -1193,20 +1193,17 @@ class ReauthView(CommunityMixin, View):
 
 
 class ValidateFieldView(CommunityMixin, View):
-    """Inline HTMX validation: returns the error list for one field."""
+    """Inline HTMX validation of a box someone types in: its error list, empty when the words will do.
 
-    FORMS = {"note": "note", "followup": "followup", "case": "case"}
+    Only the boxes the case page asks about. One that picks a person or a record gets no answer here,
+    whatever was picked: who or what is on a list is for the page that shows the list to say.
+    """
+
+    TYPED = {("note", "body"): NoteForm, ("followup", "title"): FollowUpForm}
 
     def post(self, request, slug):
-        which = request.POST.get("form", "")
-        field = request.POST.get("field", "")
-        if which == "note":
-            form = NoteForm(self.community, request.POST)
-        elif which == "followup":
-            form = FollowUpForm(self.community, request.POST)
-        elif which == "case":
-            form = CaseCreateForm(self.community, self.membership, request.POST)
-        else:
+        which, field = request.POST.get("form", ""), request.POST.get("field", "")
+        if (which, field) not in self.TYPED:
             return HttpResponse("", status=400)
-        form.is_valid()
+        form = self.TYPED[which, field](self.community, self.membership, request.POST)
         return render(request, "casework/_field_errors.html", {"errors": form.errors.get(field, [])})

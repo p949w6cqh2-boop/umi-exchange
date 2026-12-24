@@ -19,7 +19,11 @@
 
   {# The exchange ceremony — §8.2's peak moment (visible immediately after acceptance). #}
   {# The details come before the picture, which used to push them off a phone's first screen. #}
-  {% if show_contact and contact_info and is_participant %}
+  {% if blocked_by_me %}
+  <div class="bg-parish-soft border border-parish-border rounded-lg p-4 mt-4">
+    <p class="text-sm text-parish-ink/80">You blocked {{ other_party.display_name }}. This page no longer shows either of you the other's phone or email.{% if match.status == "accepted" %} This match is still open. You can cancel it below.{% endif %}</p>
+  </div>
+  {% elif show_contact and contact_info and is_participant %}
   <div class="umi-ceremony mt-6">
     <div class="umi-shell">
       <div class="umi-card text-center !p-6 md:!p-8">
