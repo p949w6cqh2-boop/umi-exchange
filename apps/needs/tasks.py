@@ -19,7 +19,10 @@ from .models import Need
 
 
 def expire_stale_needs():
-    """Expire open needs past their expiration date (without accepted matches)."""
+    """Expire open needs past their expiration date (without accepted matches). The asker is told, and so is
+    each neighbor whose offer of help was still waiting for an answer."""
+    from apps.matches.endings import tell_it_closed_early
+
     now = timezone.now()
     # Candidates are listed as ids, then each row is locked and re-checked below.
     # The sweep sends a notification per need, so minutes can pass between this
@@ -62,12 +65,14 @@ def expire_stale_needs():
             # order MatchUpdateView now takes too). transition_to re-reads each row under its own
             # lock, so a match cancelled or accepted a moment ago is left as it is instead of
             # being overwritten to 'expired' (2026-10 bug hunt).
+            closed = []
             for m in need.matches.filter(status="proposed").order_by("pk"):
                 try:
                     m.transition_to("expired")
                 except ValidationError:  # TransitionConflict subclasses it: the match moved meanwhile
                     continue
                 emit("match.expired", m, details={"reason": "need_expired"})
+                closed.append(m)
 
             AuditLog.log(None, "update", "need", need.id, details={"status": ["open", "expired"]})
 
@@ -81,6 +86,14 @@ def expire_stale_needs():
                 f'Your need "{need.title}" has expired.',
                 "You can repost it if you still need help.",
                 link=need.get_absolute_url(),
+            )
+        for m in closed:
+            tell_it_closed_early(
+                m,
+                m.helper_member,
+                f"The ask '{need.title}' has run out",
+                "It ran out before you both said yes.",
+                kind="match_expired",
             )
         count += 1
 

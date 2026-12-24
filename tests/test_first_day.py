@@ -324,6 +324,7 @@ def _accept_box(client, page):
 
 def test_the_asker_is_not_told_a_helper_will_see_details_they_will_not(pair):
     community, asker, helper, need, offer, match = pair
+    MemberFactory(community=community, role="coordinator")  # somebody who could carry a message
     page = _match_urls(community, match)[0]
     before = _accept_box(_client(asker.user), page)
     assert "Dan will see only your name for now" in before
@@ -367,6 +368,7 @@ def test_the_box_agrees_with_what_is_then_shown(pair, vouched, shares):
 def test_the_box_keeps_the_communion_rule(pair):
     """At-home communion: the number stays with the coordinators, whoever helps (phone-codes.md)."""
     community, asker, helper, need, offer, match = pair
+    MemberFactory(community=community, role="coordinator")  # somebody who could carry a message
     Vouch.objects.create(community=community, user=helper.user)
     type(need.category).objects.filter(pk=need.category_id).update(coordinators_only_contact=True)
     page = _match_urls(community, match)[0]
@@ -400,6 +402,7 @@ def test_a_bare_name_is_not_called_a_preference(pair):
     """The page said "They prefer to arrange things through the community" of people who had chosen
     no such thing, right under "Contact details are open below"."""
     community, asker, helper, need, offer, match = pair
+    MemberFactory(community=community, role="coordinator")  # somebody who could carry a message
     page, update = _match_urls(community, match)
     _client(asker.user).post(update, {"status": "accepted"})
     type(need).objects.filter(pk=need.pk).update(contact_pref="in_app")

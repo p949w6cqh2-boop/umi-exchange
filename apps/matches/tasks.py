@@ -4,8 +4,8 @@
 Opt-in per community: an admin sets
     community.settings["match_expiry_days"] = 14
 and proposals older than that window flip to "expired" with an audit row
-and a notification to the proposer. Communities without the key are never
-touched. Register once:
+and a notification to both neighbors, and to a coordinator who paired them.
+Communities without the key are never touched. Register once:
 
     python manage.py shell -c "from apps.matches.tasks import register_schedule; register_schedule()"
 
@@ -21,8 +21,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.services import emit
+from apps.matches.endings import tell_it_closed_early
 from apps.matches.models import Match
-from apps.notifications.models import Notification
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ def expire_stale_proposals() -> int:
             with transaction.atomic():
                 match = (
                     Match.objects.select_for_update(of=("self",))
-                    .select_related("need", "proposed_by__user")
+                    .select_related("need__requester__user", "offer__offerer__user", "proposed_by__user")
                     .filter(pk=pk)
                     .first()
                 )
@@ -73,19 +73,19 @@ def expire_stale_proposals() -> int:
 
             emit("match.expired", match, details={"after_days": days})
 
-            proposer = getattr(match.proposed_by, "user", None)
-            if proposer is not None:
+            # Both of them were waiting on it, and so was a coordinator who paired them. Only the one who
+            # proposed it used to hear, and never by email (key 608).
+            two = {match.need.requester, match.helper_member}
+            waited = f"It went {days} day{'' if days == 1 else 's'} without a yes from both of"
+            for person in two | {match.proposed_by}:
                 try:
-                    Notification.objects.create(
-                        recipient=proposer,
-                        type="match_expired",
-                        title="A match proposal expired",
-                        body=(
-                            f"Your proposal on “{match.need.title}” went "
-                            f"{days} days without acceptance and has "
-                            f"expired. Re-propose it if it's still on."
-                        ),
-                        link=f"/c/{community.slug}/",
+                    tell_it_closed_early(
+                        match,
+                        person,
+                        f"The match on '{match.need.title}' has run out",
+                        f"{waited} {'you' if person in two else 'them'}.",
+                        kind="match_expired",
+                        ask_again=True,
                     )
                 except Exception:  # notifications must never break the sweep
                     logger.exception("match expiry notification failed")

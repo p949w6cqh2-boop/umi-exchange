@@ -5,6 +5,13 @@
 
 ## Unreleased
 
+- **When something ends, you get a real page and a way on.** Taking your ask down while a neighbor's
+  offer waited used to answer with one bare line. Now the page says who is waiting and opens the match
+  for you. A notice about a match opens that match. When an old notice or email leads to something that
+  is gone, the page says so and points you to the board. If an offer or an ask runs out, or someone
+  cancels before you both said yes, the other person hears about it, and hears what they can do next.
+  And where nobody but the two of you coordinates, the site no longer says a coordinator will pass
+  your message along.
 - **A report about a coordinator goes to the other coordinators, never to that one.** They aren't told
   about it, it isn't on their reports page, and they can't close it. Before you write a word, the form
   says who will read it. When nobody else would, there is no form: it says so, and names who to go to

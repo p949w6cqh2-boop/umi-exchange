@@ -3,8 +3,7 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.db.models import ProtectedError, Q
-from django.http import HttpResponse
+from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, resolve_url
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -17,6 +16,7 @@ from apps.common.twice import save_once
 from apps.communities.contact_choices import contact_choices, shares_only_a_name
 from apps.communities.models import Community, Member
 from apps.matches.models import Match
+from apps.matches.refusals import refuse_while_matched, refused
 from apps.moderation.services import flag_listed_words, has_blocked, is_blocked_between, keep_copies, review_note
 from apps.offers.models import Offer
 from apps.tags.badges import verified_badges_for
@@ -92,18 +92,8 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
         viewer = Member.objects.filter(user=self.request.user, community=obj.community, is_active=True).first()
         if viewer is None:
             raise Http404("You are not a member of this community.")
-        if obj.moderation_hidden and not viewer.is_coordinator:
+        if not obj.readable_by(viewer):
             raise Http404("This post is no longer available.")
-        # Coordinators keep oversight through a block, as through a hidden post (the
-        # founder's call, 2026-10-13, bug hunt L1). The pair is still never matched.
-        if not viewer.is_coordinator and is_blocked_between(viewer, obj.requester):
-            raise Http404("This post is no longer available.")
-        # Taken down by its owner, and kept only because two neighbors were connected through it: it
-        # opens for the people it connected and for coordinators, and for nobody else.
-        if obj.status == "closed" and not (viewer.is_coordinator or viewer == obj.requester):
-            connected = obj.matches.filter(accepted_at__isnull=False)
-            if not connected.filter(Q(proposed_by=viewer) | Q(offer__offerer=viewer)).exists():
-                raise Http404("This post is no longer available.")
         return obj
 
     def get_context_data(self, **kwargs):
@@ -294,21 +284,16 @@ class NeedDeleteView(LoginRequiredMixin, DeleteView):
         # Block deletion while a Match is live (proposed/accepted): the cascade
         # would destroy the Match and strand the counterpart Offer in "matched"
         # forever, with no reset path and no notification. Cancel the match first.
-        if self.object.matches.filter(status__in=("proposed", "accepted")).exists():
-            return HttpResponse(
-                "This need has an active match. Cancel the match before deleting it.",
-                status=409,
-                content_type="text/plain",
-            )
+        refusal = refuse_while_matched(self.request, self.object)
+        if refusal is not None:
+            return refusal
         # A need under an active legal hold is evidence: nothing deletes it (docs/specs/legal-hold.md).
         from apps.holds.services import need_is_held
 
         if need_is_held(self.object):
-            return HttpResponse(
-                "This need is under a legal hold and can't be deleted.",
-                status=409,
-                content_type="text/plain",
-            )
+            held = "This need is under a legal hold and can't be deleted."
+            back = [(self.object.get_absolute_url(), "Back to the ask")]
+            return refused(self.request, self.object.community.slug, held, 409, links=back)
         # Two neighbors were connected through this ask, and the match page is where either of them can
         # report or block the other. Deleting the ask took that page with it (2026-12-23), so it is
         # closed and kept, the way an offer with history is (OfferDeleteView).
