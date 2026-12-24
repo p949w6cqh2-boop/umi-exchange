@@ -117,6 +117,12 @@ class Community(models.Model):
         (apps/communities/areas.py, #210)."""
         return [a for a in (self.settings or {}).get("areas") or [] if isinstance(a, str) and a.strip()]
 
+    @property
+    def concerns_contact(self):
+        """Who a neighbor can go to outside this site about a coordinator, in an admin's own words
+        (Settings). Shown where a report about a coordinator would be written."""
+        return (self.settings or {}).get("concerns_contact") or ""
+
 
 class Member(models.Model):
     # "intake" is the narrow role (docs/specs/coordinator-roles.md): it can vouch and nothing else.

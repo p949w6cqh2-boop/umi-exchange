@@ -66,7 +66,7 @@ class TestProposeGuard:
             reverse("match-propose", kwargs={"slug": community.slug}),
             {"need_id": str(need.pk), "offer_id": str(offer.pk)},
         )
-        assert resp.status_code == 409
+        assert resp.status_code == 404  # as for a post that is gone: they aren't told (2026-12-24)
         assert Match.objects.count() == 0
 
     def test_you_cannot_propose_onto_a_blocked_neighbors_need(self, pair):
@@ -339,6 +339,11 @@ class TestCounterpart:
 
 
 class TestMatchDetailSafetyControls:
+    @pytest.fixture(autouse=True)
+    def _somebody_to_read_a_report(self, pair):
+        """With nobody coordinating there is no report form (2026-12-24)."""
+        MemberFactory(community=pair[0], role="coordinator")
+
     def _accepted(self, community, a, b):
         cat = CategoryFactory(community=community)
         need = NeedFactory(community=community, requester=a, category=cat, status="open")

@@ -30,7 +30,7 @@
   <div class="page-prose mt-8">{{ page.content_html|safe }}</div>
 
   {% if page.status == 'published' and not page.moderation_hidden %}
-  {% include "components/_flag_panel.html" with target_type="page" target_id=page.pk is_own=False noun="page" %}
+  {% include "components/_flag_panel.html" with target_type="page" target=page is_own=False noun="page" %}
   {% endif %}
 </article>
 {% endblock %}

@@ -95,6 +95,7 @@ def _world(status="proposed", with_offer=True):
     category = CategoryFactory(community=community)
     asker = MemberFactory(community=community, display_name="Ada")
     helper = MemberFactory(community=community, display_name="Ben")
+    MemberFactory(community=community, role="coordinator")  # somebody a report can go to
     need = NeedFactory(community=community, category=category, requester=asker, status="open")
     offer = OfferFactory(community=community, category=category, offerer=helper) if with_offer else None
     match = MatchFactory(need=need, offer=offer, proposed_by=helper, status=status)

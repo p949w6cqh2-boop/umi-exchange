@@ -180,7 +180,7 @@ def test_refusals_do_not_tell_a_blocked_person_about_the_block():
         reverse("match-propose", kwargs={"slug": community.slug}), {"need_id": str(other_need.pk)}
     )
 
-    assert accept.status_code == 409 and propose.status_code == 409
+    assert accept.status_code == 409 and propose.status_code == 404
     for resp in (accept, propose):
         # What the refusal says, not the site's own menu around it.
         said = re.search(r'role="alert">([^<]+)<', resp.content.decode()).group(1).lower()

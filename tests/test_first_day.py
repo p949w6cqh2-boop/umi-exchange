@@ -433,6 +433,7 @@ def test_the_helper_can_still_report_after_the_ask_is_deleted(pair):
     """See the helper's number, cancel, delete the ask: the match went with it, and with the match
     the only page the helper had to report or block them from."""
     community, asker, helper, need, offer, match = pair
+    MemberFactory(community=community, role="coordinator")  # somebody a report can go to
     page, update = _match_urls(community, match)
     client = _client(asker.user)
     client.post(update, {"status": "accepted"})
@@ -471,8 +472,8 @@ def test_a_refusal_never_leads_to_a_page_that_will_not_open(pair):
     blocked = _client(third.user).post(propose, {"need_id": str(need.pk)})
     type(need).objects.filter(pk=need.pk).update(moderation_hidden=True)
     gone = _client(helper.user).post(propose, {"need_id": str(need.pk)})
-    for refused, status in ((blocked, 409), (gone, 404)):
-        assert refused.status_code == status
+    for refused in (blocked, gone):
+        assert refused.status_code == 404
         assert ask not in _html(refused) and "See the board" in _html(refused)
     assert "block" not in _words(blocked).lower()
 

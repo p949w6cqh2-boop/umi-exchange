@@ -5,7 +5,7 @@ revokes it), so a new column could never be backfilled: history would start the 
 Instead each action on this page is scoped through the resource it already names, in the database,
 with one query:
 
-  * the community itself          community.updated / theme_set / identity_set
+  * the community itself          community.updated / theme_set / identity_set / concerns_set
   * a member of the community     member.role_changed / removed / reinstated
   * a resource, flag, need,       resource.*, flag.resolved / dismissed, content.*,
     offer, page or member tag     page.*, tag.verified / rejected / revoked
@@ -15,6 +15,9 @@ with one query:
 The action list is an ALLOW-LIST on purpose. A member's private acts (member.blocked — "they
 aren't told") and a reporter's identity (flag.created) must never reach a coordinator's screen, and
 a new action type stays off this page until someone decides it belongs here.
+
+A closed report about the coordinator who is reading is left out too: the person who made it was told
+that coordinator would not see it (founder's key 598).
 """
 
 from django.contrib.auth import get_user_model
@@ -23,7 +26,7 @@ from django.db.models import Q
 from apps.audit.models import AuditLog
 
 # action -> how its resource_id ties to a community
-COMMUNITY = ("community.updated", "community.theme_set", "community.identity_set")
+COMMUNITY = ("community.updated", "community.theme_set", "community.identity_set", "community.concerns_set")
 MEMBER = ("member.role_changed", "member.removed", "member.reinstated")
 RESOURCE = ("resource.added", "resource.archived")
 FLAG = ("flag.resolved", "flag.dismissed")
@@ -43,6 +46,7 @@ LABELS = {
     "community.updated": "changed the community settings",
     "community.theme_set": "changed the community's look",
     "community.identity_set": "changed the community's name or description",
+    "community.concerns_set": "changed who neighbors can go to about a coordinator",
     "member.role_changed": "changed a role",
     "member.removed": "removed a member",
     "member.reinstated": "reinstated a member",
@@ -67,8 +71,9 @@ LABELS = {
 }
 
 
-def scope(community) -> Q:
-    """Rows of the allow-listed actions that belong to `community`, as one Q for one query."""
+def scope(community, reader) -> Q:
+    """Rows of the allow-listed actions that belong to `community`, as one Q for one query. `reader` is
+    the coordinator looking at them."""
     from apps.communities.models import Member, Resource
     from apps.matches.models import Match
     from apps.moderation.models import Flag
@@ -84,7 +89,7 @@ def scope(community) -> Q:
         Q(action__in=COMMUNITY, resource_id=community.pk)
         | Q(action__in=MEMBER, resource_id__in=ids(Member.objects.filter(community=community)))
         | Q(action__in=RESOURCE, resource_id__in=ids(Resource.objects.filter(community=community)))
-        | Q(action__in=FLAG, resource_id__in=ids(Flag.objects.filter(community=community)))
+        | Q(action__in=FLAG, resource_id__in=ids(Flag.objects.readable_by(reader)))
         | Q(action__in=CONTENT, resource_id__in=ids(Need.objects.filter(community=community)))
         | Q(action__in=CONTENT, resource_id__in=ids(Offer.objects.filter(community=community)))
         | Q(action__in=CONTENT + PAGE, resource_id__in=ids(CommunityPage.objects.filter(community=community)))
@@ -94,8 +99,8 @@ def scope(community) -> Q:
     )
 
 
-def events(community):
-    return AuditLog.objects.filter(scope(community)).order_by("-timestamp", "-id")
+def events(community, reader):
+    return AuditLog.objects.filter(scope(community, reader)).order_by("-timestamp", "-id")
 
 
 def describe(rows, community):

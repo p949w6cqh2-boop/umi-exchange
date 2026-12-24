@@ -105,12 +105,12 @@ def pulse_events(community, cap=PULSE_CAP, viewer=None):
 
     from django.utils import timezone
 
-    from apps.moderation.services import blocked_member_ids
+    from apps.moderation.services import left_out_for
     from apps.needs.models import Need
     from apps.offers.models import Offer
 
     since = timezone.now() - timedelta(days=PULSE_WINDOW_DAYS)
-    blocked = blocked_member_ids(viewer) if viewer is not None else set()
+    blocked = left_out_for(viewer) if viewer is not None else set()
     events = []
     # A post its owner took down is off this page too, in all four lists. When two neighbors were matched
     # on it the row is kept ("closed" for an ask, "withdrawn" for an offer), for the two of them only.
@@ -220,7 +220,7 @@ def spotlight_need(member, cycle=0):
     dead-ends."""
     from django.db.models import Case, IntegerField, Value, When
 
-    from apps.moderation.services import blocked_member_ids
+    from apps.moderation.services import left_out_for
     from apps.needs.models import Need
 
     qs = (
@@ -229,7 +229,7 @@ def spotlight_need(member, cycle=0):
         # The Spotlight hands the ask an "I can help" button. Offering a blocked
         # neighbor's ask breaks the block twice over: it names them on the first
         # screen after login, and the button 404s when pressed.
-        .exclude(requester_id__in=blocked_member_ids(member))
+        .exclude(requester_id__in=left_out_for(member))
         .exclude(matches__status__in=OPEN_MATCH_STATUSES)
         .select_related("requester", "category")
         .annotate(

@@ -25,7 +25,13 @@ from apps.communities.models import Community, Member
 from apps.communities.nearby import beyond_radius
 from apps.communities.related import related_category_ids
 from apps.communities.validators import sanitize_text_field
-from apps.moderation.services import blocked_member_ids, flag_listed_words, is_blocked_between, review_note
+from apps.moderation.services import (
+    blocked_member_ids,
+    flag_listed_words,
+    has_blocked,
+    is_blocked_between,
+    review_note,
+)
 from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
 from apps.offers.models import Offer
@@ -89,19 +95,6 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         ):
             return _reject(request, slug, need_id, "An offer cannot be matched to its owner's own need.", 400)
 
-        # Block: two neighbors who've blocked each other are not matched. The
-        # proposer must not be blocked-with the need's requester, nor (when an
-        # offer is supplied) with the offer's owner, and a coordinator brokering
-        # a match cannot pair the two people in it when one blocked the other
-        # (2026-10 bug hunt, L4). Preventative, not a recall. The words never say
-        # "block": "this neighbor" told a blocked person they were blocked.
-        if (
-            is_blocked_between(member, need.requester)
-            or (offer is not None and is_blocked_between(member, offer.offerer))
-            or (offer is not None and is_blocked_between(need.requester, offer.offerer))
-        ):
-            return _reject(request, slug, need_id, "This match can't be made.", 409, back=None)
-
         # H-2: a member may only propose an OFFER THEY OWN — UNLESS they are a
         # coordinator/admin brokering the match on a member's behalf.
         # Subsidiarity: the coordinator *assists*, but the offerer keeps agency —
@@ -111,6 +104,29 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         # Offer-less direct-volunteer proposals (offer is None) stay allowed.
         if offer is not None and offer.offerer_id != member.id and not member.is_coordinator:
             return _reject(request, slug, need_id, "You can only propose an offer you own.", 400)
+
+        # Block: two neighbors who've blocked each other are not matched. The
+        # proposer must not be blocked-with the need's requester, nor (when an
+        # offer is supplied) with the offer's owner, and a coordinator brokering
+        # a match cannot pair the two people in it when one blocked the other
+        # (2026-10 bug hunt, L4). Preventative, not a recall.
+        #
+        # Whoever made the block is told it is why. The other person never is, so
+        # they get an answer somebody without a block gets too (2026-12-24): that
+        # the post is gone, or for a coordinator, who still sees it on the board,
+        # that the ask was taken a moment ago (last, below: whatever else is in
+        # the way is said first, as it would be without a block).
+        people = [need.requester] + ([offer.offerer] if offer is not None else [])
+        if any(has_blocked(member, person) for person in people):
+            return _reject(
+                request, slug, need_id, "You blocked a neighbor in this match, so you can't set it up.", 409, back=None
+            )
+        blocked = any(is_blocked_between(member, person) for person in people)
+        if blocked and not member.is_coordinator:
+            return _reject(request, slug, need_id, "This post is no longer available.", 404, back=None)
+        # The two being paired. When the offer is the coordinator's own, that is the line above.
+        if offer is not None and offer.offerer_id != member.id and is_blocked_between(need.requester, offer.offerer):
+            return _reject(request, slug, need_id, "This match can't be made.", 409, back=None)
 
         # A category that requires a tag (402): the helper (the offer's owner, or the volunteer
         # proposing with no offer) must hold it, verified. The NEED's category decides, so an offer
@@ -131,18 +147,22 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
             messages.error(request, "That offer is no longer available.")
             return redirect("need-detail", slug=slug, pk=need_id)
 
-        # Need must be open
-        if need.status != "open":
-            messages.error(request, "This need is not accepting matches.")
-            return redirect("need-detail", slug=slug, pk=need_id)
-
         # One unit: a proposal whose notification fails must not survive as a half-made match
         # that the member's retry then duplicates (2026-10 bug hunt: a long title did exactly that).
         with transaction.atomic():
+            # Need, then offer, the order every match write takes. Either may have been taken down
+            # since it was read above.
+            need = get_object_or_404(Need.objects.select_for_update(), pk=need.pk)
+            if offer is not None:
+                offer = get_object_or_404(Offer.objects.select_for_update(), pk=offer.pk)
+
+            # Need must be open
+            if need.status != "open":
+                messages.error(request, "This need is not accepting matches.")
+                return redirect("need-detail", slug=slug, pk=need_id)
+
             # A double tap or a retry made a second identical proposal and a second notice (2026-10
-            # bug hunt, L40). Under the need's lock, the order every match write takes, an
-            # identical live one is the answer instead.
-            Need.objects.select_for_update().get(pk=need.pk)
+            # bug hunt, L40). Under the need's lock an identical live one is the answer instead.
             # For someone offering their own help, any live one is: the asker already has their name,
             # and a second match would be a second notice about the same person.
             same = Q(offer=offer)
@@ -154,6 +174,9 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
             if existing is not None:
                 messages.info(request, "You've already proposed this one.")
                 return redirect("match-detail", slug=slug, pk=existing.pk)
+            if blocked:  # a coordinator: the words for an ask that was just taken, and never why
+                messages.error(request, "This need is not accepting matches.")
+                return redirect("need-detail", slug=slug, pk=need_id)
             match = Match.objects.create(
                 need=need, offer=offer, proposed_by=member, helper_contact_pref=helper_contact_pref
             )
@@ -214,9 +237,14 @@ class MatchAskView(LoginRequiredMixin, VerifiedRequiredMixin, View):
             return _reject(request, slug, need.id, "Only the person who posted this can ask.", 403)
         if offer.offerer_id == member.id or offer.offerer.user_id == request.user.id:
             return _reject(request, slug, need.id, "That offer is your own.", 400)
-        # The words never say "block": telling a blocked person they were blocked is its own harm.
-        if is_blocked_between(member, offer.offerer):
-            return _reject(request, slug, need.id, "This can't be sent.", 409)
+        # Only whoever made a block is told it is why. The other person reads what they would if the
+        # offer were gone: telling somebody they were blocked is its own harm. A coordinator still has
+        # it in front of them, so theirs comes last, below, as in a proposal.
+        if has_blocked(member, offer.offerer):
+            return _reject(request, slug, need.id, "You blocked this neighbor, so nothing was sent.", 409)
+        blocked = is_blocked_between(member, offer.offerer)
+        if blocked and not member.is_coordinator:
+            return _reject(request, slug, need.id, "This post is no longer available.", 404, back=None)
         # A page left open can go stale: answer the way a proposal does, back to the need with a
         # message, never a bare-text dead end (final review I1).
         if need.status != "open":
@@ -231,6 +259,9 @@ class MatchAskView(LoginRequiredMixin, VerifiedRequiredMixin, View):
         # nearest()), so neither does the ask (final review M1).
         if beyond_radius(offer.radius, need.requester.user.postal_code, offer.offerer.user.postal_code):
             return _reject(request, slug, need.id, "That offer doesn't fit this ask.", 400)
+        if blocked and not OfferAsk.objects.filter(need=need, offer=offer).exists():
+            messages.error(request, "That offer is no longer available.")
+            return redirect("need-detail", slug=slug, pk=need.pk)
 
         with transaction.atomic():
             _ask, created = OfferAsk.objects.get_or_create(need=need, offer=offer)
@@ -469,7 +500,15 @@ class MatchUpdateView(LoginRequiredMixin, View):
             if new_status == "accepted":
                 offering_member = match.offer.offerer if match.offer is not None else match.proposed_by
                 if is_blocked_between(need.requester, offering_member):
-                    return _reject(request, slug, pk, "This match can't go ahead.", 409, back="match-detail")
+                    # Whoever made it is told; the other person reads what they would if the post
+                    # were gone. A coordinator who isn't in the match is told neither.
+                    if not (is_requester or is_offerer):
+                        refusal = "This match can't go ahead."
+                    elif has_blocked(member, offering_member if is_requester else need.requester):
+                        refusal = "You blocked this neighbor, so this match can't go ahead."
+                    else:
+                        refusal = "This post is no longer available."
+                    return _reject(request, slug, pk, refusal, 409, back="match-detail")
                 # The required tag (402), checked again: one revoked since the proposal stops it here.
                 if not need.category.helper_allowed(offering_member):
                     return _reject(request, slug, pk, need.category.helper_refusal(), 403, back="match-detail")

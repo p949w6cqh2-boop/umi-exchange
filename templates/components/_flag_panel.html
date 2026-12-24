@@ -1,9 +1,12 @@
+{% load reports %}
 {% comment %}Report control for a need/offer/page. Include with:
-   target_type ("need"/"offer"/"page"), target_id, is_own (owner never flags
-   own post), optional noun (what the thing is called in copy; default
-   "post"). Quiet by design: a small disclosure, not a red siren — reporting
-   should feel safe and ordinary, not dramatic.{% endcomment %}
+   target_type ("need"/"offer"/"page"), target (the thing itself), is_own (owner
+   never flags own post), optional noun (what the thing is called in copy;
+   default "post"). Quiet by design: a small disclosure, not a red siren —
+   reporting should feel safe and ordinary, not dramatic.
+   With nobody to read it there is no form: it says so, and who to go to.{% endcomment %}
 {% if member and not is_own %}
+{% report_route community target_type target member as route %}
 <details class="mt-6 group">
   <summary class="inline-flex items-center gap-1.5 text-sm text-parish-ink/70 hover:text-parish-ink cursor-pointer focus-ring rounded-lg px-1 py-1 min-h-[44px] list-none">
     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -11,11 +14,12 @@
     </svg>
     Something wrong with this {{ noun|default:"post" }}?
   </summary>
+  {% if route.readers %}
   <form method="post" action="{% url 'moderation:flag' community.slug %}"
         class="mt-3 umi-card p-4 space-y-3 max-w-md">
     {% csrf_token %}
     <input type="hidden" name="target_type" value="{{ target_type }}">
-    <input type="hidden" name="target_id" value="{{ target_id }}">
+    <input type="hidden" name="target_id" value="{{ target.pk }}">
     {% include "components/_danger_line.html" %}
     <div>
       <label for="id_flag_reason" class="umi-label">What's the concern?</label>
@@ -31,9 +35,12 @@
       <textarea name="detail" rows="2" maxlength="500"
                 class="w-full border border-[var(--umi-border)] rounded-lg px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-[var(--umi-primary)]"
                 placeholder="Optional. What should the coordinator know?"></textarea>
-      <p class="text-xs text-parish-ink/70 mt-1">No names or private details needed. The coordinator can see the {{ noun|default:"post" }}. Only coordinators see your report.</p>
+      <p class="text-xs text-parish-ink/70 mt-1">No names or private details needed. The coordinator can see the {{ noun|default:"post" }}.{% if not route.note %} Only coordinators see your report.{% endif %}</p>
     </div>
     <button type="submit" class="btn-secondary text-sm !min-h-[42px]">Send to a coordinator</button>
   </form>
+  {% else %}
+  <div class="mt-3 umi-card p-4 space-y-3 max-w-md">{% include "components/_danger_line.html" %}</div>
+  {% endif %}
 </details>
 {% endif %}

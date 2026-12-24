@@ -32,7 +32,13 @@ from apps.accounts.verification import PENDING_JOIN_CODE_KEY, VerifiedRequiredMi
 from apps.audit.services import emit
 from apps.common.ids import parse_uuid, uuid_or_404
 from apps.communities.identity import SCENE_LABELS, SCENE_SLUGS, SCENE_SURFACES, parse_identity_post
-from apps.moderation.services import blocked_member_ids, flag_listed_words, leave_community, review_note
+from apps.moderation.services import (
+    blocked_member_ids,
+    coordinators_who_read,
+    flag_listed_words,
+    leave_community,
+    review_note,
+)
 from apps.needs.models import Need
 from apps.offers.models import Offer
 from apps.tags.badges import verified_badges_for
@@ -553,6 +559,7 @@ class CommunitySettingsView(LoginRequiredMixin, TemplateView):
         ctx["categories"] = self.community.categories.all()
         ctx["themes"] = THEMES
         ctx["is_admin"] = self.member.is_admin
+        ctx["nobody_else_reads"] = not coordinators_who_read(self.community, about=self.member).exists()
         ctx["role_choices"] = Member.ROLE_CHOICES
         ctx["current_theme"] = (self.community.settings or {}).get("theme", THEME_DEFAULT)
         ctx["current_preset"] = THEMES.get(ctx["current_theme"], THEMES[THEME_DEFAULT])
@@ -748,6 +755,37 @@ class CommunitySettingsView(LoginRequiredMixin, TemplateView):
             )
             messages.success(request, "Areas saved. New asks and offers use them now.")
             return redirect("community-settings", slug=self.community.slug)
+
+        if action == "set_concerns":
+            # Whom a neighbor can go to outside this site about a coordinator. An admin's to say: the
+            # coordinators it may be about don't choose who hears about them (founder's key 598).
+            back = redirect("community-settings", slug=self.community.slug)
+            if not self.member.is_admin:
+                messages.error(request, "Only an admin can change this.")
+                return back
+            words = " ".join(request.POST.get("concerns_contact", "").split())
+            if len(words) > 200:
+                messages.error(request, "Please keep it to 200 characters: a name, and how to reach them.")
+                return back
+            # settings is a shared JSON blob with several writers: read-modify-write under a row lock.
+            with transaction.atomic():
+                community = Community.objects.select_for_update().get(pk=self.community.pk)
+                settings = dict(community.settings or {})
+                settings.pop("concerns_contact", None)
+                if words:
+                    settings["concerns_contact"] = words
+                community.settings = settings
+                community.save(update_fields=["settings"])
+            # Whether there is one, never who: the log keeps no names.
+            emit(
+                "community.concerns_set",
+                self.community,
+                user=request.user,
+                request=request,
+                details={"set": bool(words)},
+            )
+            messages.success(request, "Saved." if words else "Saved. Nobody outside the site is named now.")
+            return back
 
         if action == "change_role":
             with transaction.atomic():

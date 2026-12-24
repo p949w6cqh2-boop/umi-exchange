@@ -242,6 +242,29 @@
     </div>
   </form>
 
+  {# Who else a neighbor can go to about a coordinator (founder's key 598). Admins only: the view checks too. #}
+  {% if is_admin %}
+  <form method="post" class="umi-card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="set_concerns">
+    <h2 class="text-lg text-parish-ink">A problem with a coordinator</h2>
+    <p class="text-sm text-parish-ink/70 mt-1">A report about a coordinator goes to the other coordinators here, never to the one it's about. You can also name someone outside this site.</p>
+    {% if nobody_else_reads %}
+    <p class="text-sm text-parish-ink mt-2">You are the only coordinator here, so nobody else on this site could read a report about you. Please name someone.</p>
+    {% endif %}
+
+    <div class="mt-4 space-y-5">
+      <div>
+        <label for="id_concerns_contact" class="umi-label">Who neighbors can go to</label>
+        <input type="text" id="id_concerns_contact" name="concerns_contact" value="{{ community.concerns_contact }}" maxlength="200"
+               class="umi-input" placeholder="Maria, at the front desk after noon">
+        <p class="text-xs text-parish-ink/70 mt-1">Their name, and how to reach them. Ask them first: every neighbor here can read this. Leave it blank to name nobody.</p>
+      </div>
+      <button type="submit" class="btn-primary">Save who to go to</button>
+    </div>
+  </form>
+  {% endif %}
+
   {# Members #}
   <div class="umi-card">
     <h2 class="font-serif text-lg font-semibold text-parish-ink">Members ({{ members.count }})</h2>

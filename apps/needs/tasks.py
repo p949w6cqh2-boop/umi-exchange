@@ -145,9 +145,11 @@ def shred_aged_need_pii():
     from django.db.models import Q
 
     from apps.holds.services import everything_held, held_needs_q
+    from apps.moderation.services import forget_closed_copies
 
     if everything_held():  # legal hold on everything (docs/specs/legal-hold.md)
         return "Legal hold in force on everything: no need was shredded"
+    forget_closed_copies()  # a deleted post's copy that a hold kept past its report, once the hold ends
     cutoff = timezone.now() - timedelta(days=NEED_PII_RETENTION_DAYS)
     aged = (
         Need.objects.filter(status__in=("fulfilled", "closed", "expired"), updated_at__lt=cutoff)
