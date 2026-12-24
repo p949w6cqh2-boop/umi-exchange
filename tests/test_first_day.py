@@ -407,6 +407,14 @@ def test_someone_who_left_can_still_be_reported_blocked_and_kept_out(pair):
     assert not helper.is_active, "the code let a removed neighbor back in"
 
 
+def test_the_report_box_goes_once_a_coordinator_has_removed_them(pair):
+    """Nothing is left to do about them, and the report would have ended on "not found"."""
+    community, asker, helper, need, offer, match = pair
+    page = _match_urls(community, match)[0]
+    _reported_and_removed(community, asker, helper)
+    assert "to a coordinator" not in _html(_client(asker.user).get(page))
+
+
 def test_a_stranger_who_left_cannot_be_reported_by_someone_they_never_met(pair):
     community, asker, helper, need, offer, match = pair
     bystander = MemberFactory(community=community)
@@ -536,6 +544,20 @@ def test_one_person_makes_one_offer_of_help_on_an_ask(pair):
         reverse("match-propose", args=[community.slug]), {"need_id": str(need.pk), "offer_id": str(offer.pk)}
     )
     assert again.url == _match_urls(community, match)[0]
+    assert type(match).objects.filter(need=need).count() == 1
+
+
+def test_the_other_order_makes_one_offer_of_help_too(pair):
+    """Proposed with an offer first. The page kept the button up, and pressing "Offer to help" by
+    another road told the asker about the same person twice."""
+    community, asker, helper, need, offer, match = pair
+    client = _client(helper.user)
+    page = _html(client.get(reverse("need-detail", args=[community.slug, need.pk])))
+    assert "See where it stands" in page and "Propose Match" not in page
+    second = OfferFactory(community=community, offerer=helper, category=need.category)
+    for body in ({"need_id": str(need.pk)}, {"need_id": str(need.pk), "offer_id": str(second.pk)}):
+        again = client.post(reverse("match-propose", args=[community.slug]), body)
+        assert again.url == _match_urls(community, match)[0]
     assert type(match).objects.filter(need=need).count() == 1
 
 

@@ -230,14 +230,15 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
             matches = matches.exclude(proposed_by_id__in=blocked).exclude(offer__offerer_id__in=blocked)
         ctx["matches"] = matches
         # Someone with no offer that fits can still offer to help, and says how the asker may reach
-        # them. Once they have, the page says so instead of asking again.
+        # them. Once they have, that way or with an offer of theirs, the page says so instead of
+        # asking again. A coordinator who paired someone else has not offered their own help.
         ctx["my_help"] = next(
             (
                 m
                 for m in matches
                 if member
-                and m.offer_id is None
                 and m.proposed_by_id == member.pk
+                and (m.offer_id is None or m.offer.offerer_id == member.pk)
                 and m.status in ("proposed", "accepted")
             ),
             None,
