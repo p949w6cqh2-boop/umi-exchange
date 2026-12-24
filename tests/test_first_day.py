@@ -149,6 +149,17 @@ def test_the_paper_carries_the_name_with_the_code():
     assert "You need your username and the code" in _words(page)
 
 
+def test_the_code_is_never_split_across_two_lines():
+    """At the old size a phone put "JN7U-MTM9-" on one line and "X3PF" under it, on the one page people
+    copy by hand (2026-12-23)."""
+    page = Client().post(
+        reverse("register"), register_payload(username="martha", email="", password=PASSWORD, password_confirm=PASSWORD)
+    )
+    code = re.search(r'<dd class="([^"]*)" aria-label="Recovery code', _html(page))
+    assert "whitespace-nowrap" in code.group(1)
+    assert "text-4xl" not in code.group(1), "too wide for a phone in one piece"
+
+
 def test_a_sheet_made_for_a_neighbor_carries_the_neighbor_s_name():
     """The person signed in there is the coordinator."""
     community = CommunityFactory()

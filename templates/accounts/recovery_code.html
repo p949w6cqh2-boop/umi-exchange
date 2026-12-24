@@ -33,7 +33,8 @@
       </div>
       <div>
         <dt class="text-base text-parish-ink/70">Your code</dt>
-        <dd class="font-mono font-semibold tracking-[0.2em] text-parish-ink text-4xl sm:text-5xl select-all" aria-label="Recovery code {{ code }}">{{ code }}</dd>
+        {# One line on any phone: people copy it by hand, and a code in two pieces looks like two codes. #}
+        <dd class="font-mono font-semibold tracking-wide whitespace-nowrap text-parish-ink text-3xl sm:text-5xl select-all" aria-label="Recovery code {{ code }}">{{ code }}</dd>
       </div>
     </dl>
 
