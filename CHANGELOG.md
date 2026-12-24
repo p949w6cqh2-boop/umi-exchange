@@ -14,8 +14,9 @@
   took down opens only for the neighbor it connected them with, and for coordinators. When you block
   someone you were matched with, that match's page tells you, and only you, what the block did. "Reach
   out kindly" shows only when there is a phone or an email to do it with. The page for writing up a
-  visit names people only when there is a case to write about. And the record of a vouch no longer
-  keeps anyone's name.
+  visit names people only when there is a case to write about, and the quick check while you type on a
+  case's page answers about typed words and nothing else. And the record of a vouch no longer keeps
+  anyone's name.
 - **Posting an ask lands you on a real page.** With a confirmed email, you could end up on a page of
   loose cards with no menu, and nothing to say it had worked. Now the board opens in full with "Your
   need has been posted!" at the top. What you typed still stays on the screen if your signal drops.
