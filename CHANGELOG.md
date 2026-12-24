@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **Posting an ask lands you on a real page.** With a confirmed email, you could end up on a page of
+  loose cards with no menu, and nothing to say it had worked. Now the board opens in full with "Your
+  need has been posted!" at the top. What you typed still stays on the screen if your signal drops.
 - **Nobody is left waiting for news we can't send.** When someone offers to help a neighbor and no
   email from us reaches that neighbor, coordinators now see them at the top of the dashboard, longest
   wait first. A coordinator can tell them in private and tap "I told them", so that two people don't
