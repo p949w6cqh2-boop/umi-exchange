@@ -2,7 +2,14 @@ from django.urls import path
 
 from apps.audit.views import CoordinatorActivityView
 from apps.dashboard.views import DashboardExportView, DashboardView
-from apps.matches.views import MatchAskView, MatchDetailView, MatchProposeView, MatchToldView, MatchUpdateView
+from apps.matches.views import (
+    MatchAskView,
+    MatchDetailView,
+    MatchProposeView,
+    MatchShareView,
+    MatchToldView,
+    MatchUpdateView,
+)
 from apps.needs.views import NeedCreateView, NeedDeleteView, NeedDetailView
 from apps.offers.views import OfferCreateView, OfferDeleteView, OfferDetailView
 
@@ -38,4 +45,5 @@ urlpatterns = [
     path("<slug:slug>/matches/<uuid:pk>/", MatchDetailView.as_view(), name="match-detail"),
     path("<slug:slug>/matches/<uuid:pk>/update/", MatchUpdateView.as_view(), name="match-update"),
     path("<slug:slug>/matches/<uuid:pk>/told/", MatchToldView.as_view(), name="match-told"),
+    path("<slug:slug>/matches/<uuid:pk>/share/", MatchShareView.as_view(), name="match-share"),
 ]

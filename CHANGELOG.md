@@ -5,6 +5,12 @@
 
 ## Unreleased
 
+- **Matched, but you only have each other's name? Now you can share a number right there.** An ask or an
+  offer says how to reach you before you know who will answer. So two neighbors who both picked "Through
+  a coordinator" could say yes and have no way to call. Now the match page lets you share your phone
+  number or your email with that one neighbor, for that match. You see what you're sharing before it
+  goes. Coordinators see that you shared something, never what. You can stop whenever you like, though
+  your neighbor may have written it down.
 - **The join page says whose account is open.** On a phone or tablet a neighbor was just using, someone new
   could type their own name, press Join, and carry on in that neighbor's account without knowing it. Now
   the page names the account, with "Not you? Sign out" beside it, and signing out there brings you back to

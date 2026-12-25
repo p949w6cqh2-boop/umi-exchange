@@ -157,7 +157,7 @@ def _reads(member, match):
 SHARED = "Contact details are open below, shared between the two of you"
 ONLY_YOUR_NAME = "sees only your name, so they can't call or write to you here."
 NEITHER = "Neither of you can see how to reach the other yet"
-IF_YOU_SHARED = "If you shared yours"
+YOU_SHARED = "You shared yours, so"
 
 
 def test_an_asker_who_shared_nothing_reads_that_they_can_reach_out_first(world):
@@ -178,8 +178,8 @@ def test_a_helper_who_shared_nothing_reads_that_someone_may_be_waiting(world):
 def test_the_other_person_is_never_told_that_someone_could_have_shared(world):
     match = _connected(world, "in_app", "any")
     ben = _reads(world.ben, match)
-    assert "No phone or email is shared here. A coordinator can pass a message along." in ben
-    assert f"{IF_YOU_SHARED}, Ada may reach out to you." in ben
+    assert "There's no phone or email for Ada here. A coordinator can pass a message along." in ben
+    assert f"{YOU_SHARED} Ada may reach out to you." in ben
     assert ONLY_YOUR_NAME not in ben and NEITHER not in ben
 
 
@@ -196,7 +196,7 @@ def test_when_neither_shared_nobody_is_told_to_wait_for_a_call(world):
     for member in (world.ada, world.ben):
         words = _reads(member, match)
         assert f"{NEITHER}. A coordinator can pass a message along. If you hear nothing in a few days" in words
-        assert IF_YOU_SHARED not in words
+        assert YOU_SHARED not in words
     alone = _connected(world, "in_app", "in_app", helper=world.cora)
     assert f"{NEITHER}, and nobody else here can pass a message along." in _reads(world.ada, alone)
 
@@ -205,7 +205,7 @@ def test_once_it_is_done_nobody_is_told_about_not_yet(world):
     match = _connected(world, "in_app", "in_app")
     match.transition_to("fulfilled")
     done = _reads(world.ada, match)
-    assert NEITHER not in done and "No phone or email is shared here." in done
+    assert NEITHER not in done and "There's no phone or email for Ben here." in done
 
 
 def test_details_that_wait_for_a_vouch_are_said_to_wait(world):

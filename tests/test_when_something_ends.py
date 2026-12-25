@@ -883,7 +883,7 @@ def test_a_coordinator_whose_details_wait_for_a_vouch_is_told_what_releases_them
     page = _words(_client(world.ben).get(where))
     assert "A coordinator can put you in touch" not in page
     assert "A neighbor's details reach a helper once this community has vouched for them in person." in page
-    assert f"If you shared yours, Ada may reach out to you. {WAY_OUT}" in page
+    assert f"You shared yours, so Ada may reach out to you. {WAY_OUT}" in page
 
 
 def test_the_way_out_is_only_for_a_name_alone_while_the_match_is_open(world):
@@ -898,7 +898,7 @@ def test_the_way_out_is_only_for_a_name_alone_while_the_match_is_open(world):
     assert "If you hear nothing" in _words(_client(world.ben).get(where))
     match.transition_to("fulfilled")
     done = _words(_client(world.ben).get(where))
-    assert "No phone or email is shared here. A coordinator can pass a message along." in done
+    assert "There's no phone or email for Ada here. A coordinator can pass a message along." in done
     assert "If you hear nothing" not in done
     # A coordinator looks on at both people, and reads what they always did.
     over = _words(_client(world.cora).get(where))

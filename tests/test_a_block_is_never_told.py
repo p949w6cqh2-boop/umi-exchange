@@ -195,7 +195,7 @@ def test_their_page_reads_as_it_does_for_a_neighbor_who_shares_no_phone_or_email
     seen = AuditLog.objects.filter(action__endswith="contact_disclosed").count()
     _block(w, w.mabel, w.cora)
     assert _page(w.cora, name, w, post) == shares_nothing
-    assert "Mabel" in shares_nothing and "No phone or email is shared here." in shares_nothing
+    assert "There's no phone or email for Mabel here." in shares_nothing
     assert AuditLog.objects.filter(action__endswith="contact_disclosed").count() == seen, "nothing was handed over"
 
 
