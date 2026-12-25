@@ -3,7 +3,10 @@
 Someone signed out who opens a join link, the flyer's QR included, is sent to the sign-in page. It
 opened on "Welcome back": nothing said the code had been read, and "Create an account" was one small
 line at the bottom. When the way back holds a join code, that page now says so and puts the account
-first. It never says whose code it is or whether it is right, so every code reads the same there."""
+first. It never says whose code it is or whether it is right, so every code reads the same there.
+
+The button on a community's own public page went to that sign-in page too. It starts with an account
+now, with a way to sign in beside it."""
 
 import re
 import time
@@ -15,7 +18,8 @@ from django.utils.html import strip_tags
 
 from apps.accounts.idle import SESSION_KEY as IDLE_SESSION_KEY
 from apps.accounts.verification import PENDING_JOIN_CODE_KEY
-from tests.conftest import CommunityFactory, UserFactory
+from apps.pages.models import CommunityPage
+from tests.conftest import CommunityFactory, MemberFactory, UserFactory, register_payload
 
 pytestmark = pytest.mark.django_db
 
@@ -145,3 +149,97 @@ def test_sign_up_says_what_comes_after_for_someone_with_a_code(client):
     signed_in = _sign_in(client, reverse("community-join"), 3, username=user.username)
     assert signed_in["Location"] == reverse("community-join")
     assert client.get(reverse("community-join")).context["form"].initial["join_code"] == CODE
+
+
+# ── the button on a community's own public page ───────────────────────────
+
+BOTH_PAGES = pytest.mark.parametrize("which", [0, 1], ids=["the list of pages", "one page"])
+
+
+@pytest.fixture
+def addresses():
+    """A community with one page left open for anyone to read: where the list is, and the page."""
+    community = CommunityFactory(visibility="public")
+    writer = MemberFactory(community=community, role="admin")
+    page = CommunityPage.objects.create(
+        community=community,
+        title="Our story",
+        slug="our-story",
+        content_md="Hello.",
+        created_by=writer,
+        show_on_landing=True,
+    )
+    page.publish(by=writer)
+    return [reverse("pages:index", args=[community.slug]), reverse("pages:view", args=[community.slug, page.slug])]
+
+
+def _door(response):
+    """The card under a public page: where its button goes, and where its sign-in line goes."""
+    card = response.content.decode().split("Part of ", 1)[1].split("</div>", 1)[0]
+    button = re.search(r'<a href="([^"]*)" class="btn-primary[^"]*">Join with your code</a>', card)
+    sign_in = re.search(r'Been here before\? <a href="([^"]*)"[^>]*>Sign in</a>', card)
+    return unescape(button[1]), sign_in and unescape(sign_in[1])
+
+
+@BOTH_PAGES
+def test_the_button_starts_a_newcomer_on_an_account(client, addresses, which):
+    button, _ = _door(client.get(addresses[which]))
+    assert button == f"{reverse('register')}?next={reverse('community-join')}"
+    page = client.get(button)
+    assert "Create an account" in _words(page) and "After this, you join with your invite code." in _words(page)
+    # Someone who has an account already signs in from there and lands on the join page.
+    assert f'href="{reverse("login")}?next={reverse("community-join")}"' in page.content.decode()
+
+
+def _sign_up(client, address, n, **fields):
+    return client.post(address, register_payload(**fields), REMOTE_ADDR=f"10.92.0.{n}")
+
+
+def test_the_sign_up_page_keeps_saying_so_when_the_form_comes_back(client):
+    page = _sign_up(client, f"{reverse('register')}?next={reverse('community-join')}", 1, username="")
+    assert page.status_code == 200 and page.context["form"].errors
+    assert "After this, you join with your invite code." in _words(page)
+
+
+def test_an_account_made_from_the_button_goes_on_to_the_join_page(client, addresses):
+    button, _ = _door(client.get(addresses[0]))
+    strong = "Quiet-Harbor-Lantern-42"
+    made = _sign_up(
+        client, button, 2, username="newneighbor", email="new@example.org", password=strong, password_confirm=strong
+    )
+    assert "_auth_user_id" in client.session
+    assert made.status_code == 302 and made["Location"] == reverse("community-join")
+
+
+@pytest.mark.parametrize("way_back", ["", "/", "/join", "/c/some-parish/", "https://elsewhere.example/join/"])
+def test_only_the_join_page_counts_as_having_a_code(client, way_back):
+    words = _words(client.get(reverse("register"), {"next": way_back}))
+    assert "Joining a community takes an invite code from someone in it." in words
+    assert "After this, you join with your invite code." not in words
+
+
+@BOTH_PAGES
+def test_someone_who_has_been_here_signs_in_beside_it_and_comes_back(client, addresses, which):
+    here = addresses[which]
+    _, sign_in = _door(client.get(here))
+    assert sign_in == f"{reverse('login')}?next={here}"
+    assert "Welcome back" in _words(client.get(sign_in))
+    member = MemberFactory(community=CommunityPage.objects.get().community)
+    assert _sign_in(client, here, 4 + which, username=member.user.username)["Location"] == here
+    assert "Join with your code" not in client.get(here).content.decode()
+
+
+def test_a_member_signed_out_who_opens_their_board_is_not_sent_to_a_second_account(client, addresses):
+    """Signed out by a quiet hour, a member's own board opens on the list of public pages. The button
+    there makes an account, so the way back in has to stand beside it."""
+    page = client.get(f"/c/{CommunityPage.objects.get().community.slug}/", follow=True)
+    assert page.redirect_chain[-1][0] == addresses[0]
+    assert _door(page)[1] == f"{reverse('login')}?next={addresses[0]}"
+
+
+@BOTH_PAGES
+def test_signed_in_the_button_goes_straight_to_the_join_page(client, addresses, which):
+    client.force_login(UserFactory())
+    button, sign_in = _door(client.get(addresses[which]))
+    assert button == reverse("community-join") and sign_in is None
+    assert client.get(button).status_code == 200

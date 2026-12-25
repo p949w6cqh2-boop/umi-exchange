@@ -83,7 +83,10 @@ class RegisterView(CreateView):
         ctx = super().get_context_data(**kwargs)
         # Signed render-time stamp for the bot timing check (verification.py).
         ctx["hp_ts"] = honeypot_timestamp()
-        ctx["has_invite_code"] = PENDING_JOIN_CODE_KEY in self.request.session
+        # Someone with a code to use next: a join link left it in the session, or they pressed "Join
+        # with your code" on a community's public page. Only words change here, never where they go.
+        on_the_way = self.request.GET.get("next") == reverse("community-join")
+        ctx["has_invite_code"] = on_the_way or PENDING_JOIN_CODE_KEY in self.request.session
         return ctx
 
     def post(self, request, *args, **kwargs):
