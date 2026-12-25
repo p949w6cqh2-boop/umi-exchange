@@ -14,7 +14,7 @@
         {% if party.email %}<p class="text-sm text-parish-ink/70 mt-1">Email: {{ party.email }}</p>{% endif %}
         {% if party.phone %}<p class="text-sm text-parish-ink/70 mt-1">Phone: {{ party.phone }}</p>{% endif %}
         {% if party.left %}<p class="text-sm text-parish-ink/70 mt-1">Has left this community, so their contact details aren't shared any more.</p>
-        {% elif not party.email and not party.phone %}<p class="text-sm text-parish-ink/70 mt-1">Shares no phone or email here. A coordinator can pass a message along.</p>{% endif %}
+        {% elif not party.email and not party.phone %}<p class="text-sm text-parish-ink/70 mt-1">{% if party.shared_with %}Chose to share a way to be reached with {{ party.shared_with }} alone, so it isn't shown here.{% else %}Shares no phone or email here. A coordinator can pass a message along.{% endif %}</p>{% endif %}
       {% endfor %}
     {% else %}
       <p class="text-base text-parish-ink font-medium">{{ contact_info.display_name }}</p>
@@ -25,13 +25,13 @@
       {% elif contact_info.vouch_pending %}
       <p class="text-sm text-parish-ink/70 mt-1">{% if not nobody_to_carry %}A coordinator can put you in touch. {% endif %}A neighbor's details reach a helper once this community has vouched for them in person.</p>
       {% elif not contact_info.email and not contact_info.phone %}
-      <p class="text-sm text-parish-ink/70 mt-1">{% if match.status == "accepted" and promise and promise.mine != "details" %}Neither of you can see how to reach the other yet{% else %}No phone or email is shared here{% endif %}{% if nobody_to_carry %}, and nobody else here can pass a message along.{% else %}. A coordinator can pass a message along.{% endif %}</p>
+      <p class="text-sm text-parish-ink/70 mt-1">{% if match.status == "accepted" and promise and promise.mine != "details" %}Neither of you can see how to reach the other yet{% else %}There's no phone or email for {{ contact_info.display_name }} here{% endif %}{% if nobody_to_carry %}, and nobody else here can pass a message along.{% else %}. A coordinator can pass a message along.{% endif %}</p>
       {% endif %}
       {% comment %}A way out, so nobody waits for good on a message that never comes. The words depend on what the
          reader shares themselves, and never on why the other person's details aren't here: a page that said more
          would tell on a block.{% endcomment %}
       {% if is_participant and match.status == "accepted" and not contact_info.left and not contact_info.email and not contact_info.phone %}
-      <p class="text-sm text-parish-ink/70 mt-1">{% if promise.mine == "details" %}If you shared yours, {{ other_party.display_name }} may reach out to you. {% endif %}If you hear nothing in a few days, you can cancel this match below, and the ask goes back on the board.</p>
+      <p class="text-sm text-parish-ink/70 mt-1">{% if promise.mine == "details" %}You shared yours, so {{ other_party.display_name }} may reach out to you. {% endif %}If you hear nothing in a few days, you can cancel this match below, and the ask goes back on the board.</p>
       {% endif %}
     {% endif %}
     {# Only beside something to reach out with. With a name alone, a coordinator is the way. #}

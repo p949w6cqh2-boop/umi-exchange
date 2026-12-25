@@ -19,7 +19,7 @@
 | §6 | Match state machine terminal enforcement | `apps/matches/models.py::transition_to` | `tests/test_matches.py` |
 | §6.3 | Signed re-sync GET | `apps/federation/client.py:163` | `apps/federation/tests/test_outbox.py` |
 | §7 | Blind self-match token (federation) | `apps/federation` proposal token | `apps/federation/tests/` |
-| §8.2 | Contact revealed only post-accept, to participants+coordinators, audited | `apps/matches/views.py`; `apps/audit/services.py::emit` | `tests/test_matches.py`, `tests/test_views.py` |
+| §8.2 | Contact revealed only post-accept, to participants+coordinators, audited | `apps/matches/models.py::get_contact_info_for`; `apps/matches/sharing.py` (shared on the match itself); `apps/matches/views.py`; `apps/audit/services.py::emit` | `tests/test_matches.py`, `tests/test_views.py`, `tests/test_share_on_a_match.py` |
 | §8.3 | Append-only audit (app + DB REVOKE); salted-SHA-256 IP; trusted X-Real-IP | `apps/audit/models.py`; `apps/audit/migrations/0002_append_only.py`; `apps/audit/services.py` | `tests/test_audit*.py` |
 | §8.6 | Self-match prevention on Member AND User | `apps/matches/views.py:52-61` | `tests/test_matches.py` |
 | §8.7 | Accept locks contended rows; 409 on loser | `apps/matches/views.py` (`select_for_update(of=("self",))`) | `tests/test_matches.py` (concurrency) |

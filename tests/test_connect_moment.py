@@ -79,4 +79,4 @@ def test_contact_with_email_shows_the_email_not_the_fallback(accepted_match):
     resp = _login(helper).get(reverse("match-detail", kwargs={"slug": community.slug, "pk": match.pk}))
     body = resp.content.decode()
     assert "maria@example.org" in body and "Reach out kindly" in body
-    assert "No phone or email is shared here" not in body
+    assert "There's no phone or email for" not in body

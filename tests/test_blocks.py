@@ -212,7 +212,7 @@ class TestNothingNewAfterABlock:
         community, a, b, _cora, _match = connected
         Block.objects.create(community=community, blocker=a, blocked=b)
         page = self._page(b)
-        assert "No phone or email is shared here. A coordinator can pass a message along." in page
+        assert f"There's no phone or email for {a.display_name} here. A coordinator can pass a message along." in page
         words = re.sub(r"<[^>]+>", " ", re.search(r"<main.*?</main>", page, re.S).group(0))
         assert "blocked" not in words.lower()
 
