@@ -53,6 +53,8 @@ from .verification import (
     PENDING_JOIN_CODE_KEY,
     email_state,
     honeypot_timestamp,
+    join_code_in,
+    keep_join_code,
     mail_quietly,
     read_add_email_token,
     read_email_token_claims,
@@ -81,6 +83,7 @@ class RegisterView(CreateView):
         ctx = super().get_context_data(**kwargs)
         # Signed render-time stamp for the bot timing check (verification.py).
         ctx["hp_ts"] = honeypot_timestamp()
+        ctx["has_invite_code"] = PENDING_JOIN_CODE_KEY in self.request.session
         return ctx
 
     def post(self, request, *args, **kwargs):
@@ -119,6 +122,19 @@ class RegisterView(CreateView):
 class UMILoginView(DjangoLoginView):
     form_class = LoginForm
     template_name = "accounts/login.html"
+    invited = False
+
+    def get(self, request, *args, **kwargs):
+        # Every signed-out road to a join link ends here, the printed flyer's QR included, and most
+        # people holding one have no account yet: the page puts making one first. Kept here as well
+        # as on the join page, because an idle sign-out answers before the join page runs. The way
+        # back has to hold the code itself: the confirmation link comes here without one, for
+        # someone who has just made an account. A failed sign-in (a POST) shows the plain page.
+        self.invited = keep_join_code(request, join_code_in(self.get_redirect_url()))
+        return super().get(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(**kwargs) | {"invited": self.invited}
 
     def form_valid(self, form):
         """Password verified. For a user with a confirmed OTP device, that is
