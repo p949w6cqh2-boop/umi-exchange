@@ -21,6 +21,9 @@ from django.contrib.auth import logout
 from django.contrib.auth.views import redirect_to_login
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
+from django.urls import reverse
+
+from .verification import join_code_in
 
 SESSION_KEY = "idle_last_seen"
 BACKGROUND_HEADER = "X-Umi-Background"
@@ -45,11 +48,12 @@ class IdleTimeoutMiddleware:
 def _sign_out(request, limit):
     logout(request)
     minutes = max(1, limit // 60)
-    messages.info(
-        request,
-        f"You were signed out after {minutes} minute{'' if minutes == 1 else 's'} without activity, "
-        "to keep your account safe. Sign in to pick up where you left off.",
-    )
+    out = f"signed out after {minutes} minute{'' if minutes == 1 else 's'} without activity"
+    if join_code_in(request.get_full_path()):
+        # Most likely somebody new, on a device a neighbor left signed in: they have nothing to pick up.
+        messages.info(request, f"Whoever was signed in here was {out}.")
+    else:
+        messages.info(request, f"You were {out}, to keep your account safe. Sign in to pick up where you left off.")
     if getattr(request, "htmx", False):
         # A fragment request: reload the whole page, which then lands on sign-in.
         response = HttpResponse(status=204)
@@ -58,7 +62,8 @@ def _sign_out(request, limit):
     if request.content_type == "application/json" or "application/json" in request.headers.get("Accept", ""):
         # The offline casework sync reads this answer and keeps its queue (visit_offline.js).
         return JsonResponse({"reauth": True}, status=403)
-    if request.method != "GET":
-        # A form cannot be re-sent after signing in, so do not send them back to its URL.
+    if request.method != "GET" or request.path == reverse("landing"):
+        # A form cannot be re-sent after signing in, so do not send them back to its URL. Nor to the
+        # front page: signing in leads to their own home page by itself.
         return redirect(settings.LOGIN_URL)
     return redirect_to_login(request.get_full_path())

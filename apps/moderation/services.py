@@ -191,8 +191,8 @@ def left_out_for(member):
     return blocked_member_ids(member)
 
 
-def _cancel_in_flight_matches(member):
-    """Cancel every proposed or accepted match `member` is a party to, and return them.
+def _cancel(matches, statuses):
+    """Cancel each of these that is still in one of `statuses`, and return the ones it cancelled.
 
     Cancelling from accepted re-opens the counterpart's need or offer (Match.transition_to).
     Each match is locked Need first, the order MatchUpdateView and the hourly sweep take, and
@@ -201,34 +201,68 @@ def _cancel_in_flight_matches(member):
     the nullable offer in as an outer join, and Postgres refuses FOR UPDATE on its nullable
     side.) Call it inside a transaction.
     """
-    from apps.federation import mirror, outbox
-    from apps.federation.models import FederatedMatch
+    from apps.federation import outbox
     from apps.matches.models import Match
     from apps.needs.models import Need
 
-    in_flight = list(
-        Match.objects.filter(status__in=("proposed", "accepted"))
-        .filter(Q(need__requester=member) | Q(offer__offerer=member) | Q(proposed_by=member))
-        .order_by("pk")
-        .values_list("pk", "need_id")
-    )
+    in_flight = list(matches.filter(status__in=statuses).order_by("pk").values_list("pk", "need_id"))
     cancelled = []
     for pk, need_id in in_flight:
         Need.objects.select_for_update().get(pk=need_id)
         match = Match.objects.select_for_update(of=("self",)).select_related("need", "offer").get(pk=pk)
-        if match.status not in ("proposed", "accepted"):
+        if match.status not in statuses:
             continue
         match.transition_to("cancelled")
         # A federated match tells its peer and arms the contact-retention shred; a no-op for a
         # local match or with federation off (2026-10 bug hunt #17).
         outbox.queue_match_event(match, "cancelled")
         cancelled.append(match)
+    return cancelled
+
+
+def _cancel_in_flight_matches(member):
+    """Cancel every proposed or accepted match `member` is a party to, and return them. Inside a transaction."""
+    from apps.federation import mirror, outbox
+    from apps.federation.models import FederatedMatch
+    from apps.matches.models import Match
+
+    theirs = Q(need__requester=member) | Q(offer__offerer=member) | Q(proposed_by=member)
+    cancelled = _cancel(Match.objects.filter(theirs), ("proposed", "accepted"))
     # Where they are the helper on another instance's ask, ask that authority to cancel.
     for fmatch in FederatedMatch.objects.filter(role="mirror", offer__offerer=member).exclude(
         mirror_status__in=mirror.MIRROR_TERMINAL
     ):
         outbox.queue_cancel_request(fmatch)
     return cancelled
+
+
+def block_neighbor(member, other, *, reason="", request=None):
+    """`member` blocks `other`, and says no to whatever was still waiting between the two (key 600).
+
+    A waiting offer used to stand: a yes to it was refused, so nobody was coming, and every page still counted
+    the ask as answered. Leaving it out wherever asks are counted would tell on the block. So it ends, and the
+    other person gets the notice a Decline sends, word for word; the log gets a Decline's row. What both had
+    said yes to is left for either of them to cancel. Returns the matches it ended.
+    """
+    from apps.audit.models import AuditLog
+    from apps.matches.endings import tell_it_ended
+    from apps.matches.models import Match
+    from apps.matches.waiting import with_helper
+
+    from .models import Block
+
+    with transaction.atomic():
+        Block.objects.get_or_create(
+            community=member.community, blocker=member, blocked=other, defaults={"reason": reason}
+        )
+        between = Q(need__requester=member, helper_id=other.pk) | Q(need__requester=other, helper_id=member.pk)
+        ended = _cancel(with_helper(Match.objects.all()).filter(between), ("proposed",))
+    # Audited; the blocked person is deliberately not told about the block.
+    emit("member.blocked", other, user=member.user, request=request, details={})
+    for match in ended:
+        AuditLog.log(member.user, "update", "match", match.id, details={"status": "cancelled"}, request=request)
+        tell_it_ended(match, other)
+    return ended
 
 
 def _release_case_ties(member, *, reason, user, request):
@@ -252,9 +286,8 @@ def leave_community(member, *, request=None):
     audited counts. Raises LastAdminError, changing nothing, for the community's last admin.
     """
     from apps.communities.models import LastAdminError, Member, lock_admin_seats
-    from apps.matches.endings import tell_it_closed_early
+    from apps.matches.endings import tell_it_ended
     from apps.needs.models import Need
-    from apps.notifications.adapter import NotificationAdapter
     from apps.offers.models import Offer
 
     now = timezone.now()
@@ -283,20 +316,9 @@ def leave_community(member, *, request=None):
 
     counts = {"matches_cancelled": len(cancelled), "needs_hidden": needs_hidden, "offers_hidden": offers_hidden}
     emit("member.left", member, user=member.user, request=request, details={"role": member.role, **counts})
-    slug = member.community.slug
     for match in cancelled:
         for other in {match.need.requester, match.helper_member} - {member}:
-            title = f"Match on '{match.need.title}' was cancelled"
-            if match.accepted_at is None:
-                tell_it_closed_early(match, other, title, "This one won't go ahead.")
-                continue
-            NotificationAdapter.send(
-                other.user,
-                "match_cancelled",
-                title,
-                "Open the match to see where things stand.",
-                link=f"/c/{slug}/matches/{match.id}/",
-            )
+            tell_it_ended(match, other)
     return counts
 
 
@@ -312,8 +334,8 @@ def remove_member(member, *, by, request=None):
     Someone who has already left can be removed too: it stops the code letting them back in.
     """
     from apps.communities.models import Member
+    from apps.matches.endings import tell_it_ended
     from apps.needs.models import Need
-    from apps.notifications.adapter import NotificationAdapter
     from apps.offers.models import Offer
 
     with transaction.atomic():
@@ -348,21 +370,8 @@ def remove_member(member, *, by, request=None):
         },
     )
     for match in cancelled:
-        asker = match.need.requester
-        for other in {asker, match.helper_member} - {member, None}:
-            if other != asker:
-                body = "This match has ended, so there is nothing more to do. Thank you for being ready to help."
-            elif Need.objects.filter(pk=match.need_id, status="open", moderation_hidden=False).exists():
-                body = "Your neighbor can't help with this one after all. Your ask is still on the board."
-            else:
-                body = "Your neighbor can't help with this one after all. Ask a coordinator what comes next."
-            NotificationAdapter.send(
-                other.user,
-                "match_cancelled",
-                f"Match on '{match.need.title}' has ended",
-                body,
-                link=f"/c/{member.community.slug}/matches/{match.id}/",
-            )
+        for other in {match.need.requester, match.helper_member} - {member}:
+            tell_it_ended(match, other)
     return {"matches_cancelled": len(cancelled), "needs_hidden": needs_hidden, "offers_hidden": offers_hidden}
 
 

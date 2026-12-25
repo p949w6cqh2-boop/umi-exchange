@@ -1,10 +1,12 @@
-"""What each person is told when a match closes before both of them had said yes (key 608).
+"""What each person is told when a match closes.
 
-The notice used to say "Open the match to see where things stand". An ask nobody was connected through can be
-deleted, and its matches go with it, so that link opened nothing. The notice says it all instead, and its link
-goes somewhere that will still be there: the asker's own ask, or the board.
+Before both of them had said yes (key 608): the notice used to say "Open the match to see where things stand".
+An ask nobody was connected through can be deleted, and its matches go with it, so that link opened nothing. The
+notice says it all instead, and its link goes somewhere that will still be there: the asker's own ask, or the
+board.
 
-Once both have said yes the match is kept, and so is its page (NeedDeleteView), so those notices link to it.
+Once both have said yes the match is kept, and so is its page (NeedDeleteView), so those notices link to it. They
+say what it means for whoever reads them (key 635): the asker may be counting on it today.
 """
 
 from django.urls import reverse
@@ -13,8 +15,33 @@ from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
 
 THANKS = "Thank you for being ready to help."
+WONT_GO_AHEAD = "This one won't go ahead."
 # Never which coordinator. Someone who shares a block with that one would read a name, or see one missing.
 ENDED_BY_A_COORDINATOR = "A coordinator ended it before you both said yes, and you can ask them why."
+
+
+def tell_it_ended(match, person, why=WONT_GO_AHEAD):
+    """Tell the other person their match was cancelled, and what that leaves them with.
+
+    It reads the same whether someone cancelled it, left the community, made a block or was removed by a
+    coordinator, so that a block or a removal is never told. `why` is for a match not both had said yes to.
+    """
+    title = f"Match on '{match.need.title}' was cancelled"
+    if match.accepted_at is None:
+        tell_it_closed_early(match, person, title, why)
+        return
+    if not (person.is_active and person.user.is_active):
+        return
+    if person.pk != match.need.requester_id:
+        body = f"This match has ended, so there is nothing more to do. {THANKS}"
+    else:
+        body = "Your neighbor can't help with this one after all."
+        if Need.objects.filter(pk=match.need_id, status="open", moderation_hidden=False).exists():
+            body += " Your ask is back on the board."
+        elif match.coordinators_besides_the_two().exists():
+            body += " Ask a coordinator what comes next."
+    link = reverse("match-detail", args=[match.need.community.slug, match.pk])
+    NotificationAdapter.send(person.user, "match_cancelled", title, body, link=link)
 
 
 def tell_it_closed_early(match, person, title, why, *, kind="match_cancelled", ask_again=False):

@@ -1,4 +1,7 @@
-"""Whose yes is awaited, when no email of ours can tell them (option 586, the founder's key 2026-12-23).
+"""Whose yes is awaited: which waiting offers could still go ahead, and who has yet to answer.
+
+First, the one rule for whether anybody is really on an ask (key 600). Then the list coordinators read, of
+people whose yes is awaited when no email of ours can tell them (option 586, the founder's key 2026-12-23).
 
 A notice goes to Alerts, and to a confirmed email. A neighbor with no email, or with email turned off,
 hears nothing until they happen to sign in, and coordinators used to hear only once both people had
@@ -19,12 +22,61 @@ from django.db.models.functions import Coalesce
 from apps.communities.models import Member
 from apps.moderation.models import Block
 from apps.moderation.services import blocked_member_ids
+from apps.tags.models import MemberTag
 
 from .models import Match
 
 ASKER, HELPER = "asker", "helper"
 # Which column "I told them" writes, for each of the two people. Also the only two names it accepts.
 TOLD_COLUMN = {ASKER: "asker_told_at", HELPER: "helper_told_at"}
+
+
+def with_helper(matches):
+    """Each match with `helper_id`: the offer's owner, or whoever volunteered without one (Match.helper_member)."""
+    return matches.annotate(helper_id=Coalesce("offer__offerer_id", "proposed_by_id"))
+
+
+def can_still_go_ahead(matches):
+    """Of these, the waiting ones a yes could still close: what the accept button checks (views.py), but for a block.
+
+    A yes to one offer leaves the others "proposed". So does an offer that was taken down, a post that was
+    hidden, and a tag that was taken back.
+    """
+    has_the_tag = MemberTag.objects.filter(
+        member_id=OuterRef("helper_id"), tag_id=OuterRef("need__category__required_tag_id"), status="verified"
+    )
+    return (
+        with_helper(matches)
+        .filter(status="proposed", need__status="open", need__moderation_hidden=False)
+        .filter(Q(offer__isnull=True) | Q(offer__status="active", offer__moderation_hidden=False))
+        .filter(Q(need__category__required_tag__isnull=True) | Exists(has_the_tag))
+    )
+
+
+def nobody_on(asks):
+    """Of these asks, the ones nobody is really on (key 600): no two people who have both said yes, and no offer
+    that could still go ahead.
+
+    Any offer at all used to count. One that had gone nowhere took the ask off the home page and off the
+    coordinators' list, and whoever had asked was quietly forgotten. A block is never looked at here: a page that
+    said "nobody is on this" because of one would tell on it. Making a block ends what was waiting instead
+    (apps/moderation/services.py).
+    """
+    on_it = Match.objects.filter(need_id=OuterRef("pk"))
+    return asks.exclude(Exists(on_it.filter(status="accepted"))).exclude(Exists(can_still_go_ahead(on_it)))
+
+
+def waiting_for_the_answer_of(member):
+    """The matches in their community that wait for this member's own yes or no, longest wait first."""
+    return (
+        can_still_go_ahead(Match.objects.filter(need__community_id=member.community_id))
+        .filter(
+            Q(need__requester=member, asker_yes_at__isnull=True)
+            | (Q(helper_id=member.pk, helper_yes_at__isnull=True) & ~Q(proposed_by=member))
+        )
+        .select_related("need", "offer__offerer", "proposed_by")
+        .order_by("proposed_at", "pk")
+    )
 
 
 class Waiting(NamedTuple):
@@ -63,28 +115,23 @@ def matches_to_carry(coordinator):
     """
     leave_out = blocked_member_ids(coordinator) | {coordinator.pk}
     return (
-        Match.objects.annotate(helper_id=Coalesce("offer__offerer_id", "proposed_by_id"))
-        .filter(need__community_id=coordinator.community_id)
+        with_helper(Match.objects.filter(need__community_id=coordinator.community_id))
         .exclude(need__requester_id__in=leave_out)
         .exclude(helper_id__in=leave_out)
     )
 
 
 def still_answerable(matches):
-    """Of those, the ones a yes could still close: what the accept button itself checks (views.py).
+    """Of those, the ones that could still go ahead, without any where the two share a block.
 
-    A yes to one offer leaves the others "proposed", and a block leaves the offer standing. Carrying
-    either would send someone to sign in and be turned away, or bring word from a person they blocked.
+    Carrying one of the others would send someone to sign in and be turned away, or bring word from a
+    person they blocked.
     """
     a_block = Block.objects.filter(
         Q(blocker_id=OuterRef("need__requester_id"), blocked_id=OuterRef("helper_id"))
         | Q(blocker_id=OuterRef("helper_id"), blocked_id=OuterRef("need__requester_id"))
     )
-    return (
-        matches.filter(status="proposed", need__status="open", need__moderation_hidden=False)
-        .filter(Q(offer__isnull=True) | Q(offer__status="active", offer__moderation_hidden=False))
-        .exclude(Exists(a_block))
-    )
+    return can_still_go_ahead(matches).exclude(Exists(a_block))
 
 
 def waiting_on_a_yes(coordinator) -> WaitingList:
@@ -104,8 +151,6 @@ def waiting_on_a_yes(coordinator) -> WaitingList:
             for who, member, said_yes, told_at in people
             if not said_yes and out_of_reach(member.user)
         ]
-        # The category may ask for a verified tag, and it can be taken back after they offered.
-        if rows and match.need.category.helper_allowed(match.helper_member):
-            for row in rows:
-                (waiting.told if row.told_at else waiting.to_tell).append(row)
+        for row in rows:
+            (waiting.told if row.told_at else waiting.to_tell).append(row)
     return waiting

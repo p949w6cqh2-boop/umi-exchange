@@ -407,9 +407,9 @@ def test_a_bare_name_is_not_called_a_preference(pair):
     _client(asker.user).post(update, {"status": "accepted"})
     type(need).objects.filter(pk=need.pk).update(contact_pref="in_app")
     words = _words(_client(helper.user).get(page))
-    assert "No phone or email is shared here. A coordinator can pass a message along." in words
-    assert "prefer to arrange" not in words and "Contact details are open below" not in words
-    assert "Contact details are open below" in _words(_client(asker.user).get(page)), "the control"
+    assert f"no phone or email for {asker.display_name} here. A coordinator can pass a message along." in words
+    assert "prefer to arrange" not in words and "details are below" not in words
+    assert "Their details are below" in _words(_client(asker.user).get(page)), "the control"
 
 
 @pytest.mark.parametrize("proposed_by_helper", [True, False])
@@ -689,6 +689,7 @@ def _ways(html):
 @pytest.mark.parametrize("page", ["need-create", "offer-create"])
 def test_a_post_form_shows_only_what_would_reach_you(page):
     community = CommunityFactory()
+    MemberFactory(community=community, role="coordinator")  # someone to carry an "In-app" message (key 641)
     nobody = MemberFactory(community=community, user=UserFactory(email=None, phone=""))
     phoned = MemberFactory(community=community, user=UserFactory(email=None, phone="555-0100"))
     where = reverse(page, args=[community.slug])

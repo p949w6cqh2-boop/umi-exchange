@@ -13,7 +13,7 @@ from django_htmx.http import HttpResponseClientRedirect
 from apps.accounts.verification import VerifiedRequiredMixin
 from apps.audit.services import emit
 from apps.common.twice import save_once
-from apps.communities.contact_choices import contact_choices, shares_only_a_name
+from apps.communities.contact_choices import contact_choices, shares_only_a_name, ways_to_offer
 from apps.communities.models import Community, Member
 from apps.matches.models import Match
 from apps.matches.refusals import refuse_while_matched, refused
@@ -257,7 +257,7 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
             None,
         )
         labels = dict(Match.HELPER_CONTACT_CHOICES)
-        ctx["contact_ways"] = [(way, labels[way]) for way in member.contact_ways()] if member else []
+        ctx["contact_ways"] = [(way, labels[way]) for way in ways_to_offer(member)] if member else []
         return ctx
 
 

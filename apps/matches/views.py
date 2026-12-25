@@ -34,9 +34,10 @@ from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
 from apps.offers.models import Offer
 
-from .endings import ENDED_BY_A_COORDINATOR, tell_it_closed_early
+from .endings import ENDED_BY_A_COORDINATOR, WONT_GO_AHEAD, tell_it_ended
 from .models import Match, OfferAsk
 from .refusals import refused
+from .sharing import STOP, WAYS, already_shares, can_share, share, sharing_for, stop_sharing
 from .waiting import ASKER, TOLD_COLUMN, matches_to_carry, still_answerable
 
 
@@ -325,11 +326,20 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
             ctx["my_yes"], ctx["their_yes"] = match.helper_said_yes, match.asker_said_yes
             ctx["other_party"] = match.need.requester
 
-        # What the accept box may promise, from the rule that will do the revealing.
-        if match.status == "proposed" and ctx["is_participant"]:
+        # What the accept box may promise, from the rule that will do the revealing. Afterwards it says whose
+        # turn it is to reach out, by what the reader shares themselves: never by what the other person could
+        # share and hasn't, and never by a block (key 641).
+        if match.status in ("proposed", "accepted", "fulfilled") and ctx["is_participant"]:
             ctx["promise"] = match.what_a_yes_shares(member)
         # Nobody besides the two of them coordinates here, so the page doesn't point them to a coordinator.
         ctx["nobody_to_carry"] = ctx["is_participant"] and not match.coordinators_besides_the_two().exists()
+        # A match that ended leaves the asker with one question, and this page never answered it (key 635).
+        ctx["ask_is_up_again"] = bool(
+            ctx["is_requester"]
+            and match.status in ("cancelled", "expired", "unfulfilled")
+            and match.need.status == "open"
+            and not match.need.moderation_hidden
+        )
         # A post this person can't open any more is named, never linked: the link ended on "not found".
         ctx["need_opens"] = match.need.readable_by(member)
         ctx["offer_opens"] = match.offer is not None and match.offer.readable_by(member)
@@ -344,6 +354,8 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
             and ctx["show_contact"]
             and member.blocks_made.filter(blocked=ctx["other_party"]).exists()
         )
+        # What this reader can share with the other person here, and has (key 641).
+        ctx["sharing"] = sharing_for(match, member)
 
         # Report/block this neighbor: only for a participant, at every status. It used to wait for the
         # contact reveal, so a helper could propose, block the asker, and leave them no page to
@@ -649,12 +661,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
             # Every other ending reaches the other person too, never the one who acted (2026-10
             # bug hunt: only an accept was ever announced, so a declined proposal or a cancelled
             # match left the other person waiting on nothing).
-            kind, title, body = {
-                "cancelled": (
-                    "match_cancelled",
-                    "Match on '{}' was cancelled",
-                    "Open the match to see where things stand.",
-                ),
+            endings = {
                 "unfulfilled": (
                     "match_cancelled",
                     "Match on '{}' was marked not done",
@@ -665,12 +672,12 @@ class MatchUpdateView(LoginRequiredMixin, View):
                     "Match on '{}' was marked done",
                     "Thank you for helping each other.",
                 ),
-            }[new_status]
+            }
             for other in {need.requester, match.helper_member} - {member}:
-                if new_status == "cancelled" and match.accepted_at is None:
-                    why = ENDED_BY_A_COORDINATOR if ended_for_them else "This one won't go ahead."
-                    tell_it_closed_early(match, other, title.format(need.title), why)
+                if new_status == "cancelled":
+                    tell_it_ended(match, other, ENDED_BY_A_COORDINATOR if ended_for_them else WONT_GO_AHEAD)
                     continue
+                kind, title, body = endings[new_status]
                 NotificationAdapter.send(
                     other.user, kind, title.format(need.title), body, link=f"/c/{slug}/matches/{match.id}/"
                 )
@@ -748,3 +755,58 @@ class MatchToldView(LoginRequiredMixin, View):
                 if first:
                     emit("match.told", match, user=request.user, request=request, details={"who": who})
         return redirect(f"{reverse('community-dashboard', args=[slug])}#waiting")
+
+
+class MatchShareView(LoginRequiredMixin, View):
+    """POST: one of the two shares a phone number or an email with the other on this match, or stops (key 641).
+
+    What it saves is a kind, never the number itself. The rules are in sharing.py, and are asked again here because
+    the page may have been open for a while. A request nobody's page would send gets a bare 400.
+    """
+
+    def post(self, request, slug, pk):
+        what = request.POST.get("share")
+        if what != STOP and what not in WAYS:
+            return HttpResponse(status=400)
+        community = get_object_or_404(Community, slug=slug, is_active=True)
+        member = get_object_or_404(Member, user=request.user, community=community, is_active=True)
+
+        first_time = False
+        with transaction.atomic():
+            # Only the match is locked (of=("self",)), as when it is answered: nothing else here changes.
+            match = get_object_or_404(
+                Match.objects.select_for_update(of=("self",)).select_related(
+                    "need__category", "need__requester", "offer__offerer", "proposed_by"
+                ),
+                pk=pk,
+                need__community=community,
+            )
+            other = match.counterpart_member_for(member)
+            if other is None:
+                return _reject(request, slug, pk, "Only the two people in a match can share on it.", 403, back=None)
+            if what == STOP:  # always theirs to do, even from a page left open after the match ended
+                if stop_sharing(match, member):
+                    emit("match.share_stopped", match, user=member.user, request=request)
+            elif can_share(match, member, what):
+                first_time = share(match, member, what)
+                emit("match.shared", match, user=member.user, request=request, details={"way": what})
+            elif not already_shares(match, member, what):
+                words = "That can't be shared on this match now, so nothing was saved."
+                return _reject(request, slug, pk, words, 409, back="match-detail")
+
+        if what == STOP:
+            messages.info(request, "You're not sharing it on this match any more.")
+            return redirect("match-detail", slug=slug, pk=pk)
+
+        # The other person hears of it once, however often it is changed, and the notice never holds the number: an
+        # email can't be taken back. Whoever is blocked is answered the same, and nothing is sent.
+        if first_time and not is_blocked_between(member, other):
+            NotificationAdapter.send(
+                other.user,
+                "match_accepted",
+                f"{member.display_name} shared their {WAYS[what]} with you",
+                f"Open your match on '{match.need.title}' to see it.",
+                link=reverse("match-detail", args=[slug, match.pk]),
+            )
+        messages.success(request, "Saved for this match.")
+        return redirect("match-detail", slug=slug, pk=pk)

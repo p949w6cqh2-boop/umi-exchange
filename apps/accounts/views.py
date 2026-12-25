@@ -83,8 +83,18 @@ class RegisterView(CreateView):
         ctx = super().get_context_data(**kwargs)
         # Signed render-time stamp for the bot timing check (verification.py).
         ctx["hp_ts"] = honeypot_timestamp()
-        ctx["has_invite_code"] = PENDING_JOIN_CODE_KEY in self.request.session
+        # Someone with a code to use next: a join link left it in the session, or they pressed "Join
+        # with your code" on a community's public page. Only words change here, never where they go.
+        on_the_way = self.request.GET.get("next") == reverse("community-join")
+        ctx["has_invite_code"] = on_the_way or PENDING_JOIN_CODE_KEY in self.request.session
         return ctx
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        # Said here and not on the form: coordinators fill the same one in for a neighbor beside them.
+        email = form.fields["email"]
+        email.help_text = "No email? Leave this empty. A coordinator can vouch for you in person instead."
+        return form
 
     def post(self, request, *args, **kwargs):
         # Option C (human-verification spec): a filled honeypot or a
@@ -533,6 +543,7 @@ class VerifyPendingView(LoginRequiredMixin, TemplateView):
         # An address typed at registration is not on the account until its link is
         # clicked (option C); the session is the only place it waits.
         ctx["pending_email"] = self.request.session.get(PENDING_EMAIL_KEY)
+        ctx["invite_code"] = self.request.session.get(PENDING_JOIN_CODE_KEY)
         return ctx
 
 

@@ -17,6 +17,10 @@
   {# Timeline #}
   {% include "components/_match_timeline.html" %}
 
+  {% if ask_is_up_again %}
+  <p class="text-base text-parish-ink/80 mt-6">Your ask is on the board, so others can still offer. <a href="{% url 'need-detail' community.slug match.need.id %}" class="text-umi-primary hover:text-umi-primary-hover font-medium">Open your ask</a></p>
+  {% endif %}
+
   {# The exchange ceremony — §8.2's peak moment (visible immediately after acceptance). #}
   {# The details come before the picture, which used to push them off a phone's first screen. #}
   {% if blocked_by_me %}
@@ -29,13 +33,13 @@
       <div class="umi-card text-center !p-6 md:!p-8">
         <h2 class="umi-ceremony__line font-serif text-2xl font-semibold tracking-tight" style="--ceremony-step: 1">You&rsquo;re connected.</h2>
         <p class="umi-ceremony__line text-sm text-parish-ink/70 mt-2 max-w-sm mx-auto" style="--ceremony-step: 2">
-          {% if contact_info.email or contact_info.phone %}Contact details are open below, shared between the two of you and your
-          coordinator. Reach out and arrange the exchange.
+          {% if contact_info.email or contact_info.phone %}{% include "matches/_whose_turn.html" %}
           {% else %}You have both said yes. What happens next is below.{% endif %}
         </p>
       </div>
     </div>
     {% include "components/_contact_info_box.html" %}
+    {% include "matches/_share_here.html" %}
     <div class="umi-ceremony__scene max-w-[240px] mx-auto mt-6 text-parish-ink" aria-hidden="true">
       {% include "illustrations/_exchange.html" %}
     </div>
@@ -77,7 +81,7 @@
             {% elif promise.mine == "held" and nobody_to_carry %}{{ other_party.display_name }} will see only your name until this community has vouched for them in person.
             {% elif promise.mine == "held" %}{{ other_party.display_name }} will see only your name for now. Coordinators can already see your contact details, and one of them can put the two of you in touch.
             {% elif promise.mine == "coordinators" %}{{ other_party.display_name }} will see only your name.{% if not nobody_to_carry %} Coordinators can see your contact details, and one of them arranges this with you both.{% endif %}
-            {% else %}You haven't shared a phone or email, so {{ other_party.display_name }} will see only your name.{% if not nobody_to_carry %} A coordinator can put the two of you in touch.{% endif %}
+            {% else %}You haven't shared a phone or email, so {{ other_party.display_name }} will see only your name{% if nobody_to_carry %}, and won't be able to call or write to you here.{% else %}. A coordinator can put the two of you in touch.{% endif %}
             {% endif %}
           </p>
           {% if promise.theirs %}
@@ -115,9 +119,10 @@
       <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
         <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
           <h3 class="font-serif text-lg font-semibold text-parish-ink">Cancel this match?</h3>
-          <p class="text-base text-parish-ink/70 mt-2">Contact details close for both of you, and
-            {{ other_party.display_name }} gets a notice. The ask goes back on the board. This match
-            can't be reopened.</p>
+          <p class="text-base text-parish-ink/70 mt-2">{{ other_party.display_name }} gets a notice, but may not see it
+            right away.{% if not blocked_by_me %} If you can, tell them yourself first, because contact details
+            close for both of you.{% endif %}</p>
+          <p class="text-base text-parish-ink/70 mt-2">The ask goes back on the board. This match can't be reopened.</p>
           <div class="flex gap-3 mt-6 justify-end">
             <button type="button" @click="hide" class="btn-secondary text-sm">Keep the match</button>
             <button type="submit" class="btn-primary text-sm">Yes, cancel it</button>

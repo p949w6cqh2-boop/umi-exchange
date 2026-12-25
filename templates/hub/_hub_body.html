@@ -1,6 +1,6 @@
 {% comment %}Hub v2 — "The Pulse": witnessed generosity + immediate agency.
-   Order: who/where → one ask right now → the living stream → your corner →
-   the week's collective strip. Polled partials keep it breathing.{% endcomment %}
+   Order: who/where → what waits for your answer → one ask right now → the living stream →
+   your corner → the week's collective strip. Polled partials keep it breathing.{% endcomment %}
 <section class="umi-container hub" aria-labelledby="hub-heading">
   {% if communities|length > 1 %}
   <nav class="umi-switcher" aria-label="Your communities">
@@ -51,6 +51,8 @@
     </nav>
   </header>
 
+  {% include "hub/_your_answer.html" %}
+
   {% if member.is_coordinator %}
   {# Who is waiting to hear, and a standing door to two pages that no other page linked to (option 586). #}
   <section class="umi-card umi-rise" aria-labelledby="hub-coordinating-h">
@@ -68,9 +70,11 @@
   {# One ask, right now #}
   {% include "hub/_first_steps.html" %}
 
+  {% if spotlight or not your_answer %}
   <div id="hub-spotlight" class="umi-rise" style="--rise-delay: 80ms">
     {% include "hub/_spotlight.html" %}
   </div>
+  {% endif %}
 
   {% if hub_pages %}
   {# §J — the community's own pages, first four by the coordinators' order #}
@@ -137,6 +141,7 @@
               <li>{% include "tags/_badge.html" with mt=mt %}</li>
             {% endfor %}
           </ul>
+          <p class="mt-2.5"><a href="{% url 'tags:my-tags' community.slug %}" class="text-sm text-parish-ink/70 hover:text-parish-ink transition-colors">All your tags</a></p>
         {% else %}
           <p class="text-sm text-parish-ink/70">
             None yet. <a href="{% url 'tags:my-tags' community.slug %}" class="text-umi-primary underline underline-offset-2">Claim one</a>.
@@ -150,15 +155,15 @@
   <section class="umi-rise" style="--rise-delay: 320ms" aria-labelledby="hub-week-h">
     <h2 id="hub-week-h" class="sr-only">This week</h2>
     <div class="grid grid-cols-3 gap-3">
-      <div class="umi-card !p-4 md:!p-5 text-center">
+      <div class="umi-card !px-0.5 !py-4 sm:!px-4 md:!p-5 text-center">
         <p class="font-serif text-3xl md:text-4xl font-semibold tabular text-parish-ink">{{ week_stats.hands_raised }}</p>
         <p class="text-[11px] font-semibold uppercase tracking-wider text-parish-ink/70 mt-1">Hands raised</p>
       </div>
-      <div class="umi-card !p-4 md:!p-5 text-center">
+      <div class="umi-card !px-0.5 !py-4 sm:!px-4 md:!p-5 text-center">
         <p class="font-serif text-3xl md:text-4xl font-semibold tabular text-umi-primary">{{ week_stats.asks_answered }}</p>
         <p class="text-[11px] font-semibold uppercase tracking-wider text-parish-ink/70 mt-1">Asks answered</p>
       </div>
-      <div class="umi-card !p-4 md:!p-5 text-center">
+      <div class="umi-card !px-0.5 !py-4 sm:!px-4 md:!p-5 text-center">
         <p class="font-serif text-3xl md:text-4xl font-semibold tabular text-emerald-700">{{ week_stats.fulfilled }}</p>
         <p class="text-[11px] font-semibold uppercase tracking-wider text-parish-ink/70 mt-1">Fulfilled</p>
       </div>

@@ -32,7 +32,7 @@ from apps.pages.models import CommunityPage
 
 from .forms import FlagForm
 from .models import Block, Flag
-from .services import person_behind, reinstate_member, remove_member, report_route
+from .services import block_neighbor, person_behind, reinstate_member, remove_member, report_route
 
 # What a member can report. A match is only flagged automatically, for a listed word in its notes.
 TARGET_MODELS = {"need": Need, "offer": Offer, "member": Member, "page": CommunityPage}
@@ -297,8 +297,9 @@ def _safe_redirect(request, community):
 class BlockCreateView(LoginRequiredMixin, View):
     """A neighbor blocks another: preventative and quiet. No future matches
     between them, hidden from each other's board. The blocked person is not
-    notified. A past match is not recalled, and what was already seen cannot be:
-    its page stops showing the two of them each other's details."""
+    told. An offer still waiting between them ends the way a Decline ends it.
+    A past match is not recalled, and what was already seen cannot be: its page
+    stops showing the two of them each other's details."""
 
     def post(self, request, slug):
         community = get_object_or_404(Community, slug=slug, is_active=True)
@@ -307,18 +308,13 @@ class BlockCreateView(LoginRequiredMixin, View):
         if target.id == member.id:
             messages.error(request, "You can't block yourself.")
             return _safe_redirect(request, community)
-        Block.objects.get_or_create(
-            community=community,
-            blocker=member,
-            blocked=target,
-            defaults={"reason": (request.POST.get("reason", "") or "")[:500]},
-        )
-        # Audited; the blocked person is deliberately not notified.
-        emit("member.blocked", target, user=request.user, request=request, details={})
+        ended = block_neighbor(member, target, reason=(request.POST.get("reason", "") or "")[:500], request=request)
+        what_ended = f"The offer{'' if len(ended) == 1 else 's'} waiting between you " if ended else ""
+        what_ended += ("has ended. " if len(ended) == 1 else "have ended. ") if ended else ""
         messages.success(
             request,
             "Done. You won't be matched with this neighbor again, and you won't see each "
-            "other on the board. They aren't told.",
+            f"other on the board. {what_ended}They aren't told about the block.",
         )
         return _safe_redirect(request, community)
 

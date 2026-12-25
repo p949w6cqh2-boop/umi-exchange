@@ -5,11 +5,60 @@
 
 ## Unreleased
 
+- **Matched, but you only have each other's name? Now you can share a number right there.** An ask or an
+  offer says how to reach you before you know who will answer. So two neighbors who both picked "Through
+  a coordinator" could say yes and have no way to call. Now the match page lets you share your phone
+  number or your email with that one neighbor, for that match. You see what you're sharing before it
+  goes. Coordinators see that you shared something, never what. You can stop whenever you like, though
+  your neighbor may have written it down.
+- **The join page says whose account is open.** On a phone or tablet a neighbor was just using, someone new
+  could type their own name, press Join, and carry on in that neighbor's account without knowing it. Now
+  the page names the account, with "Not you? Sign out" beside it, and signing out there brings you back to
+  your invite code.
+- **Sign-up names every step.** With an invite code you make an account, tap the link in the email we send
+  you, and then join. The pages used to skip the one in the middle. The email box says what to do if you
+  don't have one: leave it empty, and a coordinator can vouch for you in person. If you have to wait for
+  that, the page shows the code you came with, so you can keep it.
+- **On a phone, words stay whole and your alerts fit the screen.** The bar at the top used to break words
+  in the middle, like "Communit" and "y Settings", and beside a long community name they fell apart into
+  single letters. Tapping the bell opened a list whose left side was off the screen. Now the list is as
+  wide as your phone, the bar says less and says it whole, and coordinators can read the list of waiting
+  asks without words being squeezed.
+- **When you're matched, the page says whose turn it is to reach out.** If you share no phone or email,
+  it used to say contact details were shared between the two of you. So you waited for a call the other
+  person had no way to make. Now it says they see only your name, and that you can reach out first. When
+  neither of you shares anything, it says that too. And if you're the only coordinator in a community,
+  "Through a coordinator" isn't offered to you any more, because that would be you. You pick a way that
+  reaches you, and nothing is picked for you.
+- **If your helper can't come after all, you hear it plainly.** The notice used to say only that the
+  match was cancelled. Now it says your neighbor can't help with this one, and that your ask is back on
+  the board. The match page says so too, and opens your ask. Before anyone cancels, it reminds them that
+  you may not see the notice right away, and to tell you themselves first if they can.
+- **Come back, and you find your own board.** The front page used to tell people who already belonged to
+  a community to join one, with an invite code, as if they had never been here. Now its main button
+  names your community and takes you there. The name at the top of a page leads home too, and so does
+  "Go home" when a page is missing. If you were signed out for sitting still, signing back in from the
+  front page takes you home as well.
+- **An ask isn't called answered until somebody is really on it.** An offer that could no longer happen
+  still counted: one that was taken down, or from a neighbor already helping someone else. The ask went
+  quiet on the home page and on the coordinators' list, and whoever asked was forgotten. Now it stays in
+  front of people until two neighbors have said yes, or an offer that can still go ahead is waiting.
+- **If someone is waiting for your answer, your home page says so first.** It used to say nothing was
+  waiting while a neighbor's offer sat in your alerts. Now the first card says who offered to help, and
+  opens the match so you can say yes or no. And a board where nobody has asked for anything yet says
+  that, where it used to say every ask had an answer.
+- **Blocking someone also says no to an offer still waiting between you.** The words beside the button
+  say so before you press it. They read what anyone reads after a no, and they aren't told about the
+  block. If you had both already said yes, ending it is still up to the two of you.
+- **"Join with your code" starts you in the right place.** On a community's own public page, that
+  button used to open the sign-in page, even if you had no account yet. Now it makes your account
+  first, then asks for your code. Been here before? Signing in is right under it, and it brings you
+  back to the page you were on.
 - **Scan an invite code and you know what to do next.** Opening a community's join link without an
   account used to land you on "Welcome back", with "Create an account" in one small line at the bottom.
   Now the page says you have an invite code, and the first button makes your account. Been here before?
-  Signing in is right under it. When you get to the join page in that same browser, your code is
-  already filled in.
+  Signing in is right under it. If you go straight on in that same browser, your code is already filled in
+  when you get to the join page.
 - **You hear about the invite code before you sign up, not after.** Joining a community takes a code
   from someone in it. The front page and the sign-up page say so now. Starting your own community
   doesn't take one.

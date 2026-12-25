@@ -1,6 +1,7 @@
 """Global template context: per-community UMI theming and conformance level."""
 
 from django.conf import settings
+from django.urls import reverse
 
 from .themes import resolve_theme
 
@@ -26,7 +27,8 @@ def umi_context(request):
     has_session = hasattr(request, "session")
     user = getattr(request, "user", None)
     is_member = False
-    if community is not None and user is not None and user.is_authenticated:
+    signed_in = user is not None and user.is_authenticated
+    if community is not None and signed_in:
         from .models import Member
 
         is_member = Member.objects.filter(user=user, community=community, is_active=True).exists()
@@ -42,4 +44,7 @@ def umi_context(request):
         "umi_conformance": getattr(settings, "UMI_CONFORMANCE_LEVEL", "core"),
         "site_url": getattr(settings, "SITE_URL", ""),
         "nav_slug": nav_slug,
+        # Where the name at the top and "Go home" lead: a member's own board, never the front page, which
+        # is for people who aren't here yet (key 631).
+        "home_url": reverse("hub:index") if signed_in else reverse("landing"),
     }
