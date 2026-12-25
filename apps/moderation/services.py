@@ -245,7 +245,7 @@ def block_neighbor(member, other, *, reason="", request=None):
     said yes to is left for either of them to cancel. Returns the matches it ended.
     """
     from apps.audit.models import AuditLog
-    from apps.matches.endings import tell_it_closed_early
+    from apps.matches.endings import tell_it_ended
     from apps.matches.models import Match
     from apps.matches.waiting import with_helper
 
@@ -261,8 +261,7 @@ def block_neighbor(member, other, *, reason="", request=None):
     emit("member.blocked", other, user=member.user, request=request, details={})
     for match in ended:
         AuditLog.log(member.user, "update", "match", match.id, details={"status": "cancelled"}, request=request)
-        title = f"Match on '{match.need.title}' was cancelled"
-        tell_it_closed_early(match, other, title, "This one won't go ahead.")
+        tell_it_ended(match, other)
     return ended
 
 
@@ -287,9 +286,8 @@ def leave_community(member, *, request=None):
     audited counts. Raises LastAdminError, changing nothing, for the community's last admin.
     """
     from apps.communities.models import LastAdminError, Member, lock_admin_seats
-    from apps.matches.endings import tell_it_closed_early
+    from apps.matches.endings import tell_it_ended
     from apps.needs.models import Need
-    from apps.notifications.adapter import NotificationAdapter
     from apps.offers.models import Offer
 
     now = timezone.now()
@@ -318,20 +316,9 @@ def leave_community(member, *, request=None):
 
     counts = {"matches_cancelled": len(cancelled), "needs_hidden": needs_hidden, "offers_hidden": offers_hidden}
     emit("member.left", member, user=member.user, request=request, details={"role": member.role, **counts})
-    slug = member.community.slug
     for match in cancelled:
         for other in {match.need.requester, match.helper_member} - {member}:
-            title = f"Match on '{match.need.title}' was cancelled"
-            if match.accepted_at is None:
-                tell_it_closed_early(match, other, title, "This one won't go ahead.")
-                continue
-            NotificationAdapter.send(
-                other.user,
-                "match_cancelled",
-                title,
-                "Open the match to see where things stand.",
-                link=f"/c/{slug}/matches/{match.id}/",
-            )
+            tell_it_ended(match, other)
     return counts
 
 
@@ -347,8 +334,8 @@ def remove_member(member, *, by, request=None):
     Someone who has already left can be removed too: it stops the code letting them back in.
     """
     from apps.communities.models import Member
+    from apps.matches.endings import tell_it_ended
     from apps.needs.models import Need
-    from apps.notifications.adapter import NotificationAdapter
     from apps.offers.models import Offer
 
     with transaction.atomic():
@@ -383,21 +370,8 @@ def remove_member(member, *, by, request=None):
         },
     )
     for match in cancelled:
-        asker = match.need.requester
-        for other in {asker, match.helper_member} - {member, None}:
-            if other != asker:
-                body = "This match has ended, so there is nothing more to do. Thank you for being ready to help."
-            elif Need.objects.filter(pk=match.need_id, status="open", moderation_hidden=False).exists():
-                body = "Your neighbor can't help with this one after all. Your ask is still on the board."
-            else:
-                body = "Your neighbor can't help with this one after all. Ask a coordinator what comes next."
-            NotificationAdapter.send(
-                other.user,
-                "match_cancelled",
-                f"Match on '{match.need.title}' has ended",
-                body,
-                link=f"/c/{member.community.slug}/matches/{match.id}/",
-            )
+        for other in {match.need.requester, match.helper_member} - {member}:
+            tell_it_ended(match, other)
     return {"matches_cancelled": len(cancelled), "needs_hidden": needs_hidden, "offers_hidden": offers_hidden}
 
 

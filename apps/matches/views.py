@@ -34,7 +34,7 @@ from apps.needs.models import Need
 from apps.notifications.adapter import NotificationAdapter
 from apps.offers.models import Offer
 
-from .endings import ENDED_BY_A_COORDINATOR, tell_it_closed_early
+from .endings import ENDED_BY_A_COORDINATOR, WONT_GO_AHEAD, tell_it_ended
 from .models import Match, OfferAsk
 from .refusals import refused
 from .waiting import ASKER, TOLD_COLUMN, matches_to_carry, still_answerable
@@ -330,6 +330,13 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
             ctx["promise"] = match.what_a_yes_shares(member)
         # Nobody besides the two of them coordinates here, so the page doesn't point them to a coordinator.
         ctx["nobody_to_carry"] = ctx["is_participant"] and not match.coordinators_besides_the_two().exists()
+        # A match that ended leaves the asker with one question, and this page never answered it (key 635).
+        ctx["ask_is_up_again"] = bool(
+            ctx["is_requester"]
+            and match.status in ("cancelled", "expired", "unfulfilled")
+            and match.need.status == "open"
+            and not match.need.moderation_hidden
+        )
         # A post this person can't open any more is named, never linked: the link ended on "not found".
         ctx["need_opens"] = match.need.readable_by(member)
         ctx["offer_opens"] = match.offer is not None and match.offer.readable_by(member)
@@ -649,12 +656,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
             # Every other ending reaches the other person too, never the one who acted (2026-10
             # bug hunt: only an accept was ever announced, so a declined proposal or a cancelled
             # match left the other person waiting on nothing).
-            kind, title, body = {
-                "cancelled": (
-                    "match_cancelled",
-                    "Match on '{}' was cancelled",
-                    "Open the match to see where things stand.",
-                ),
+            endings = {
                 "unfulfilled": (
                     "match_cancelled",
                     "Match on '{}' was marked not done",
@@ -665,12 +667,12 @@ class MatchUpdateView(LoginRequiredMixin, View):
                     "Match on '{}' was marked done",
                     "Thank you for helping each other.",
                 ),
-            }[new_status]
+            }
             for other in {need.requester, match.helper_member} - {member}:
-                if new_status == "cancelled" and match.accepted_at is None:
-                    why = ENDED_BY_A_COORDINATOR if ended_for_them else "This one won't go ahead."
-                    tell_it_closed_early(match, other, title.format(need.title), why)
+                if new_status == "cancelled":
+                    tell_it_ended(match, other, ENDED_BY_A_COORDINATOR if ended_for_them else WONT_GO_AHEAD)
                     continue
+                kind, title, body = endings[new_status]
                 NotificationAdapter.send(
                     other.user, kind, title.format(need.title), body, link=f"/c/{slug}/matches/{match.id}/"
                 )
