@@ -45,6 +45,7 @@ class Match(models.Model):
         ("phone", "Phone"),
         ("in_app", "Through a coordinator"),
     ]
+    SHARED_HERE_CHOICES = [("any", "Email and phone"), ("email", "Email"), ("phone", "Phone")]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     need = models.ForeignKey("needs.Need", on_delete=models.CASCADE, related_name="matches")
@@ -71,6 +72,12 @@ class Match(models.Model):
     # name" (older matches, and every proposal from another community), and a release rolled back to
     # code that does not know the column can still write a match.
     helper_contact_pref = models.CharField(max_length=10, null=True, blank=True, choices=HELPER_CONTACT_CHOICES)
+    # What each of the two added on the match page, for the other one alone (sharing.py): which kind, never the
+    # number itself. On the match, because an ask and an offer go back on the board after a cancel, and the next
+    # person would get what was meant for this one. Nullable for the same reason as above. None: never used.
+    # Empty: used and taken back, so that sharing again doesn't send the other person a second notice.
+    asker_shares = models.CharField(max_length=10, null=True, blank=True, choices=SHARED_HERE_CHOICES)
+    helper_shares = models.CharField(max_length=10, null=True, blank=True, choices=SHARED_HERE_CHOICES)
     custom = models.JSONField(default=dict, blank=True)
 
     class Meta:
@@ -225,13 +232,33 @@ class Match(models.Model):
 
         return Vouch.objects.filter(community_id=self.need.community_id, user_id=member.user_id).exists()
 
-    def _asker_as_shown_to(self, helper):
+    @staticmethod
+    def _widest(*prefs):
+        """The one preference that shares every way any of these does. So adding one never narrows another."""
+        ways = [way for way in ("email", "phone") if way in prefs or "any" in prefs]
+        return "any" if len(ways) == 2 else (ways or ["in_app"])[0]
+
+    def shown_of(self, person, also=None):
+        """What one of the two is shown of the other, `person`, before any block between them is looked at. With
+        `also`, what it would be if `person` shared that way here as well: the share button asks this rule first,
+        so it is never there for something the page wouldn't show."""
+        if person == self.need.requester:
+            return self._asker_as_shown_to(self.helper_member, also)
+        own = self.offer.contact_pref if self.offer is not None else self.helper_contact_pref
+        return self._contact_dict(self.helper_member, self._widest(own, self.helper_shares, also))
+
+    def keeps_the_asker_from(self, helper):
+        """Whether `helper` gets only the asker's name whatever the asker shares (_asker_as_shown_to)."""
+        return self.need.category.coordinators_only_contact or not self._vouched_here(helper)
+
+    def _asker_as_shown_to(self, helper, also=None):
         """The asker's side of the §8.2 reveal, as the helper gets it. One copy, so what the accept
         box says beforehand and what the page shows afterwards cannot disagree."""
         requester = self.need.requester
         # Communion at home (the founder's decision 2026-10-02, phone-codes.md): the asker's
         # number stays with the coordinators who arrange the visit; the helper sees the name.
-        pref = "in_app" if self.need.category.coordinators_only_contact else self.need.contact_pref
+        shared = self._widest(self.need.contact_pref, self.asker_shares, also)
+        pref = "in_app" if self.need.category.coordinators_only_contact else shared
         shown = self._contact_dict(requester, pref)
         # A helper whom this community has not vouched for does not receive the asker's contact,
         # offer or not; a coordinator makes the introduction instead. Closes the gap
@@ -255,6 +282,9 @@ class Match(models.Model):
         "coordinators", when it never goes to whoever helps (communion at home). `theirs` is why the
         viewer will get only a name, when that is theirs to know: "vouch", until this community has
         vouched for them, or "coordinators". Otherwise it is empty.
+
+        `overseen` is whether the coordinators can see the viewer's details too: what their own post shares,
+        and never what they shared on the match page, which goes to the other person alone.
         """
 
         def reaches(info):
@@ -262,7 +292,8 @@ class Match(models.Model):
 
         never_goes = self.need.category.coordinators_only_contact
         if viewer == self.need.requester:
-            if not reaches(self._contact_dict(viewer, self.need.contact_pref)):
+            overseen = reaches(self._contact_dict(viewer, self.need.contact_pref))
+            if not reaches(self._contact_dict(viewer, self._widest(self.need.contact_pref, self.asker_shares))):
                 mine = "name"
             elif never_goes:
                 mine = "coordinators"
@@ -272,12 +303,13 @@ class Match(models.Model):
                 mine = "details"
             else:
                 mine = "held"
-            return {"mine": mine, "theirs": ""}
+            return {"mine": mine, "theirs": "", "overseen": overseen}
         pref = self.offer.contact_pref if self.offer is not None else self.helper_contact_pref or "in_app"
         waits = "vouch" if self._asker_as_shown_to(viewer).get("vouch_pending") else ""
         return {
-            "mine": "details" if reaches(self._contact_dict(viewer, pref)) else "name",
+            "mine": "details" if reaches(self.shown_of(viewer)) else "name",
             "theirs": "coordinators" if never_goes else waits,
+            "overseen": reaches(self._contact_dict(viewer, pref)),
         }
 
     def get_contact_info_for(self, requesting_member):
@@ -323,7 +355,8 @@ class Match(models.Model):
             if is_offerer and not is_requester:
                 shown = self._asker_as_shown_to(requesting_member)
             else:
-                shown = self._contact_dict(offering_member, offering_pref) if offering_member else None
+                shown = self.shown_of(offering_member) if offering_member else None
+            # Last, after what either of them shared on the match page: a block always wins.
             if shown and offering_member and is_blocked_between(requester, offering_member):
                 shown = {key: value for key, value in shown.items() if key not in ("email", "phone")}
                 shown["preference"] = "in_app"
@@ -333,12 +366,18 @@ class Match(models.Model):
         # a block with (the founder's call, 2026-10-13: another coordinator still sees them). The ask
         # and offer pages kept to that and this one did not. What is left out reads like anyone who
         # shares only a name, so the page never says there is a block.
-        def overseen(person, pref):
-            return self._contact_dict(person, "in_app" if is_blocked_between(requesting_member, person) else pref)
+        def overseen(person, pref, shared_here, other):
+            info = self._contact_dict(person, "in_app" if is_blocked_between(requesting_member, person) else pref)
+            # What someone shared on the match page is for the other person alone. A coordinator reads that it
+            # was shared, because it changes whether there is a message to carry, and never what it was. It is
+            # said whatever blocks there are, for the reason above.
+            if shared_here:
+                info["shared_with"] = other.display_name
+            return info
 
-        parties = [overseen(requester, requester_pref)]
+        parties = [overseen(requester, requester_pref, self.asker_shares, offering_member)]
         if offering_member:
-            parties.append(overseen(offering_member, offering_pref))
+            parties.append(overseen(offering_member, offering_pref, self.helper_shares, requester))
         primary = dict(parties[0])
         primary["parties"] = parties
         return primary
@@ -353,12 +392,7 @@ class Match(models.Model):
         from apps.communities.models import Member
 
         two = [person.pk for person in (self.need.requester, self.helper_member) if person is not None]
-        return Member.objects.filter(
-            community_id=self.need.community_id,
-            is_active=True,
-            user__is_active=True,
-            role__in=("coordinator", "admin"),
-        ).exclude(pk__in=two)
+        return Member.coordinating(self.need.community_id).exclude(pk__in=two)
 
     def participants_seeing_only_a_name(self):
         """The participants whose §8.2 reveal is a bare name: no email, no phone, not left.

@@ -110,35 +110,36 @@
   {% block header %}
   <header class="umi-header sticky top-0 z-10">
     <div class="umi-container py-3 flex items-center justify-between">
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 min-w-0">
         {% if community %}
           <a href="{% url 'community-feed' community.slug %}"
              class="group inline-flex items-baseline gap-2.5 focus-ring rounded-lg">
-            <span class="w-2 h-2 rounded-[3px] bg-[var(--umi-primary)] self-center transition-transform duration-300 ease-physical group-hover:rotate-45" aria-hidden="true"></span>
-            <span class="font-serif text-[1.35rem] font-semibold tracking-tight text-parish-ink">{{ community.name }}</span>
+            <span class="shrink-0 w-2 h-2 rounded-[3px] bg-[var(--umi-primary)] self-center transition-transform duration-300 ease-physical group-hover:rotate-45" aria-hidden="true"></span>
+            <span class="font-serif text-lg leading-tight line-clamp-2 sm:text-[1.35rem] font-semibold tracking-tight text-parish-ink">{{ community.name }}</span>
           </a>
         {% else %}
-          <a href="{% url 'landing' %}" class="group inline-flex items-baseline gap-2.5 focus-ring rounded-lg">
-            <span class="w-2 h-2 rounded-[3px] bg-[var(--umi-primary)] self-center transition-transform duration-300 ease-physical group-hover:rotate-45" aria-hidden="true"></span>
+          <a href="{{ home_url }}" class="group inline-flex items-baseline gap-2.5 focus-ring rounded-lg">
+            <span class="shrink-0 w-2 h-2 rounded-[3px] bg-[var(--umi-primary)] self-center transition-transform duration-300 ease-physical group-hover:rotate-45" aria-hidden="true"></span>
             <span class="font-serif text-base leading-tight sm:text-[1.35rem] font-semibold tracking-tight text-parish-ink">Reciprocal Aid Network</span>
           </a>
         {% endif %}
       </div>
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-3 sm:gap-4">
         {% if user.is_authenticated %}
           {% include "components/_notification_badge.html" %}
+          {% comment %}A phone has room for one of these links, in a word. The home page leads to "My tags" too.{% endcomment %}
           {% if community and member %}
-            <a href="{% url 'tags:my-tags' community.slug %}" class="text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] flex items-center">
+            <a href="{% url 'tags:my-tags' community.slug %}" class="text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] {% if member.is_coordinator or member.role == 'intake' %}hidden sm:flex{% else %}flex{% endif %} items-center whitespace-nowrap">
               My tags
             </a>
           {% endif %}
           {% if community and member and member.role in 'admin coordinator' %}
-            <a href="{% url 'community-settings' community.slug %}" class="text-sm font-medium text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex items-center mr-2">
-              Community Settings
+            <a href="{% url 'community-settings' community.slug %}" class="text-sm font-medium text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex items-center whitespace-nowrap sm:mr-2" aria-label="Community Settings">
+              <span class="sm:hidden">Settings</span><span class="hidden sm:inline">Community Settings</span>
             </a>
           {% elif community and member and member.role == 'intake' %}
-            <a href="{% url 'member-vouch-page' community.slug %}" class="text-sm font-medium text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex items-center mr-2">
-              Vouch for a neighbor
+            <a href="{% url 'member-vouch-page' community.slug %}" class="text-sm font-medium text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex items-center whitespace-nowrap sm:mr-2" aria-label="Vouch for a neighbor">
+              <span class="sm:hidden">Vouch</span><span class="hidden sm:inline">Vouch for a neighbor</span>
             </a>
           {% endif %}
           <a href="{% url 'account-settings' %}" class="text-parish-ink/70 hover:text-parish-ink min-h-[44px] flex items-center" aria-label="Account settings">
@@ -168,7 +169,7 @@
           <a href="{% url 'about' %}" class="hidden sm:flex text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] items-center focus-ring rounded-lg px-2">Our story</a>
           <a href="{% url 'why-umi' %}" class="hidden md:flex text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] items-center focus-ring rounded-lg px-2">Why UMI</a>
           <a href="{% url 'login' %}" class="text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] flex items-center whitespace-nowrap focus-ring rounded-lg px-2">Sign in</a>
-          <a href="{% url 'register' %}" class="btn-primary text-sm !min-h-[42px] !px-5 !py-2">Join a community</a>
+          <a href="{% url 'register' %}" class="btn-primary text-sm !min-h-[42px] !px-4 sm:!px-5 !py-2 whitespace-nowrap" aria-label="Join a community"><span class="min-[360px]:hidden">Join</span><span class="hidden min-[360px]:inline">Join a community</span></a>
         {% endif %}
       </div>
     </div>

@@ -52,4 +52,4 @@ def test_sign_up_does_not_tell_someone_holding_a_code_to_go_and_get_one(client):
     client.get(reverse("community-join"), {"code": "AB12CD34"})
     assert client.session[PENDING_JOIN_CODE_KEY] == "AB12CD34"
     above = _words(_main(client, "register").split("<form", 1)[0])
-    assert "After this, you join with your invite code." in above and NEEDS_A_CODE not in above
+    assert "Then you join with your invite code." in above and NEEDS_A_CODE not in above

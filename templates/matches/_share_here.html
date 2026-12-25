@@ -1,0 +1,43 @@
+{% comment %}What this reader can share with the other person on this match, and what they have (key 641,
+   apps/matches/sharing.py). Only ever the reader's own side. It never says that the other person has seen it, or
+   could share too: the first would tell on a block, the second on them.{% endcomment %}
+{% if sharing.added or sharing.ways or sharing.waiting or sharing.nothing_on_file %}
+<div class="bg-parish-soft border border-parish-border rounded-lg p-4 mt-4">
+  {% if sharing.added %}
+  <p class="text-sm text-parish-ink/80">You chose to share your {{ sharing.added }} with {{ other_party.display_name }} on this match. You can stop, but they may already have it.</p>
+  <form method="post" action="{% url 'match-share' community.slug match.id %}" class="mt-3" data-once>
+    {% csrf_token %}
+    <input type="hidden" name="share" value="stop">
+    <button type="submit" class="btn-secondary text-sm">Stop sharing</button>
+  </form>
+  {% endif %}
+  {% if sharing.ways %}
+  <p class="text-sm text-parish-ink/80{% if sharing.added %} mt-4{% endif %}">You can share your {% for way, words, value in sharing.ways %}{% if not forloop.first %} or {% endif %}{{ words }}{% endfor %} with {{ other_party.display_name }} on this match{% if sharing.reachable %} too{% endif %}. It goes to nobody else.</p>
+  <div class="flex flex-wrap gap-3 mt-3">
+    {% for way, words, value in sharing.ways %}
+    <form method="post" action="{% url 'match-share' community.slug match.id %}" data-once
+          x-data="confirmDialog">
+      {% csrf_token %}
+      <input type="hidden" name="share" value="{{ way }}">
+      <button type="button" @click="show" class="btn-secondary text-sm">Share my {{ words }}</button>
+      <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
+          <h3 class="font-serif text-lg font-semibold text-parish-ink">Share your {{ words }} with {{ other_party.display_name }}?</h3>
+          <p class="text-base text-parish-ink/70 mt-2 break-words">That's {{ value }}, for this match only. You can stop later, but {{ other_party.display_name }} may have written it down.</p>
+          <div class="flex gap-3 mt-6 justify-end">
+            <button type="button" @click="hide" class="btn-secondary text-sm">Not now</button>
+            <button type="submit" class="btn-primary text-sm">Yes, share it</button>
+          </div>
+        </div>
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if sharing.waiting %}
+  <p class="text-sm text-parish-ink/80">{% if sharing.waiting == "shown" %}{{ other_party.display_name }} will see how to reach you once this community has vouched for them in person.{% else %}You can share your {{ sharing.waiting }} with {{ other_party.display_name }} once this community has vouched for them in person.{% endif %}{% if member.can_vouch %} If you've met them, you can <a href="{% url 'member-vouch-page' community.slug %}" class="text-umi-primary hover:text-umi-primary-hover font-medium">vouch for them yourself</a>.{% endif %}</p>
+  {% elif sharing.nothing_on_file %}
+  <p class="text-sm text-parish-ink/80">We don't have a phone number or a confirmed email for you. Add one in <a href="{% url 'account-settings' %}" class="text-umi-primary hover:text-umi-primary-hover font-medium">settings</a>, and you can share it with {{ other_party.display_name }} here.</p>
+  {% endif %}
+</div>
+{% endif %}

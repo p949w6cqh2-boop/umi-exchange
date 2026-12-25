@@ -1,11 +1,12 @@
 {# One ask, right now — focus + agency. Cycling never dead-ends. #}
+{# With an answer of the reader's own waiting above (_your_answer.html), it never says nothing is waiting. #}
 {% if spotlight %}
 <div class="umi-shell">
   <div class="umi-card !p-6 md:!p-8">
     <div class="flex items-center justify-between gap-3">
       <span class="umi-kicker">One ask, right now</span>
       {% if spotlight.urgency %}
-      <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-parish-ink/70 uppercase tracking-wider">
+      <span class="shrink-0 inline-flex items-center gap-1.5 text-[11px] font-semibold text-parish-ink/70 uppercase tracking-wider">
         <span class="w-2 h-2 rounded-full
           {% if spotlight.urgency == 'low' %}bg-umi-primary
           {% elif spotlight.urgency == 'medium' %}bg-parish-gold
@@ -33,7 +34,7 @@
     </div>
   </div>
 </div>
-{% else %}
+{% elif not your_answer %}
 <div class="umi-shell">
   <div class="umi-card !p-6 md:!p-8 text-center">
     <div class="umi-vignette text-parish-ink" aria-hidden="true">
@@ -42,11 +43,15 @@
     <span class="umi-kicker">One ask, right now</span>
     {% if own_asks_waiting %}
     <h2 class="font-serif text-xl font-semibold mt-3">Your ask{{ own_asks_waiting|pluralize:" is,s are" }} on the board.</h2>
-    <p class="text-sm text-parish-ink/70 mt-2">No one else is waiting right now. When a neighbor offers to help you, it shows up in your alerts.</p>
+    <p class="text-sm text-parish-ink/70 mt-2">When a neighbor offers to help you, it shows up here and in your alerts.</p>
     <a href="/c/{{ community.slug }}/offers/new/" class="btn-secondary inline-flex mt-5">Post an offer</a>
+    {% elif nobody_has_asked %}
+    <h2 class="font-serif text-xl font-semibold mt-3">Nobody has asked for anything yet.</h2>
+    <p class="text-sm text-parish-ink/70 mt-2">You can be the first. A small ask is a good one.</p>
+    <a href="/c/{{ community.slug }}/needs/new/" class="btn-secondary inline-flex mt-5">Post an ask</a>
     {% else %}
-    <h2 class="font-serif text-xl font-semibold mt-3">Every ask has an answer right now.</h2>
-    <p class="text-sm text-parish-ink/70 mt-2">Nothing is waiting, which is a good problem. Add your own if you need a hand.</p>
+    <h2 class="font-serif text-xl font-semibold mt-3">Nothing is waiting for you right now.</h2>
+    <p class="text-sm text-parish-ink/70 mt-2">When a neighbor needs a hand, their ask shows up here. Add your own if you need one.</p>
     <a href="/c/{{ community.slug }}/needs/new/" class="btn-secondary inline-flex mt-5">Post an ask</a>
     {% endif %}
   </div>

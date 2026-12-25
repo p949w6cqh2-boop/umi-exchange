@@ -174,7 +174,8 @@ reviews, because reviews get gamed and they shame the person receiving help. Sec
 policy, no money ever moves through the platform. UMI brokers a connection, not a transaction. The
 moment the board handles a payment it becomes a fraud target and a money-transmission problem, and it
 stops being a noticeboard. A neighbor can now report the person they were matched with, block a
-neighbor so the two are never matched and are hidden from each other, and a coordinator can durably
+neighbor so the two are never matched and are hidden from each other (an offer still waiting between
+them ends, and reads like any other no), and a coordinator can durably
 remove an abuser (their content leaves the board and their in-flight matches are cancelled) and
 reinstate someone later. What is still on the build list: a graduated freeze that is softer than a
 full removal, dedupe of repeated on-behalf spam, and throttles against weaponized reporting.
@@ -196,7 +197,10 @@ only that one: a helper, with an offer or without, receives the asker's details 
 community has vouched for them in person, and until then a coordinator makes the introduction
 (`docs/specs/vouch-before-volunteer-reveal.md`; offers included on the steward's call, because posting
 an offer first was one step around a narrower rule). A vouch is not vetting either, and the sentence
-above still stands: it records that someone here has met them, nothing more.
+above still stands: it records that someone here has met them, nothing more. Once both have said yes,
+either of them can also share a phone number or an email with the other on the match itself. The same
+vouch rule holds there, a block always wins, and coordinators are told that something was shared and
+never what (`docs/specs/share-on-a-match.md`).
 A neighbor who chooses to open their door has real agency; the tool's duty is
 to make sure the choice was made knowingly, the reveal was logged, and safety was never oversold.
 

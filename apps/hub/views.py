@@ -12,7 +12,8 @@ class HubResolverView(LoginRequiredMixin, View):
     """Bare /hub/ — pick the community to focus, then redirect.
 
     0 memberships → onboarding (/join/); a valid last-visited slug → there;
-    exactly 1 → straight in; otherwise (many, no valid last) → most-recent.
+    exactly 1 → straight in; otherwise (many, no valid last) → most-recent
+    (selectors.home_community, which the front page asks too).
 
     Exception, added 2026-09-11: a memberless account that is ALSO unverified does
     not go to /join/, because /join/ carries VerifiedRequiredMixin and bounces it to
@@ -23,21 +24,12 @@ class HubResolverView(LoginRequiredMixin, View):
     """
 
     def get(self, request):
-        memberships = Member.objects.filter(
-            user=request.user, is_active=True, community__is_active=True
-        ).select_related("community")
-        slugs = {m.community.slug for m in memberships}
-        if not slugs:
-            if not request.user.is_human_verified:
-                return redirect("landing")
-            return redirect("/join/")
-        last = request.session.get("hub:last_slug")
-        if last in slugs:
-            return redirect("hub:community", slug=last)
-        if len(slugs) == 1:
-            return redirect("hub:community", slug=next(iter(slugs)))
-        most_recent = max(memberships, key=lambda m: m.joined_at)
-        return redirect("hub:community", slug=most_recent.community.slug)
+        home = selectors.home_community(request)
+        if home is not None:
+            return redirect("hub:community", slug=home.slug)
+        if not request.user.is_human_verified:
+            return redirect("landing")
+        return redirect("/join/")
 
 
 class HubView(LoginRequiredMixin, TemplateView):
@@ -68,10 +60,8 @@ class HubView(LoginRequiredMixin, TemplateView):
         # The Pulse (hub v2): witnessed generosity + immediate agency. viewer is
         # required for the block filter — this is the post-login landing screen.
         ctx["pulse"] = selectors.pulse_events(self.community, viewer=self.member)
-        ctx["spotlight"] = selectors.spotlight_need(self.member)
-        ctx["own_asks_waiting"] = 0 if ctx["spotlight"] else selectors.own_asks_waiting(self.member)
+        ctx |= selectors.first_card(self.member)
         ctx["first_steps"] = selectors.first_steps(self.member)
-        ctx["cycle"] = 0
         ctx["season_impact"] = selectors.season_impact(self.member)
         if self.member.is_coordinator:
             ctx["neighbors_waiting"] = waiting_on_a_yes(self.member).neighbors_to_tell
@@ -124,7 +114,5 @@ class HubSpotlightView(HubPartialView):
         except (TypeError, ValueError):
             cycle = 0
         ctx["community"] = self.community
-        ctx["spotlight"] = selectors.spotlight_need(self.member, cycle=cycle)
-        ctx["own_asks_waiting"] = 0 if ctx["spotlight"] else selectors.own_asks_waiting(self.member)
-        ctx["cycle"] = cycle
-        return ctx
+        ctx["member"] = self.member
+        return ctx | selectors.first_card(self.member, cycle=cycle)

@@ -5,7 +5,19 @@ no confirmed email, each of those shared nothing: the helper got a bare name, an
 chosen "Phone" was never told (2026-12-23). "Offer to help" already showed only what would work.
 """
 
+from apps.communities.models import Member
 from apps.matches.models import Match
+
+
+def ways_to_offer(member):
+    """The ways a form lists for `member`: the ones that would really work, fullest first.
+
+    "Through a coordinator" is left out when nobody but `member` coordinates here, unless they have nothing
+    else: there would be no one to carry the message, or only the one choosing it (key 641)."""
+    ways = member.contact_ways()
+    if len(ways) > 1 and not Member.coordinating(member.community_id).exclude(pk=member.pk).exists():
+        ways.remove("in_app")
+    return ways
 
 
 def contact_choices(form, member):
@@ -15,11 +27,14 @@ def contact_choices(form, member):
     a missing title comes back as it was. A new form opens on the value the form starts with ("In-app"
     for an ask, NeedForm) when that would reach them, else on the fullest way that does. The words are
     the ones "Offer to help" uses.
+
+    Where "in_app" was the start and isn't offered, nothing is ticked: sharing a phone or an email is
+    somebody's own choice, never a setting they had to notice and undo.
     """
-    ways = member.contact_ways()
+    ways = ways_to_offer(member)
     chosen = form["contact_pref"].value()
     if not form.is_bound and chosen not in ways:
-        chosen = ways[0]
+        chosen = None if chosen == "in_app" else ways[0]
     words = dict(Match.HELPER_CONTACT_CHOICES)
     return [
         (value, words.get(value, label), value == chosen)
