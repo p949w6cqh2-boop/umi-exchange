@@ -325,8 +325,10 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
             ctx["my_yes"], ctx["their_yes"] = match.helper_said_yes, match.asker_said_yes
             ctx["other_party"] = match.need.requester
 
-        # What the accept box may promise, from the rule that will do the revealing.
-        if match.status == "proposed" and ctx["is_participant"]:
+        # What the accept box may promise, from the rule that will do the revealing. Afterwards it says whose
+        # turn it is to reach out, by what the reader shares themselves: never by what the other person could
+        # share and hasn't, and never by a block (key 641).
+        if match.status in ("proposed", "accepted", "fulfilled") and ctx["is_participant"]:
             ctx["promise"] = match.what_a_yes_shares(member)
         # Nobody besides the two of them coordinates here, so the page doesn't point them to a coordinator.
         ctx["nobody_to_carry"] = ctx["is_participant"] and not match.coordinators_besides_the_two().exists()

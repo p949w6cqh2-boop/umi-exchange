@@ -87,12 +87,13 @@
       <div class="space-y-2">
         {% for value, label, chosen in contact_choices %}
         <label class="flex items-center gap-3 min-h-[44px] cursor-pointer">
-          <input type="radio" name="contact_pref" value="{{ value }}" {% if chosen %}checked{% endif %}
+          <input type="radio" name="contact_pref" value="{{ value }}" {% if chosen %}checked{% endif %} required
                  class="w-4 h-4 accent-[var(--umi-primary)]">
           <span class="text-base text-parish-ink/80">{{ label }}</span>
         </label>
         {% endfor %}
       </div>
+      {% if form.contact_pref.errors %}<p class="text-sm text-red-600 mt-1" role="alert">{{ form.contact_pref.errors.0 }}</p>{% endif %}
     </fieldset>
 
     {# Submit #}

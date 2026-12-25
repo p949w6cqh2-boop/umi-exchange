@@ -781,12 +781,9 @@ def test_one_notice_that_fails_does_not_stop_the_rest(monkeypatch):
 
 # ── when only a name is shared ────────────────────────────────────
 
-WAY_OUT = (
-    "may reach out to you. If you hear nothing in a few days, you can cancel this match below, "
-    "and the ask goes back on the board."
-)
-NAME_ONLY = "No phone or email is shared here. A coordinator can pass a message along."
-NOBODY = "No phone or email is shared here, and nobody else here can pass a message along."
+WAY_OUT = "If you hear nothing in a few days, you can cancel this match below, and the ask goes back on the board."
+NAME_ONLY = "Neither of you can see how to reach the other yet. A coordinator can pass a message along."
+NOBODY = "Neither of you can see how to reach the other yet, and nobody else here can pass a message along."
 
 
 @pytest.fixture
@@ -825,8 +822,8 @@ def test_the_notice_promises_nobody(names_only):
 
 def test_each_of_them_has_a_way_out_if_nothing_comes_of_it(names_only):
     read, _notices = _what_they_read(names_only)
-    for page, other in zip(read[2:], ("Ben", "Ada"), strict=True):
-        assert f"{NAME_ONLY} If you shared yours, {other} {WAY_OUT}" in page
+    for page in read[2:]:
+        assert f"{NAME_ONLY} {WAY_OUT}" in page
 
 
 @pytest.mark.parametrize("by_the_coordinator", [True, False])
@@ -864,11 +861,11 @@ def test_nobody_is_told_of_a_coordinator_who_isnt_there(names_only, why):
         world.ben.save(update_fields=["role"])
     read, notices = _what_they_read(world)
     waiting, connected = read[:2], read[2:]
-    assert "so Ben will see only your name." in waiting[0]
+    assert "so Ben will see only your name, and won't be able to call or write to you here." in waiting[0]
     for page in [*waiting, *connected, *notices]:
         assert "A coordinator can" not in page and "one of them" not in page
-    for page, other in zip(connected, ("Ben", "Ada"), strict=True):
-        assert f"{NOBODY} If you shared yours, {other} {WAY_OUT}" in page
+    for page in connected:
+        assert f"{NOBODY} {WAY_OUT}" in page
     assert notices == ["You'll see only their name for now. Open the match to see where things stand."]
 
 
@@ -886,7 +883,7 @@ def test_a_coordinator_whose_details_wait_for_a_vouch_is_told_what_releases_them
     page = _words(_client(world.ben).get(where))
     assert "A coordinator can put you in touch" not in page
     assert "A neighbor's details reach a helper once this community has vouched for them in person." in page
-    assert f"Ada {WAY_OUT}" in page
+    assert f"If you shared yours, Ada may reach out to you. {WAY_OUT}" in page
 
 
 def test_the_way_out_is_only_for_a_name_alone_while_the_match_is_open(world):
@@ -901,7 +898,8 @@ def test_the_way_out_is_only_for_a_name_alone_while_the_match_is_open(world):
     assert "If you hear nothing" in _words(_client(world.ben).get(where))
     match.transition_to("fulfilled")
     done = _words(_client(world.ben).get(where))
-    assert NAME_ONLY in done and "If you hear nothing" not in done
+    assert "No phone or email is shared here. A coordinator can pass a message along." in done
+    assert "If you hear nothing" not in done
     # A coordinator looks on at both people, and reads what they always did.
     over = _words(_client(world.cora).get(where))
     assert "Shares no phone or email here. A coordinator can pass a message along." in over

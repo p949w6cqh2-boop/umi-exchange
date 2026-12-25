@@ -1,0 +1,6 @@
+{% comment %}The other person's details are open below. Whoever shared none of their own is the only one who can
+   make the first call, and used to read that both sides were shared (key 641).{% endcomment %}
+{% if promise.mine == "details" %}Contact details are open below, shared between the two of you{% if not nobody_to_carry %} and your coordinators{% endif %}. Reach out and arrange the exchange.
+{% elif promise.mine == "coordinators" and not nobody_to_carry %}{{ other_party.display_name }} sees only your name. A coordinator arranges this with you both, and {{ other_party.display_name }}'s details are below.
+{% else %}{{ other_party.display_name }} sees only your name{% if promise.mine == "held" %} for now{% endif %}, so they can't call or write to you here. That's okay. Their details are below, {% if is_requester %}so you can reach out first.{% else %}and they may be waiting to hear from you.{% endif %}
+{% endif %}

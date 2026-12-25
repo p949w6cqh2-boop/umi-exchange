@@ -35,6 +35,7 @@ class NeedForm(forms.ModelForm):
             "neighborhood": forms.TextInput(attrs={"class": INPUT, "placeholder": "e.g., Westside, near the park"}),
             "contact_pref": forms.RadioSelect(),
         }
+        error_messages = {"contact_pref": {"required": "Pick one, so your helper knows how to reach you."}}
 
     def __init__(self, *args, community=None, member=None, **kwargs):
         super().__init__(*args, **kwargs)

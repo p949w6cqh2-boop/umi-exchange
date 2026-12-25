@@ -5,6 +5,12 @@
 
 ## Unreleased
 
+- **When you're matched, the page says whose turn it is to reach out.** If you share no phone or email,
+  it used to say contact details were shared between the two of you. So you waited for a call the other
+  person had no way to make. Now it says they see only your name, and that you can reach out first. When
+  neither of you shares anything, it says that too. And if you're the only coordinator in a community,
+  "Through a coordinator" isn't offered to you any more, because that would be you. You pick a way that
+  reaches you, and nothing is picked for you.
 - **If your helper can't come after all, you hear it plainly.** The notice used to say only that the
   match was cancelled. Now it says your neighbor can't help with this one, and that your ask is back on
   the board. The match page says so too, and opens your ask. Before anyone cancels, it reminds them that
