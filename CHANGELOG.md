@@ -5,6 +5,17 @@
 
 ## Unreleased
 
+- **An ask isn't called answered until somebody is really on it.** An offer that could no longer happen
+  still counted: one that was taken down, or from a neighbor already helping someone else. The ask went
+  quiet on the home page and on the coordinators' list, and whoever asked was forgotten. Now it stays in
+  front of people until two neighbors have said yes, or an offer that can still go ahead is waiting.
+- **If someone is waiting for your answer, your home page says so first.** It used to say nothing was
+  waiting while a neighbor's offer sat in your alerts. Now the first card says who offered to help, and
+  opens the match so you can say yes or no. And a board where nobody has asked for anything yet says
+  that, where it used to say every ask had an answer.
+- **Blocking someone also says no to an offer still waiting between you.** The words beside the button
+  say so before you press it. They read what anyone reads after a no, and they aren't told about the
+  block. If you had both already said yes, ending it is still up to the two of you.
 - **"Join with your code" starts you in the right place.** On a community's own public page, that
   button used to open the sign-in page, even if you had no account yet. Now it makes your account
   first, then asks for your code. Been here before? Signing in is right under it, and it brings you

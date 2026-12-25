@@ -179,7 +179,7 @@ def _parts(client, member):
 def test_your_own_waiting_ask_is_not_called_answered(client, world):
     NeedFactory(community=world.community, requester=world.frances, title="A ride on Friday")
     spotlight, _ = _parts(client, world.frances)
-    assert "Every ask has an answer" not in spotlight
+    assert "Nothing is waiting for you" not in spotlight
     assert "Your ask is on the board." in spotlight
 
 
@@ -190,16 +190,18 @@ def test_two_of_your_own_asks_are_counted_as_asks(client, world):
     assert "Your asks are on the board." in spotlight
 
 
-def test_an_empty_board_still_says_nothing_is_waiting(client, world):
+def test_a_board_whose_asks_are_all_done_says_nothing_is_waiting(client, world):
+    NeedFactory(community=world.community, requester=world.nuala, status="fulfilled")
     spotlight, _ = _parts(client, world.frances)
-    assert "Every ask has an answer right now." in spotlight
+    assert "Nothing is waiting for you right now." in spotlight
 
 
 def test_your_ask_with_a_neighbor_on_it_is_not_called_waiting(client, world):
     need = NeedFactory(community=world.community, requester=world.frances)
-    MatchFactory(need=need, proposed_by=world.tomas, status="proposed")
+    MatchFactory(need=need, proposed_by=world.tomas, status="accepted")
     spotlight, _ = _parts(client, world.frances)
-    assert "Every ask has an answer right now." in spotlight
+    assert "on the board." not in spotlight
+    assert "Nothing is waiting for you right now." in spotlight
 
 
 def test_a_neighbors_ask_comes_before_the_line_about_your_own(client, world):
