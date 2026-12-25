@@ -5,6 +5,12 @@
 
 ## Unreleased
 
+- **If an email doesn't go out, the page says so.** When you signed up, it said "We've sent a confirmation
+  link" even when our email had failed, and you waited for a letter nobody had sent. Now it tells you, and
+  what you can do instead: try again later, or ask a coordinator to vouch for you in person. "Send the
+  link again" says so too, where it used to end on an error page. And when someone signs you up in person
+  and the email fails, they hand you a paper code, so you still have a way back in. Whoever runs the site
+  can have their phone told when its email stops working.
 - **Matched, but you only have each other's name? Now you can share a number right there.** An ask or an
   offer says how to reach you before you know who will answer. So two neighbors who both picked "Through
   a coordinator" could say yes and have no way to call. Now the match page lets you share your phone

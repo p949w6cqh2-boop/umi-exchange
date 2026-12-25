@@ -49,12 +49,14 @@ from .models import RecoveryCredential
 from .ratelimit import check as rate_check
 from .usernames import account_named
 from .verification import (
+    EMAIL_DID_NOT_GO_KEY,
     PENDING_EMAIL_KEY,
     PENDING_JOIN_CODE_KEY,
     email_state,
     honeypot_timestamp,
     join_code_in,
     keep_join_code,
+    letter_went,
     mail_quietly,
     read_add_email_token,
     read_email_token_claims,
@@ -121,10 +123,13 @@ class RegisterView(CreateView):
             # session) so the waiting page and the resend button can reach it. The same
             # words whether or not the address is taken: #171.
             self.request.session[PENDING_EMAIL_KEY] = email
-            # The account already exists: a mail failure must not 500 here (and the 500 would
-            # only ever fall on the "address is free" branch). The resend button is the retry.
-            mail_quietly(send_registration_email, self.request, self.object, email)
-            messages.info(self.request, "We've sent a confirmation link to your email. Click it to finish setup.")
+            # The account already exists: a mail failure must not 500 here. The waiting page says the
+            # link didn't go, and its button tries again.
+            if letter_went(send_registration_email, self.request, self.object, email):
+                messages.info(self.request, "We've sent a confirmation link to your email. Click it to finish setup.")
+            else:
+                self.request.session[EMAIL_DID_NOT_GO_KEY] = email
+                messages.error(self.request, "Your account is made, but the email with your link didn't go out.")
         return response
 
 
@@ -282,8 +287,10 @@ class SettingsView(LoginRequiredMixin, UpdateView):
         taken = get_user_model().objects.filter(email__iexact=requested).exclude(pk=user.pk).exists()
         if not taken:
             mail_quietly(send_add_email_verification, self.request, user, requested)
-        # Kept for a taken address too, so the page answers exactly like success.
+        # Kept for a taken address too, so the page answers exactly like success. The same goes for a
+        # link that would not go out: only a free address was written to, so this page never says it.
         self.request.session[PENDING_EMAIL_KEY] = requested
+        self.request.session.pop(EMAIL_DID_NOT_GO_KEY, None)
 
         messages.success(
             self.request,
@@ -305,6 +312,7 @@ class SettingsView(LoginRequiredMixin, UpdateView):
             self.request.session.pop(PENDING_EMAIL_KEY, None)
             pending = None
         ctx["pending_email"] = pending
+        ctx["email_did_not_go"] = pending and pending == self.request.session.get(EMAIL_DID_NOT_GO_KEY)
         from django.conf import settings
 
         ctx["enable_2fa"] = getattr(settings, "ENABLE_2FA", False)
@@ -492,20 +500,24 @@ class VerifySendView(LoginRequiredMixin, View):
         needs_address = bool(user.email) and user.email_confirmed_at is None
         if not needs_human and not needs_address:
             return redirect("hub:index")
-        if not user.email:
-            pending = request.session.get(PENDING_EMAIL_KEY)
-            if pending:
-                # Registered with an address that is not on the account yet (option C).
-                send_registration_email(request, user, pending)
-                messages.success(request, "Confirmation link sent. Check your inbox (and spam folder).")
-                return redirect("verify-pending")
+        # An address given at registration is not on the account yet (option C).
+        address = user.email or request.session.get(PENDING_EMAIL_KEY)
+        if not address:
             messages.info(
-                request,
-                "There's no email on your account — ask a coordinator at church to vouch for you instead.",
+                request, "There's no email on your account. Ask a coordinator at church to vouch for you instead."
             )
             return redirect("verify-pending")
-        send_verification_email(request, user)
-        messages.success(request, "Confirmation link sent — check your inbox (and spam folder).")
+        if user.email:
+            went = letter_went(send_verification_email, request, user)
+        else:
+            went = letter_went(send_registration_email, request, user, address)
+        if went:
+            request.session.pop(EMAIL_DID_NOT_GO_KEY, None)
+            messages.success(request, "Confirmation link sent. Check your inbox (and spam folder).")
+        else:
+            request.session[EMAIL_DID_NOT_GO_KEY] = address
+            or_else = ", or ask a coordinator to vouch for you" if needs_human else ""
+            messages.error(request, f"The email didn't go out this time. Try again later{or_else}.")
         return redirect("verify-pending" if needs_human else "account-settings")
 
 
@@ -542,7 +554,9 @@ class VerifyPendingView(LoginRequiredMixin, TemplateView):
         ctx["not_yet"] = "check" in self.request.GET
         # An address typed at registration is not on the account until its link is
         # clicked (option C); the session is the only place it waits.
-        ctx["pending_email"] = self.request.session.get(PENDING_EMAIL_KEY)
+        address = self.request.user.email or self.request.session.get(PENDING_EMAIL_KEY)
+        ctx["address"] = address
+        ctx["email_did_not_go"] = address and address == self.request.session.get(EMAIL_DID_NOT_GO_KEY)
         ctx["invite_code"] = self.request.session.get(PENDING_JOIN_CODE_KEY)
         return ctx
 
@@ -565,7 +579,9 @@ def issue_recovery_code(request, user):
     return plaintext
 
 
-def render_recovery_code(request, code, owner, *, continue_url, first_time=False, reset_url=None):
+def render_recovery_code(
+    request, code, owner, *, continue_url, first_time=False, reset_url=None, email_did_not_go=False
+):
     """The page with the paper code. `owner` is whose code it is, passed in and never read off the
     request: after an assisted sign-up the person signed in is the coordinator, and after a code is
     redeemed nobody is. The code is useless without the username, so the sheet carries both."""
@@ -578,6 +594,7 @@ def render_recovery_code(request, code, owner, *, continue_url, first_time=False
             "continue_url": reset_url or continue_url,
             "first_time": first_time,
             "reset_url": reset_url,
+            "email_did_not_go": email_did_not_go,
         },
     )
 

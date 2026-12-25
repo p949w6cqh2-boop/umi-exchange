@@ -159,7 +159,7 @@ def test_a_notice_starts_with_its_own_words():
 
 
 def test_no_sender_in_the_code_uses_the_old_names():
-    senders = {"send_mail", "mail_quietly", "EmailMessage", "EmailMultiAlternatives"}
+    senders = {"send_mail", "mail_quietly", "letter_went", "EmailMessage", "EmailMultiAlternatives"}
     found, wrong = 0, []
     for path in Path("apps").rglob("*.py"):
         if "tests" in path.parts or "migrations" in path.parts:

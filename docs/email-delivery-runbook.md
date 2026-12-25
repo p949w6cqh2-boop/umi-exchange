@@ -16,6 +16,9 @@
   `config/settings/base.py` §Email.
 - `production.py` auto-upgrades console→SMTP **only when `EMAIL_HOST_USER` is set** — so the
   fix is entirely .env configuration, zero code.
+- In production the SMTP sender is `apps.health.mail.EmailBackend`: Django's own, plus a note when a letter
+  is refused. `GET /health/mail/` reads that note and checks that the mail company still lets us in, so a
+  monitor can say when email stops (`docs/monitoring-runbook.md`, "Is the email working?").
 - `python manage.py send_smoke <address>` (new) sends one real message and prints the
   active backend first — "it ran" can never be mistaken for "it delivered."
 
