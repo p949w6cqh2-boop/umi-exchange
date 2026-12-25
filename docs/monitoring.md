@@ -22,6 +22,7 @@ Prometheus/Grafana, no self-hosted uptime container alongside the external pinge
 |---|---|---|
 | Container health (db, **app**) | Docker `healthcheck` in `docker/docker-compose.prod.yml` | `restart: unless-stopped` + `depends_on: condition: service_healthy`. The **app** healthcheck was added (it had none); it probes `/health/`. |
 | Public URL up + **TLS cert expiry** | **UptimeRobot** (external, free tier) | An HTTP(S) monitor on `https://<domain>/health/`, 5-minute interval, with SSL/domain expiry alerts on. External by design: a pinger that runs on the same droplet cannot tell you the droplet is down. |
+| **Outgoing email** | **UptimeRobot**, a second monitor | `https://<domain>/health/mail/?token=<value>`, 5-minute interval. It says whether the mail company lets us in and whether it refused a letter. Setup and what each answer means: `docs/monitoring-runbook.md`, "Is the email working?". |
 | **Host disk** (+ a backstop health/cert check) | `scripts/monitor.sh` via cron | An external pinger cannot see the host's filesystem; this script can. |
 
 **Why external and not self-hosted:** the decision record's reasoning is subsidiarity and data
