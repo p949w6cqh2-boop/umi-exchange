@@ -106,6 +106,12 @@ def test_a_coordinator_who_is_gone_carries_nothing(world, gone):
     assert "in_app" not in dict(_ways(_ask_form(world.cora)))
 
 
+def test_with_no_coordinator_at_all_nobody_is_offered_one(world):
+    """The only one's account can be turned off. Then the choice leads nowhere for everybody."""
+    _account(world.cora, is_active=False)
+    assert _ways(_ask_form(world.ada)) == [("email", False), ("phone", False), ("any", False)]
+
+
 def test_with_nothing_else_to_share_it_stays(world):
     _account(world.cora, phone="", email_confirmed_at=None)
     assert _ways(_ask_form(world.cora)) == [("in_app", True)]

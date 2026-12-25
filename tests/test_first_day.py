@@ -689,6 +689,7 @@ def _ways(html):
 @pytest.mark.parametrize("page", ["need-create", "offer-create"])
 def test_a_post_form_shows_only_what_would_reach_you(page):
     community = CommunityFactory()
+    MemberFactory(community=community, role="coordinator")  # someone to carry an "In-app" message (key 641)
     nobody = MemberFactory(community=community, user=UserFactory(email=None, phone=""))
     phoned = MemberFactory(community=community, user=UserFactory(email=None, phone="555-0100"))
     where = reverse(page, args=[community.slug])
