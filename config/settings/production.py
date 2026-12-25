@@ -181,3 +181,6 @@ LOGGING = {
 # (User.email_notifications).
 if EMAIL_HOST_USER and EMAIL_BACKEND.endswith("console.EmailBackend"):  # noqa: F405
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+# The same delivery, plus a note when a letter is refused, for whoever watches /health/mail/.
+if EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend":
+    EMAIL_BACKEND = "apps.health.mail.EmailBackend"

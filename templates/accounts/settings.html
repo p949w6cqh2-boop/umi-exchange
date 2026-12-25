@@ -33,8 +33,13 @@
         2026-10-02). A taken address shows the same words: no oracle.
       {% endcomment %}
       <p class="text-sm text-parish-ink/80 mt-2" role="status">
+        {% if email_did_not_go %}
+        We couldn't send a link to <strong class="break-words">{{ pending_email }}</strong> just now.
+        To try once more, type the address again and press Save changes.
+        {% else %}
         We sent a link to <strong>{{ pending_email }}</strong>. Your email shows here once you click it.
         Nothing came? Look in your spam or junk folder. To get a new link, type the address again and press Save changes.
+        {% endif %}
       </p>
       {% endif %}
     </div>

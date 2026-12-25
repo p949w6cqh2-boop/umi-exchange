@@ -16,6 +16,8 @@ from django.http import HttpResponseForbidden, JsonResponse
 from django.utils.crypto import constant_time_compare
 from django.views import View
 
+from . import mail
+
 _COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
 
@@ -72,3 +74,24 @@ class HealthCheckView(View):
             status_code = 503
 
         return JsonResponse(checks, status=status_code)
+
+
+class MailHealthView(View):
+    """
+    GET /health/mail/?token=<value> — can a letter leave this server? 200 when one can, 503 when not.
+
+    A page of its own, because mail being down is no reason to restart the app or call the site down,
+    and both read /health/. Every read knocks on the mail company's door, so the monitor sets the pace,
+    and without HEALTH_CHECK_TOKEN set nobody can ask.
+    """
+
+    def get(self, request):
+        token = getattr(settings, "HEALTH_CHECK_TOKEN", "")
+        if not token or not constant_time_compare(request.GET.get("token", ""), token):
+            return HttpResponseForbidden("Forbidden")
+        door, letters = mail.door(), mail.letters()
+        well = door == "open" and letters == "none refused"
+        # A monitor may look for the word "ok", so nothing in the other answer may hold it.
+        return JsonResponse(
+            {"status": "ok" if well else "failing", "door": door, "letters": letters}, status=200 if well else 503
+        )

@@ -33,18 +33,36 @@ from django.utils.crypto import salted_hmac
 logger = logging.getLogger(__name__)
 
 
+def _sent(send, *args, **kwargs):
+    """Run a send. False, and a line in the log, when the mail server would not have it."""
+    try:
+        send(*args, **kwargs)
+    except (smtplib.SMTPException, OSError) as error:
+        # What kind of failure, not its words: a mail server's answer repeats the address it refused.
+        name, kind = getattr(send, "__name__", "send"), type(error).__name__
+        logger.error("mail delivery failed in %s: %s %s", name, kind, getattr(error, "smtp_code", ""))
+        return False
+    return True
+
+
+def letter_went(send, *args):
+    """Run a send and say whether the letter went out, so the page can say so too.
+
+    Only for a letter that goes to the same address whatever the answer is, like the one after
+    signing up: a free address gets its link and a taken one a note to its owner. Where only some
+    answers send, this would tell them apart. Those stay with mail_quietly."""
+    return _sent(send, *args)
+
+
 def mail_quietly(send, *args, **kwargs):
-    """Run a send; log a delivery failure instead of raising it.
+    """Run a send; log a delivery failure instead of raising it, and tell the caller nothing.
 
     Whether mail went out must never decide the response. These views send on only SOME
     branches (a free address gets a link, a taken one does not; a known address gets its
     usernames, an unknown one gets nothing), so an SMTP failure that turns into a 500 says
     which branch ran, and that is exactly the registered-or-not answer the pages refuse to
     give (2026-10 bug hunt). Django's own PasswordResetForm swallows the same way."""
-    try:
-        send(*args, **kwargs)
-    except (smtplib.SMTPException, OSError):
-        logger.exception("mail delivery failed in %s", getattr(send, "__name__", "send"))
+    _sent(send, *args, **kwargs)
 
 
 EMAIL_VERIFY_SALT = "accounts.email-verify"
@@ -166,6 +184,9 @@ def send_email_changed_notice(user, old_address, new_address):
 # The address waits in the SESSION, never on the user row, so the waiting page can say
 # where the link went and the resend button can reach it.
 PENDING_EMAIL_KEY = "pending_email"
+# The address whose link would not go out, kept until one does, so the pages stop saying "we sent".
+# The address and not a yes or no: one on the account and one still waiting each have a link.
+EMAIL_DID_NOT_GO_KEY = "email_did_not_go"
 
 # A join link's code (the parish flyer's QR), kept in the SESSION while its holder signs in,
 # signs up and confirms their email, so the join page can offer it again and the confirmation

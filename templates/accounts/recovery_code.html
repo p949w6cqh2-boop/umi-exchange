@@ -15,6 +15,11 @@
   }
 </style>
 <div class="max-w-lg mx-auto">
+  {% if email_did_not_go %}
+  {# For the helper beside them, so it stays off the paper. #}
+  <p class="no-print umi-card mb-6 text-base text-parish-ink" role="status">The account is made, but our email to them didn't go out. Give them this
+    paper code, and vouch for them so they can join. Later they can add their email in their settings.</p>
+  {% endif %}
   <div id="recovery-sheet" class="umi-card space-y-5">
     <h1 class="font-serif text-2xl font-semibold tracking-tight text-parish-ink">
       {% if reset_url %}Your new recovery code{% else %}Your recovery code{% endif %}
@@ -22,7 +27,7 @@
     {% if reset_url %}
     <p class="text-base text-parish-ink">Your old code is used up. This new one replaces it. Write it down before you set your new password.</p>
     {% else %}
-    <p class="text-base text-parish-ink">If you ever forget your password, this code lets you set a new one. You have no email on your account, so this is your way back in.</p>
+    <p class="text-base text-parish-ink">If you ever forget your password, this code lets you set a new one. {% if email_did_not_go %}Your email isn't on your account yet{% else %}You have no email on your account{% endif %}, so this is your way back in.</p>
     {% endif %}
 
     {# Both, because the way back in asks for both. A sheet with the code alone sent people away. #}

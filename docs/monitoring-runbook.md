@@ -217,6 +217,47 @@ type as interrupting — is the direction that can quietly re-open box 1; record
 Box 1 needs all three: an interrupting channel (step 2 of the hand-list, founder's), this check,
 and that unannounced trip.
 
+## Is the email working? A second monitor on `/health/mail/` (built 2026-12-25)
+
+`/health/` says nothing about email, on purpose. Docker restarts the app on it and it wakes people, and
+mail being down is no reason for either. So email has a page of its own. Every read connects to the mail
+company, signs in, gives our sender address, and leaves without sending a letter. It also says whether
+the last letter the site tried was refused.
+
+It answers only to `HEALTH_CHECK_TOKEN`. With no token set, it answers 403 to everyone.
+
+**Setting it up (founder's hand, about a minute):**
+
+1. In UptimeRobot, open the monitor that watches the site and copy its address.
+2. Make a new HTTP(s) monitor with that address, and put `mail/` right after `/health/`, so it ends in
+   `/health/mail/?token=<value>`.
+3. Name it "Site email", every 5 minutes, with the same alert contacts as the first one, push included.
+4. It turns green on its first check. If it says 403, the address was copied without its token.
+
+| The page says | It means | What to do |
+|---|---|---|
+| 200, `"door": "open"`, `"letters": "none refused"` | Email works. | Nothing. |
+| 503, `closed: our sign-in was refused` | The key in the server's settings ran out or was replaced. | Make a new key at the mail company and put it in the settings. |
+| 503, `closed: our sender address was refused` | The mail company stopped trusting our domain. | Check the domain on their site. |
+| 503, `closed: we could not get through` | Nobody answered, or the connection failed. | Look at their status page. It may pass by itself. |
+| 503, `closed: mail is not set up` | The server started without its mail settings, so every letter goes to a log. | Fix the settings and start it again. |
+| 503, `"letters": "refused"` | The last letter the site tried didn't go out. | Look in `umi-errors.log` and `umi.log` for "failed". `SMTPRecipientsRefused` is one bad address. Anything else is ours, like a daily limit. |
+
+A refused letter shows until another one goes out, or for an hour. So after an outage the page can stay
+red for a while with the door open again. That letter was lost all the same: nothing sends it a second time.
+
+**Trying it, with nothing broken.** On the server, in the app container:
+
+```
+python manage.py shell -c "from apps.health.mail import note_letter; note_letter(went=False)"
+```
+
+The page turns red as if a letter had been refused, and the alert should reach the phone within about ten
+minutes. Nobody using the site notices. `note_letter(went=True)` puts it back.
+
+**What it cannot see:** a letter the mail company took and then lost, or one that landed in someone's
+spam. Only a person looking in their inbox finds that.
+
 ## What this deliberately does not do
 
 - No Sentry, no hosted error aggregation — decided and documented; `SENTRY_DSN` stays empty.

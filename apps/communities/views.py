@@ -1304,7 +1304,7 @@ class IntakeRegisterView(LoginRequiredMixin, TemplateView):
 
     def post(self, request, *args, **kwargs):
         from apps.accounts.forms import RegistrationForm
-        from apps.accounts.verification import send_registration_email
+        from apps.accounts.verification import letter_went, send_registration_email
         from apps.accounts.views import issue_recovery_code, render_recovery_code
 
         here = reverse("intake-register", kwargs={"slug": self.community.slug})
@@ -1325,11 +1325,15 @@ class IntakeRegisterView(LoginRequiredMixin, TemplateView):
                 request=request,
                 details={"community": self.community.slug},
             )
-        if email:
-            send_registration_email(request, user, email)
+        if email and letter_went(send_registration_email, request, user, email):
             messages.success(request, f"Account {user.username} made. A confirmation link went to their email.")
             return redirect(here)
-        return render_recovery_code(request, code, user, continue_url=here, first_time=True)
+        if email:
+            # The account has no address on it until a link is tapped, so without one they get paper.
+            code = issue_recovery_code(request, user)
+        return render_recovery_code(
+            request, code, user, continue_url=here, first_time=True, email_did_not_go=bool(email)
+        )
 
 
 class VouchPageView(LoginRequiredMixin, TemplateView):
