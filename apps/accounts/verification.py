@@ -15,8 +15,10 @@ One helper module, three jobs:
 
 import hashlib
 import logging
+import re
 import smtplib
 import time
+from urllib.parse import parse_qs, urlsplit
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -170,6 +172,26 @@ PENDING_EMAIL_KEY = "pending_email"
 # link can bring them back to it (JoinCommunityView, ConfirmAddEmailView). Only the code is
 # kept, never a URL: nothing redirects anywhere a visitor typed.
 PENDING_JOIN_CODE_KEY = "pending_join_code"
+# What a join code can look like (generate_join_code makes 8 of these; the field allows 12).
+JOIN_CODE_SHAPE = re.compile(r"[A-Z0-9]{1,12}")
+
+
+def keep_join_code(request, typed):
+    """Keep a well-formed join code for the join page to offer. True if this was one. Says nothing
+    about whether any community has it: only the join form answers that, to someone signed in."""
+    code = typed.strip().upper()
+    if not JOIN_CODE_SHAPE.fullmatch(code):
+        return False
+    request.session[PENDING_JOIN_CODE_KEY] = code
+    return True
+
+
+def join_code_in(address):
+    """The code in a join link, or "" when the address is anything else."""
+    parts = urlsplit(address)
+    if parts.path != reverse("community-join"):
+        return ""
+    return parse_qs(parts.query).get("code", [""])[0]
 
 
 def send_registration_email(request, user, email):

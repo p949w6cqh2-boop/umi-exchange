@@ -1,0 +1,22 @@
+{% comment %}The sign-in form and the ways back in. On its own on the plain page, folded away on the one a
+   join link opens (accounts/login.html).{% endcomment %}
+      <form method="post" class="space-y-5">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <p class="text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{{ form.non_field_errors.0 }}</p>
+        {% endif %}
+        {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}" class="umi-label">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<p class="text-sm text-red-600 mt-1.5">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+        {% endfor %}
+        <button type="submit" class="w-full btn-primary !mt-7">Sign in</button>
+      </form>
+      {# Two rows, and no link broken across lines: side by side, "Have a recovery code?" ran into the #}
+      {# next link on a phone, and it is the only way back in for someone with no email. #}
+      <div class="flex flex-col gap-3 mt-6 pt-5 border-t border-[var(--umi-border)]">
+        <span class="text-sm text-parish-ink/70"><a href="{% url 'password_reset' %}" class="inline-block py-1 whitespace-nowrap hover:text-parish-ink transition-colors duration-300">Forgot password?</a> &middot; <a href="{% url 'username_recovery' %}" class="inline-block py-1 whitespace-nowrap hover:text-parish-ink transition-colors duration-300">Forgot username?</a> &middot; <a href="{% url 'recovery-code-redeem' %}" class="inline-block py-1 whitespace-nowrap hover:text-parish-ink transition-colors duration-300">Have a recovery code?</a>{% if phone_codes_enabled %} &middot; <a href="{% url 'phone-recover' %}" class="inline-block py-1 whitespace-nowrap hover:text-parish-ink transition-colors duration-300">Get a code by phone</a>{% endif %}</span>
+        {% if not invited %}<span class="text-sm text-parish-ink/70">New here? <a href="{% url 'register' %}" class="font-semibold text-umi-primary hover:text-umi-primary-hover">Create an account</a></span>{% endif %}
+      </div>
