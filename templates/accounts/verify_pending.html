@@ -44,6 +44,11 @@
           </p>
         </div>
       </div>
+      {% if invite_code %}
+      {% comment %}What they brought, never whether it is right: only the join form answers that. The session
+      forgets it when they are signed out, and waiting for a coordinator can take days.{% endcomment %}
+      <p class="text-base text-parish-ink mt-5">The invite code you came with is <strong class="font-mono whitespace-nowrap">{{ invite_code }}</strong>. Keep it. You'll need it to join.</p>
+      {% endif %}
       <p class="text-sm text-parish-ink/70 mt-6 pt-5 border-t border-[var(--umi-border)] text-center">
         You can still <a href="{% url 'hub:index' %}" class="font-semibold text-umi-primary hover:text-umi-primary-hover">look around</a> in the meantime.
       </p>

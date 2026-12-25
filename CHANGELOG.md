@@ -5,6 +5,14 @@
 
 ## Unreleased
 
+- **The join page says whose account is open.** On a phone or tablet a neighbor was just using, someone new
+  could type their own name, press Join, and carry on in that neighbor's account without knowing it. Now
+  the page names the account, with "Not you? Sign out" beside it, and signing out there brings you back to
+  your invite code.
+- **Sign-up names every step.** With an invite code you make an account, tap the link in the email we send
+  you, and then join. The pages used to skip the one in the middle. The email box says what to do if you
+  don't have one: leave it empty, and a coordinator can vouch for you in person. If you have to wait for
+  that, the page shows the code you came with, so you can keep it.
 - **On a phone, words stay whole and your alerts fit the screen.** The bar at the top used to break words
   in the middle, like "Communit" and "y Settings", and beside a long community name they fell apart into
   single letters. Tapping the bell opened a list whose left side was off the screen. Now the list is as
@@ -43,8 +51,8 @@
 - **Scan an invite code and you know what to do next.** Opening a community's join link without an
   account used to land you on "Welcome back", with "Create an account" in one small line at the bottom.
   Now the page says you have an invite code, and the first button makes your account. Been here before?
-  Signing in is right under it. When you get to the join page in that same browser, your code is
-  already filled in.
+  Signing in is right under it. If you go straight on in that same browser, your code is already filled in
+  when you get to the join page.
 - **You hear about the invite code before you sign up, not after.** Joining a community takes a code
   from someone in it. The front page and the sign-up page say so now. Starting your own community
   doesn't take one.

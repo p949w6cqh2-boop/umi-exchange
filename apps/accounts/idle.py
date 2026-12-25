@@ -23,6 +23,8 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 
+from .verification import join_code_in
+
 SESSION_KEY = "idle_last_seen"
 BACKGROUND_HEADER = "X-Umi-Background"
 
@@ -46,11 +48,12 @@ class IdleTimeoutMiddleware:
 def _sign_out(request, limit):
     logout(request)
     minutes = max(1, limit // 60)
-    messages.info(
-        request,
-        f"You were signed out after {minutes} minute{'' if minutes == 1 else 's'} without activity, "
-        "to keep your account safe. Sign in to pick up where you left off.",
-    )
+    out = f"signed out after {minutes} minute{'' if minutes == 1 else 's'} without activity"
+    if join_code_in(request.get_full_path()):
+        # Most likely somebody new, on a device a neighbor left signed in: they have nothing to pick up.
+        messages.info(request, f"Whoever was signed in here was {out}.")
+    else:
+        messages.info(request, f"You were {out}, to keep your account safe. Sign in to pick up where you left off.")
     if getattr(request, "htmx", False):
         # A fragment request: reload the whole page, which then lands on sign-in.
         response = HttpResponse(status=204)
