@@ -1240,10 +1240,11 @@ class CoordinatorResetView(LoginRequiredMixin, View):
         )
         if target.user.deliverable_email:
             send_mail(
-                "A coordinator started a password reset for you — UMI Exchange",
+                "A coordinator started a password reset for you on the Reciprocal Aid Network",
                 f"{issuer.display_name}, a coordinator of {community.name}, made a reset code for your "
                 "account. It works for 15 minutes.\n\nIf you asked them for this, nothing else to do. "
-                "If you did not, tell someone you trust at your parish and sign in to change your password.",
+                "If you did not, tell someone you trust at your parish and sign in to change your password."
+                "\n\nReciprocal Aid Network",
                 None,
                 [target.user.deliverable_email],
                 fail_silently=True,

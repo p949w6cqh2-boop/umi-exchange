@@ -143,14 +143,14 @@ def send_add_email_verification(request, user, email):
             "link": request.build_absolute_uri(f"/auth/email/confirm/{token}/"),
         },
     )
-    send_mail("Confirm your email — UMI Exchange", body, None, [email], fail_silently=False)
+    send_mail("Confirm your email for the Reciprocal Aid Network", body, None, [email], fail_silently=False)
 
 
 def send_email_changed_notice(user, old_address, new_address):
     """To the proven address an email change replaced (2026-10 bug hunt, L48). Without it a change
     made by someone else finished in silence, and every later reset went to them."""
     body = render_to_string("emails/email_changed.txt", {"username": user.username, "new_address": new_address})
-    send_mail("Your email was changed on UMI Exchange", body, None, [old_address], fail_silently=False)
+    send_mail("Your email was changed on the Reciprocal Aid Network", body, None, [old_address], fail_silently=False)
 
 
 # ── registration (docs/specs/email-confirmation.md "Registration", option C; #171) ──
@@ -210,7 +210,7 @@ def send_registration_email(request, user, email):
             "reset_link": request.build_absolute_uri(reverse("password_reset")),
         },
     )
-    send_mail("About your UMI Exchange account", body, None, [email], fail_silently=False)
+    send_mail("About your Reciprocal Aid Network account", body, None, [email], fail_silently=False)
 
 
 def send_verification_email(request, user):
@@ -229,7 +229,7 @@ def send_verification_email(request, user):
             "link": request.build_absolute_uri(f"/auth/verify/{token}/"),
         },
     )
-    send_mail("Confirm your email — UMI Exchange", body, None, [user.email], fail_silently=False)
+    send_mail("Confirm your email for the Reciprocal Aid Network", body, None, [user.email], fail_silently=False)
 
 
 # ── register-form bot checks (option C) ──────────────────────────────────
