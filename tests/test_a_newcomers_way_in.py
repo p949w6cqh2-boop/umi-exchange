@@ -25,6 +25,11 @@ pytestmark = pytest.mark.django_db
 
 CODE = "AB12CD34"
 HAS_A_CODE = "You have an invite code"
+# The printed flyer names three steps, and the pages name the same three in the same words. They used to
+# skip the one in the middle, so a step nobody had mentioned turned up after the account was made.
+ON_THE_INVITE_PAGE = "Make an account, then tap the link in the email we send you. After that, you join with your code."
+ON_THE_SIGN_UP_PAGE = "Next, tap the link in the email we send you. Then you join with your invite code."
+NO_EMAIL = "No email? Leave this empty. A coordinator can vouch for you in person instead."
 
 
 def _words(response):
@@ -53,7 +58,7 @@ def test_a_join_link_opens_on_making_an_account(client):
     words = _words(page)
     assert page.status_code == 200
     assert HAS_A_CODE in words and "New here?" in words
-    assert "Make an account first. Then you join with your code." in words
+    assert ON_THE_INVITE_PAGE in words
     assert "Welcome back" not in words
     # The first thing to press is the account; signing in is folded away under it.
     main = page.content.decode().split("<main", 1)[1]
@@ -142,13 +147,41 @@ def test_sign_up_says_what_comes_after_for_someone_with_a_code(client):
     _join_link(client)
     page = client.get(reverse("register"))
     words = _words(page)
-    assert "After this, you join with your invite code." in words
+    assert ON_THE_SIGN_UP_PAGE in words
     # Someone who already has an account goes from here to sign-in and back to the join page.
     assert f'href="{reverse("login")}?next={reverse("community-join")}"' in page.content.decode()
     user = UserFactory()
     signed_in = _sign_in(client, reverse("community-join"), 3, username=user.username)
     assert signed_in["Location"] == reverse("community-join")
     assert client.get(reverse("community-join")).context["form"].initial["join_code"] == CODE
+
+
+@pytest.mark.parametrize("has_a_code", [True, False], ids=["with a code", "without one"])
+def test_the_email_box_says_what_leaving_it_empty_means(client, has_a_code):
+    if has_a_code:
+        _join_link(client)
+    main = client.get(reverse("register")).content.decode().split("<main", 1)[1]
+    box = re.search(r'<input type="email"[^>]*>', main)[0]
+    tied_to = re.search(r'aria-describedby="([^"]*)"', box)[1]
+    said = re.search(rf'<p id="{tied_to}"[^>]*>(.*?)</p>', main, re.S)
+    assert said and " ".join(unescape(said[1]).split()) == NO_EMAIL
+
+
+def test_every_hint_and_mistake_on_sign_up_is_tied_to_its_box(client):
+    page = _sign_up(client, reverse("register"), 3, username="", password="a", password_confirm="b")
+    main = page.content.decode().split("<main", 1)[1]
+    named = {one for ids in re.findall(r'aria-describedby="([^"]*)"', main) for one in ids.split()}
+    assert {"id_username_error", "id_email_helptext", "id_password_error"} <= named
+    assert not named - set(re.findall(r'\bid="([^"]*)"', main))
+
+
+def test_the_coordinators_own_sign_up_page_does_not_say_it(client):
+    """They fill the same form in for a neighbor standing next to them."""
+    coordinator = MemberFactory(role="coordinator")
+    client.force_login(coordinator.user)
+    page = client.get(reverse("intake-register", args=[coordinator.community.slug]))
+    assert page.status_code == 200 and "(optional)" in _words(page)
+    assert "Leave this empty" not in _words(page)
 
 
 # ── the button on a community's own public page ───────────────────────────
@@ -175,7 +208,7 @@ def addresses():
 
 def _door(response):
     """The card under a public page: where its button goes, and where its sign-in line goes."""
-    card = response.content.decode().split("Part of ", 1)[1].split("</div>", 1)[0]
+    card = response.content.decode().split("Have an invite code for ", 1)[1].split("</div>", 1)[0]
     button = re.search(r'<a href="([^"]*)" class="btn-primary[^"]*">Join with your code</a>', card)
     sign_in = re.search(r'Been here before\? <a href="([^"]*)"[^>]*>Sign in</a>', card)
     return unescape(button[1]), sign_in and unescape(sign_in[1])
@@ -186,7 +219,7 @@ def test_the_button_starts_a_newcomer_on_an_account(client, addresses, which):
     button, _ = _door(client.get(addresses[which]))
     assert button == f"{reverse('register')}?next={reverse('community-join')}"
     page = client.get(button)
-    assert "Create an account" in _words(page) and "After this, you join with your invite code." in _words(page)
+    assert "Create an account" in _words(page) and ON_THE_SIGN_UP_PAGE in _words(page)
     # Someone who has an account already signs in from there and lands on the join page.
     assert f'href="{reverse("login")}?next={reverse("community-join")}"' in page.content.decode()
 
@@ -198,7 +231,7 @@ def _sign_up(client, address, n, **fields):
 def test_the_sign_up_page_keeps_saying_so_when_the_form_comes_back(client):
     page = _sign_up(client, f"{reverse('register')}?next={reverse('community-join')}", 1, username="")
     assert page.status_code == 200 and page.context["form"].errors
-    assert "After this, you join with your invite code." in _words(page)
+    assert ON_THE_SIGN_UP_PAGE in _words(page)
 
 
 def test_an_account_made_from_the_button_goes_on_to_the_join_page(client, addresses):
@@ -215,7 +248,7 @@ def test_an_account_made_from_the_button_goes_on_to_the_join_page(client, addres
 def test_only_the_join_page_counts_as_having_a_code(client, way_back):
     words = _words(client.get(reverse("register"), {"next": way_back}))
     assert "Joining a community takes an invite code from someone in it." in words
-    assert "After this, you join with your invite code." not in words
+    assert ON_THE_SIGN_UP_PAGE not in words
 
 
 @BOTH_PAGES

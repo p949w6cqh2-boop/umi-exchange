@@ -29,7 +29,15 @@
           sheet, or just ask them. No code?
           <a href="{% url 'community-directory' %}" class="text-umi-primary hover:underline">See communities that list themselves.</a>
         </p>
-        <form method="post" class="space-y-5 mt-auto" data-once>
+        {% comment %}Said here, before it asks for a name: on a phone or tablet a neighbor just used, someone new
+        would join and post in that neighbor's account. Signing out leads back to the same invite code.{% endcomment %}
+        <form method="post" action="{% url 'logout' %}" class="mt-auto mb-3 flex flex-wrap items-center gap-x-3 text-base text-parish-ink">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ way_back }}">
+          <span>You're signed in as <strong class="break-words">{{ user.username }}</strong>.</span>
+          <button type="submit" class="min-h-[44px] font-semibold text-umi-primary hover:text-umi-primary-hover focus-ring rounded-lg">Not you? Sign out</button>
+        </form>
+        <form method="post" class="space-y-5" data-once>
           {% csrf_token %}
           <div>
             <label for="{{ form.join_code.id_for_label }}" class="umi-label">Invite code</label>

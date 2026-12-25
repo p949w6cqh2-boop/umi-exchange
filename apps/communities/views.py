@@ -84,6 +84,13 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
             initial["join_code"] = self.request.session[PENDING_JOIN_CODE_KEY]
         return initial
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        # Where "Not you? Sign out" leads. Signing out empties the session, so a kept code goes in the address.
+        code = self.request.session.get(PENDING_JOIN_CODE_KEY)
+        ctx["way_back"] = reverse("community-join") + (f"?code={code}" if code else "")
+        return ctx
+
     def form_valid(self, form):
         code = form.cleaned_data["join_code"].upper().strip()
         try:

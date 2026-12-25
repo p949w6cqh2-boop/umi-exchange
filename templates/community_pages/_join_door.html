@@ -3,7 +3,7 @@
    page. Signing in stands beside it: once a member is signed out, their own board opens on these pages,
    and they must not end up making a second account. Caller supplies outer margin.{% endcomment %}
 <div class="umi-card text-center">
-  <p class="font-serif text-lg text-parish-ink">Part of {{ community.name }}?</p>
+  <p class="font-serif text-lg text-parish-ink">Have an invite code for {{ community.name }}?</p>
   <a href="{% if not user.is_authenticated %}{% url 'register' %}?next={% endif %}{% url 'community-join' %}" class="btn-primary mt-3 inline-block">Join with your code</a>
   {% if not user.is_authenticated %}
   <p class="text-sm text-parish-ink/70 mt-4">Been here before? <a href="{% url 'login' %}?next={{ request.path|urlencode }}" class="font-semibold text-umi-primary hover:text-umi-primary-hover">Sign in</a></p>
