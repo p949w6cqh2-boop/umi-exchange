@@ -5,8 +5,8 @@
   <div class="umi-shell">
     <div class="umi-card !p-7 md:!p-9">
       <span class="umi-kicker">Join the commons</span>
-      <h1 class="umi-display !text-3xl mt-2{% if not has_invite_code %} mb-7{% endif %}">Create an account</h1>
-      {% if has_invite_code %}<p class="text-parish-ink/70 mt-3 mb-7">After this, you join with your invite code.</p>{% endif %}
+      <h1 class="umi-display !text-3xl mt-2">Create an account</h1>
+      <p class="text-parish-ink/70 mt-3 mb-7">{% if has_invite_code %}After this, you join with your invite code.{% else %}Joining a community takes an invite code from someone in it. Starting your own doesn't.{% endif %}</p>
       <form method="post" class="space-y-5" data-once>
         {% csrf_token %}
         {% comment %}Bot checks (human-verification spec, option C): a visually-hidden
