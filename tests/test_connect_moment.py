@@ -56,8 +56,9 @@ def test_channel_less_contact_gets_the_graceful_line(accepted_match):
     community, requester, helper, need, match = accepted_match
     resp = _login(helper).get(reverse("match-detail", kwargs={"slug": community.slug, "pk": match.pk}))
     body = resp.content.decode()
-    # What the page knows, not a reason it guessed: they may simply have no phone or email saved.
-    assert "No phone or email is shared here. A coordinator can pass a message along." in body
+    # What the page knows, not a reason it guessed: they may simply have no phone or email saved. This helper
+    # shares nothing either, so it says that neither of them can reach the other (key 641).
+    assert "Neither of you can see how to reach the other yet. A coordinator can pass a message along." in body
     assert "prefer to arrange" not in body
     # Kept beside a bare name until 2026-12-24. It named no way to do it, and whoever has been blocked
     # reads this same page: asking them to reach out is the one thing it should not do.

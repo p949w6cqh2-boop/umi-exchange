@@ -213,6 +213,13 @@ class Member(models.Model):
             info["phone"] = self.user.phone
         return info
 
+    @classmethod
+    def coordinating(cls, community_id):
+        """Everyone who coordinates in this community now: they are in it, and their account is on."""
+        return cls.objects.filter(
+            community_id=community_id, is_active=True, user__is_active=True, role__in=("coordinator", "admin")
+        )
+
     def contact_ways(self):
         """The contact preferences that would really reach this member, fullest first.
 

@@ -353,12 +353,7 @@ class Match(models.Model):
         from apps.communities.models import Member
 
         two = [person.pk for person in (self.need.requester, self.helper_member) if person is not None]
-        return Member.objects.filter(
-            community_id=self.need.community_id,
-            is_active=True,
-            user__is_active=True,
-            role__in=("coordinator", "admin"),
-        ).exclude(pk__in=two)
+        return Member.coordinating(self.need.community_id).exclude(pk__in=two)
 
     def participants_seeing_only_a_name(self):
         """The participants whose §8.2 reveal is a bare name: no email, no phone, not left.

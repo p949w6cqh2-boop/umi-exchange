@@ -25,12 +25,13 @@
       {% elif contact_info.vouch_pending %}
       <p class="text-sm text-parish-ink/70 mt-1">{% if not nobody_to_carry %}A coordinator can put you in touch. {% endif %}A neighbor's details reach a helper once this community has vouched for them in person.</p>
       {% elif not contact_info.email and not contact_info.phone %}
-      <p class="text-sm text-parish-ink/70 mt-1">No phone or email is shared here{% if nobody_to_carry %}, and nobody else here can pass a message along.{% else %}. A coordinator can pass a message along.{% endif %}</p>
+      <p class="text-sm text-parish-ink/70 mt-1">{% if match.status == "accepted" and promise and promise.mine != "details" %}Neither of you can see how to reach the other yet{% else %}No phone or email is shared here{% endif %}{% if nobody_to_carry %}, and nobody else here can pass a message along.{% else %}. A coordinator can pass a message along.{% endif %}</p>
       {% endif %}
-      {% comment %}A way out, so nobody waits for good on a message that never comes. The words are the same for
-         everyone who reads only a name, whatever the reason: a page that said more would tell on a block.{% endcomment %}
+      {% comment %}A way out, so nobody waits for good on a message that never comes. The words depend on what the
+         reader shares themselves, and never on why the other person's details aren't here: a page that said more
+         would tell on a block.{% endcomment %}
       {% if is_participant and match.status == "accepted" and not contact_info.left and not contact_info.email and not contact_info.phone %}
-      <p class="text-sm text-parish-ink/70 mt-1">If you shared yours, {{ other_party.display_name }} may reach out to you. If you hear nothing in a few days, you can cancel this match below, and the ask goes back on the board.</p>
+      <p class="text-sm text-parish-ink/70 mt-1">{% if promise.mine == "details" %}If you shared yours, {{ other_party.display_name }} may reach out to you. {% endif %}If you hear nothing in a few days, you can cancel this match below, and the ask goes back on the board.</p>
       {% endif %}
     {% endif %}
     {# Only beside something to reach out with. With a name alone, a coordinator is the way. #}

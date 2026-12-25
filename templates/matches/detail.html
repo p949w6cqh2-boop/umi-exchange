@@ -33,8 +33,7 @@
       <div class="umi-card text-center !p-6 md:!p-8">
         <h2 class="umi-ceremony__line font-serif text-2xl font-semibold tracking-tight" style="--ceremony-step: 1">You&rsquo;re connected.</h2>
         <p class="umi-ceremony__line text-sm text-parish-ink/70 mt-2 max-w-sm mx-auto" style="--ceremony-step: 2">
-          {% if contact_info.email or contact_info.phone %}Contact details are open below, shared between the two of you and your
-          coordinator. Reach out and arrange the exchange.
+          {% if contact_info.email or contact_info.phone %}{% include "matches/_whose_turn.html" %}
           {% else %}You have both said yes. What happens next is below.{% endif %}
         </p>
       </div>
@@ -81,7 +80,7 @@
             {% elif promise.mine == "held" and nobody_to_carry %}{{ other_party.display_name }} will see only your name until this community has vouched for them in person.
             {% elif promise.mine == "held" %}{{ other_party.display_name }} will see only your name for now. Coordinators can already see your contact details, and one of them can put the two of you in touch.
             {% elif promise.mine == "coordinators" %}{{ other_party.display_name }} will see only your name.{% if not nobody_to_carry %} Coordinators can see your contact details, and one of them arranges this with you both.{% endif %}
-            {% else %}You haven't shared a phone or email, so {{ other_party.display_name }} will see only your name.{% if not nobody_to_carry %} A coordinator can put the two of you in touch.{% endif %}
+            {% else %}You haven't shared a phone or email, so {{ other_party.display_name }} will see only your name{% if nobody_to_carry %}, and won't be able to call or write to you here.{% else %}. A coordinator can put the two of you in touch.{% endif %}
             {% endif %}
           </p>
           {% if promise.theirs %}
