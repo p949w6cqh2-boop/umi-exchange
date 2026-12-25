@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **"Join with your code" starts you in the right place.** On a community's own public page, that
+  button used to open the sign-in page, even if you had no account yet. Now it makes your account
+  first, then asks for your code. Been here before? Signing in is right under it, and it brings you
+  back to the page you were on.
 - **Scan an invite code and you know what to do next.** Opening a community's join link without an
   account used to land you on "Welcome back", with "Create an account" in one small line at the bottom.
   Now the page says you have an invite code, and the first button makes your account. Been here before?
