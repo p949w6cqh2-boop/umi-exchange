@@ -29,7 +29,7 @@
         Posted by {{ need.requester.display_name }}
         {% include "tags/_badges_inline.html" with badges=poster_badges %}
         {% if need.neighborhood %}&middot; {{ need.neighborhood }}
-          <span class="relative group inline-block">
+          <span class="relative group hidden sm:inline-block">
             <svg class="w-3.5 h-3.5 text-parish-ink/30 cursor-help inline" fill="currentColor" viewBox="0 0 20 20">
               <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
             </svg>
@@ -133,7 +133,7 @@
           <span class="text-sm font-medium text-parish-ink">{{ m.proposed_by.display_name }} &rarr; {{ need.title }}</span>
           {% if m.federated.offer_title %}<span class="block text-xs text-parish-ink/70 mt-0.5">Offering: {{ m.federated.offer_title }}</span>{% endif %}
         </span>
-        <span class="text-xs px-2 py-0.5 rounded-full {% if m.status == 'proposed' %}bg-amber-100 text-amber-800{% elif m.status == 'accepted' %}bg-blue-100 text-blue-800{% elif m.status == 'fulfilled' %}bg-green-100 text-green-800{% else %}bg-parish-soft text-parish-ink/70{% endif %}">{{ m.get_status_display }}</span>
+        <span class="shrink-0 text-xs px-2 py-0.5 rounded-full {% if m.status == 'proposed' %}bg-amber-100 text-amber-800{% elif m.status == 'accepted' %}bg-blue-100 text-blue-800{% elif m.status == 'fulfilled' %}bg-green-100 text-green-800{% else %}bg-parish-soft text-parish-ink/70{% endif %}">{{ m.get_status_display }}</span>
       </div>
     </a>
     {% endfor %}

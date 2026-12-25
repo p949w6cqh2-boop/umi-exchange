@@ -5,6 +5,11 @@
 
 ## Unreleased
 
+- **On a phone, words stay whole and your alerts fit the screen.** The bar at the top used to break words
+  in the middle, like "Communit" and "y Settings", and beside a long community name they fell apart into
+  single letters. Tapping the bell opened a list whose left side was off the screen. Now the list is as
+  wide as your phone, the bar says less and says it whole, and coordinators can read the list of waiting
+  asks without words being squeezed.
 - **When you're matched, the page says whose turn it is to reach out.** If you share no phone or email,
   it used to say contact details were shared between the two of you. So you waited for a call the other
   person had no way to make. Now it says they see only your name, and that you can reach out first. When
