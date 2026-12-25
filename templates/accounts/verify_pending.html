@@ -12,12 +12,19 @@
       </p>
       <div class="space-y-4">
         <div class="border border-[var(--umi-border)] rounded-xl p-4">
-          {% if user.email or pending_email %}
+          {% if address %}
           <h2 class="font-semibold text-parish-ink mb-1.5">Confirm your email</h2>
-          <p class="text-sm text-parish-ink/70 mb-3">We sent a link to <strong>{{ user.email|default:pending_email }}</strong>. Click it and you're done. Nothing came? Look in your spam or junk folder first, then send it again.</p>
+          {% if email_did_not_go %}
+          <p class="text-base text-parish-ink mb-3" role="status">We couldn't send the link to <strong class="break-words">{{ address }}</strong> just now.
+            If that address is wrong, change it in <a href="{% url 'account-settings' %}" class="font-semibold text-umi-primary hover:text-umi-primary-hover">settings</a>.
+            If it's right, the trouble is on our side. Try again later, or don't wait for it: a coordinator can
+            vouch for you in person.</p>
+          {% else %}
+          <p class="text-sm text-parish-ink/70 mb-3">We sent a link to <strong>{{ address }}</strong>. Click it and you're done. Nothing came? Look in your spam or junk folder first, then send it again.</p>
+          {% endif %}
           <form method="post" action="{% url 'verify-send' %}">
             {% csrf_token %}
-            <button type="submit" class="btn-primary">Send the link again</button>
+            <button type="submit" class="btn-primary">{% if email_did_not_go %}Try sending it again{% else %}Send the link again{% endif %}</button>
           </form>
           {% else %}
           <h2 class="font-semibold text-parish-ink mb-1.5">Add an email</h2>

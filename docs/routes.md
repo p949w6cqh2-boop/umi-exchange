@@ -18,6 +18,7 @@
 | GET | `/` | LandingView | public | `landing` |
 | GET | `/.well-known/security.txt` | SecurityTxtView | public | `security-txt` |
 | GET | `/health/` | HealthCheckView | public | `health-check` |
+| GET | `/health/mail/` | MailHealthView | public | `mail-health` |
 | GET,POST | `/auth/register/` | RegisterView | public | `register` |
 | GET,POST | `/auth/login/` | UMILoginView | public | `login` |
 | GET,POST | `/auth/login/otp/` | OTPVerifyView | public | `login-otp` |
@@ -121,19 +122,25 @@
 | GET | `/c/<slug:slug>/offers/<uuid:pk>/` | OfferDetailView | login | `offer-detail` |
 | GET,POST | `/c/<slug:slug>/offers/<uuid:pk>/delete/` | OfferDeleteView | login | `offer-delete` |
 | POST | `/c/<slug:slug>/matches/propose/` | MatchProposeView | login | `match-propose` |
+| POST | `/c/<slug:slug>/matches/ask/` | MatchAskView | login | `match-ask` |
 | GET | `/c/<slug:slug>/matches/<uuid:pk>/` | MatchDetailView | login | `match-detail` |
 | POST | `/c/<slug:slug>/matches/<uuid:pk>/update/` | MatchUpdateView | login | `match-update` |
+| POST | `/c/<slug:slug>/matches/<uuid:pk>/told/` | MatchToldView | login | `match-told` |
+| POST | `/c/<slug:slug>/matches/<uuid:pk>/share/` | MatchShareView | login | `match-share` |
 | GET,POST | `/account/` | SettingsView | login | `account-settings` |
 | GET | `/consent/` | ConsentListView | login | `consent-list` |
 | POST | `/consent/<uuid:pk>/revoke/` | ConsentRevokeView | login | `consent-revoke` |
 | GET | `/notifications/` | NotificationListView | login | `notification-list` |
 | POST | `/notifications/mark-read/` | MarkAllReadView | login | `notifications-mark-read` |
+| POST | `/notifications/clear-read/` | ClearReadView | login | `notifications-clear-read` |
 | GET | `/notifications/count/` | UnreadCountView | login | `notifications-count` |
 | GET | `/notifications/recent/` | RecentNotificationsView | login | `notifications-recent` |
 | GET | `/technology/` | TechnologyView | public | `technology` |
 | GET | `/about/` | AboutView | public | `about` |
 | GET | `/what-we-believe/` | BeliefsView | public | `beliefs` |
 | GET | `/why-umi/` | WhyUmiView | public | `why-umi` |
+| GET | `/contact/` | ContactView | public | `contact` |
+| GET | `/communities/` | CommunityDirectoryView | public | `community-directory` |
 | GET | `/privacy/` | PrivacyView | public | `privacy` |
 | GET | `/terms/` | TermsView | public | `terms` |
 | GET | `/protocol/` | ProtocolView | public | `protocol` |
@@ -145,4 +152,4 @@
 | GET | `/account/two_factor/` | ProfileView | public | `profile` |
 | GET,POST | `/account/two_factor/disable/` | DisableView | public | `disable` |
 
-_129 routes, generated from the live URLconf by `scripts/gen_routes.py`._
+_136 routes, generated from the live URLconf by `scripts/gen_routes.py`._
