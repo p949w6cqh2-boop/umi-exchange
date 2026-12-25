@@ -413,7 +413,7 @@ class UsernameRecoveryView(FormView):
             # Only a known address reaches this send, so a failure must not show.
             mail_quietly(
                 send_mail,
-                "Your UMI Exchange username",
+                "Your Reciprocal Aid Network username",
                 body,
                 None,  # DEFAULT_FROM_EMAIL
                 [email],
@@ -680,11 +680,17 @@ def _tell_superusers(target, staff):
     body = (
         f"An admin unlock was issued for the account '{target.username}' by '{staff.username}'.\n\n"
         "It is a one-hour code the person uses to set their own password. The reason is recorded "
-        "with it on the board.\n\nIf you did not expect this, look into it now."
+        "with it on the board.\n\nIf you did not expect this, look into it now.\n\nReciprocal Aid Network"
     )
     for su in get_user_model().objects.filter(is_superuser=True, is_active=True):
         if su.deliverable_email:
-            send_mail("Admin unlock issued — UMI Exchange", body, None, [su.deliverable_email], fail_silently=True)
+            send_mail(
+                "Admin unlock issued on the Reciprocal Aid Network",
+                body,
+                None,
+                [su.deliverable_email],
+                fail_silently=True,
+            )
 
 
 class StillHereView(View):

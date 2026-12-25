@@ -92,4 +92,4 @@ def test_send_smoke_command_sends_one_email(settings):
     call_command("send_smoke", "steward@example.org")
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == ["steward@example.org"]
-    assert "UMI Exchange" in mail.outbox[0].subject
+    assert "Reciprocal Aid Network" in mail.outbox[0].subject

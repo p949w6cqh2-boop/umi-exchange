@@ -33,8 +33,9 @@ class Command(BaseCommand):
                 )
             )
         sent = send_mail(
-            "UMI Exchange email smoke test",
-            "This is the delivery smoke test. If you are reading this in a real inbox, outbound email works.",
+            "Reciprocal Aid Network email smoke test",
+            "This is the delivery smoke test. If you are reading this in a real inbox, outbound email works."
+            "\n\nReciprocal Aid Network",
             None,  # DEFAULT_FROM_EMAIL
             [to],
             fail_silently=False,
