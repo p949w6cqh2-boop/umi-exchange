@@ -1,6 +1,6 @@
 {% comment %}Hub v2 — "The Pulse": witnessed generosity + immediate agency.
-   Order: who/where → one ask right now → the living stream → your corner →
-   the week's collective strip. Polled partials keep it breathing.{% endcomment %}
+   Order: who/where → what waits for your answer → one ask right now → the living stream →
+   your corner → the week's collective strip. Polled partials keep it breathing.{% endcomment %}
 <section class="umi-container hub" aria-labelledby="hub-heading">
   {% if communities|length > 1 %}
   <nav class="umi-switcher" aria-label="Your communities">
@@ -51,6 +51,8 @@
     </nav>
   </header>
 
+  {% include "hub/_your_answer.html" %}
+
   {% if member.is_coordinator %}
   {# Who is waiting to hear, and a standing door to two pages that no other page linked to (option 586). #}
   <section class="umi-card umi-rise" aria-labelledby="hub-coordinating-h">
@@ -68,9 +70,11 @@
   {# One ask, right now #}
   {% include "hub/_first_steps.html" %}
 
+  {% if spotlight or not your_answer %}
   <div id="hub-spotlight" class="umi-rise" style="--rise-delay: 80ms">
     {% include "hub/_spotlight.html" %}
   </div>
+  {% endif %}
 
   {% if hub_pages %}
   {# §J — the community's own pages, first four by the coordinators' order #}

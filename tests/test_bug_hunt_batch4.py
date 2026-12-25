@@ -126,6 +126,7 @@ def test_a_category_error_is_shown():
 
 def test_a_fresh_need_form_keeps_its_safe_defaults():
     _, _, asker, _, _ = _parish()
+    MemberFactory(community=asker.community, role="coordinator")  # someone to carry an "In-app" message (key 641)
     # Someone with something to share. With an empty account "In-app" is the only choice on the page,
     # and this passed while the form opened on "Any" for everyone else (2026-12-23).
     type(asker.user).objects.filter(pk=asker.user.pk).update(

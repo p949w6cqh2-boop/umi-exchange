@@ -12,12 +12,11 @@ from apps.matches.models import Match
 def ways_to_offer(member):
     """The ways a form lists for `member`: the ones that would really work, fullest first.
 
-    "Through a coordinator" is left out for the only coordinator here, unless they have nothing else: the
-    one who would carry the message is the one choosing it (key 641)."""
+    "Through a coordinator" is left out when nobody but `member` coordinates here, unless they have nothing
+    else: there would be no one to carry the message, or only the one choosing it (key 641)."""
     ways = member.contact_ways()
-    if len(ways) > 1 and member.is_coordinator:
-        if not Member.coordinating(member.community_id).exclude(pk=member.pk).exists():
-            ways.remove("in_app")
+    if len(ways) > 1 and not Member.coordinating(member.community_id).exclude(pk=member.pk).exists():
+        ways.remove("in_app")
     return ways
 
 

@@ -62,12 +62,20 @@ def _as(member):
     return client
 
 
+OTHER_CARDS = r'<section[^>]*aria-labelledby="hub-(?:coordinating|first-steps|pages)-h".*?</section>'
+
+
+def _home(member):
+    return _as(member).get(reverse("hub:community", args=[member.community.slug])).content.decode()
+
+
 def _card(member, path=None):
-    """The first card on somebody's home page, as they read it."""
-    slug = member.community.slug
-    body = _as(member).get(path or reverse("hub:community", args=[slug])).content.decode()
-    if path is None:
-        body = body.split('id="hub-spotlight"', 1)[1].split('id="hub-pulse-h"', 1)[0].split(">", 1)[1]
+    """What somebody's home page puts in front of them: what waits for their answer, then one ask."""
+    if path:
+        body = _as(member).get(path).content.decode()
+    else:
+        body = _home(member).split("</header>")[-1].split('id="hub-pulse-h"', 1)[0]
+        body = re.sub(OTHER_CARDS, "", body, flags=re.S)
     return " ".join(unescape(strip_tags(body)).split())
 
 
@@ -153,11 +161,12 @@ def test_somebody_who_already_offered_is_not_asked_again(world):
 
 def test_an_offer_waiting_for_your_answer_comes_first(world):
     match = _offered(world, _ask(world))
-    page = _as(world.ada).get(reverse("hub:community", args=[world.community.slug])).content.decode()
+    page = _home(world.ada)
     card = _card(world.ada)
     assert "Ben offered to help you." in card
     assert ASK in card
-    assert reverse("match-detail", args=[world.community.slug, match.pk]) in page.split('id="hub-pulse-h"')[0]
+    link = page.index(reverse("match-detail", args=[world.community.slug, match.pk]))
+    assert link < page.index("Your first steps"), "that card is a whole phone screen"
     assert "waiting for you right now" not in card and "Every ask has an answer" not in card
 
 
@@ -168,11 +177,28 @@ def test_it_comes_first_even_when_someone_else_is_asking_too(world):
     assert card.index("Ben offered to help you.") < card.index("Boxes to carry")
 
 
-def test_show_me_another_keeps_it(world):
+def test_a_coordinators_own_answer_comes_before_their_other_work(world):
+    _offered(world, _ask(world, who=world.cora))
+    page = _home(world.cora)
+    assert page.index("Ben offered to help you.") < page.index("For coordinators")
+
+
+def test_show_me_another_leaves_it_where_it_is(world):
+    """Only the ask below changes. With the card in the answer too, it would be on the page twice."""
     _offered(world, _ask(world))
     _ask(world, who=world.dee, title="Boxes to carry")
+    assert _home(world.ada).count("Ben offered to help you.") == 1
     again = _card(world.ada, path=reverse("hub:spotlight", args=[world.community.slug]) + "?cycle=1")
-    assert "Ben offered to help you." in again and "Boxes to carry" in again
+    assert "Boxes to carry" in again and "offered to help you" not in again
+
+
+def test_the_steps_point_at_the_ask_right_under_them(world):
+    """Ada's own answer used to stand between "the ask just below these steps" and the ask."""
+    _offered(world, _ask(world))
+    _ask(world, who=world.dee, title="Boxes to carry")
+    page = _home(world.ada)
+    after = page.split("just below these steps", 1)[1]
+    assert "offered to help you" not in after and "Boxes to carry" in after
 
 
 @pytest.mark.parametrize("answer", ["accepted", "cancelled"])
@@ -295,13 +321,18 @@ def test_a_match_both_agreed_on_is_theirs_to_end(world):
 
 
 def test_a_block_ends_nothing_between_other_people(world):
-    need = _ask(world)
-    with_dee = _offered(world, need, helper=world.dee)
-    set_up_by_ben = _offered(world, _ask(world, title="Boxes to carry"), helper=world.dee, by=world.ben)
+    """Each of the two keeps what they have with everyone else: asks of theirs, and offers they made."""
+    still_waiting = {
+        "someone else on the blocker's ask": _offered(world, _ask(world), helper=world.dee),
+        "someone else on the other's ask": _offered(world, _ask(world, who=world.ben), helper=world.dee),
+        "the blocker's offer to someone else": _offered(world, _ask(world, who=world.dee), helper=world.ada),
+        "the other's offer to someone else": _offered(world, _ask(world, who=world.dee), helper=world.ben),
+        "one the other only set up": _offered(world, _ask(world), helper=world.dee, by=world.ben),
+    }
     _block(world.ada, world.ben)
-    for match in (with_dee, set_up_by_ben):
+    for match in still_waiting.values():
         match.refresh_from_db()
-        assert match.status == "proposed"
+    assert {what: match.status for what, match in still_waiting.items()} == dict.fromkeys(still_waiting, "proposed")
 
 
 def test_a_block_ends_one_a_coordinator_set_up_for_the_two(world):

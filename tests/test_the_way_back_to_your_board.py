@@ -27,12 +27,13 @@ pytestmark = pytest.mark.django_db
 
 NEEDS_A_CODE = "You'll need an invite code from someone in it."
 ASK_FOR_THE_CODE = "Ask your coordinator for the invite code"
+MADE_UP = "Str0ng-p4ss!x9"
 
 
 @pytest.fixture
 def world():
     """Ada is in two communities and joined Lakeside last. Newt has an account and is in none."""
-    ada = UserFactory()
+    ada = UserFactory(password=MADE_UP)
     harbor, lakeside = CommunityFactory(name="Little Harbor"), CommunityFactory(name="Lakeside & Friends")
     in_harbor, in_lakeside = MemberFactory(user=ada, community=harbor), MemberFactory(user=ada, community=lakeside)
     Member.objects.filter(pk=in_harbor.pk).update(joined_at=timezone.now() - timezone.timedelta(days=9))
@@ -170,14 +171,12 @@ def _sat_still(client):
 
 
 def test_signing_in_again_from_the_front_page_goes_home(world):
-    world.ada.set_password("Str0ng-p4ss!x9")
-    world.ada.save()
     client = _client(world.ada)
     client.get(_home(world.harbor))
     _sat_still(client)
     out = client.get(reverse("landing"))
     assert out.status_code == 302 and out.url == settings.LOGIN_URL
-    back = client.post(out.url, {"username": world.ada.username, "password": "Str0ng-p4ss!x9"}, follow=True)
+    back = client.post(out.url, {"username": world.ada.username, "password": MADE_UP}, follow=True)
     assert back.redirect_chain[-1][0] == _home(world.lakeside)
 
 
