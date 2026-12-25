@@ -174,7 +174,8 @@ reviews, because reviews get gamed and they shame the person receiving help. Sec
 policy, no money ever moves through the platform. UMI brokers a connection, not a transaction. The
 moment the board handles a payment it becomes a fraud target and a money-transmission problem, and it
 stops being a noticeboard. A neighbor can now report the person they were matched with, block a
-neighbor so the two are never matched and are hidden from each other, and a coordinator can durably
+neighbor so the two are never matched and are hidden from each other (an offer still waiting between
+them ends, and reads like any other no), and a coordinator can durably
 remove an abuser (their content leaves the board and their in-flight matches are cancelled) and
 reinstate someone later. What is still on the build list: a graduated freeze that is softer than a
 full removal, dedupe of repeated on-behalf spam, and throttles against weaponized reporting.

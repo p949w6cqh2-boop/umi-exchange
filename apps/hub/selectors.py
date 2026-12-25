@@ -1,14 +1,16 @@
 """Read-only, bounded query helpers for the hub — the only place hub touches the ORM."""
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 
 from apps.communities.models import Member
 from apps.matches.models import Match
+from apps.matches.waiting import nobody_on, waiting_for_the_answer_of, with_helper
 from apps.tags.models import MemberTag
 
 OPEN_MATCH_STATUSES = ("proposed", "accepted")
 OPEN_MATCHES_CAP = 50
 RECENT_NOTIFICATIONS_CAP = 8
+YOUR_ANSWER_CAP = 5
 
 
 def member_communities(user):
@@ -215,22 +217,26 @@ def pulse_events(community, cap=PULSE_CAP, viewer=None):
 
 def spotlight_need(member, cycle=0):
     """One ask, right now (the Tinder-focus mechanic without the swipe-shame):
-    the most urgent, longest-waiting UNANSWERED ask that isn't the member's
-    own. `cycle` walks the same queue and wraps — 'show me another' never
-    dead-ends."""
+    the most urgent, longest-waiting ask that isn't the member's own, that
+    nobody is really on, and that they haven't already offered on. `cycle`
+    walks the same queue and wraps — 'show me another' never dead-ends."""
     from django.db.models import Case, IntegerField, Value, When
 
     from apps.moderation.services import left_out_for
     from apps.needs.models import Need
 
+    already_offered = with_helper(Match.objects.filter(need_id=OuterRef("pk"), status__in=OPEN_MATCH_STATUSES)).filter(
+        helper_id=member.pk
+    )
     qs = (
-        Need.objects.filter(community=member.community, status="open", moderation_hidden=False)
+        nobody_on(Need.objects.filter(community=member.community, status="open", moderation_hidden=False))
         .exclude(requester=member)
         # The Spotlight hands the ask an "I can help" button. Offering a blocked
         # neighbor's ask breaks the block twice over: it names them on the first
         # screen after login, and the button 404s when pressed.
         .exclude(requester_id__in=left_out_for(member))
-        .exclude(matches__status__in=OPEN_MATCH_STATUSES)
+        # Their own offer may have gone elsewhere since. The button would only tell them they had offered.
+        .exclude(Exists(already_offered))
         .select_related("requester", "category")
         .annotate(
             urgency_rank=Case(
@@ -248,15 +254,33 @@ def spotlight_need(member, cycle=0):
 
 
 def own_asks_waiting(member) -> int:
-    """How many of the member's own asks are open with nobody on them yet. The Spotlight leaves these
+    """How many of the member's own asks are open with nobody really on them. The Spotlight leaves these
     out, so when it comes up empty the page must not say that every ask has an answer."""
     from apps.needs.models import Need
 
-    return (
-        Need.objects.filter(requester=member, status="open", moderation_hidden=False)
-        .exclude(matches__status__in=OPEN_MATCH_STATUSES)
-        .count()
-    )
+    return nobody_on(Need.objects.filter(requester=member, status="open", moderation_hidden=False)).count()
+
+
+def first_card(member, cycle=0) -> dict:
+    """What the first card says, for the page and for "show me another", so the two can't disagree (key 600).
+
+    An offer waiting for the member's own answer comes before everything: it may be what they came back for.
+    With no ask to show, the card says only what is true for whoever reads it. "Nobody has asked" is counted
+    over every ask there ever was, so one that a block or a coordinator hides never changes the words.
+    """
+    from apps.needs.models import Need
+
+    spotlight = spotlight_need(member, cycle=cycle)
+    your_answer = list(waiting_for_the_answer_of(member)[:YOUR_ANSWER_CAP])
+    quiet = not spotlight and not your_answer
+    waiting = own_asks_waiting(member) if quiet else 0
+    return {
+        "cycle": cycle,
+        "spotlight": spotlight,
+        "your_answer": your_answer,
+        "own_asks_waiting": waiting,
+        "nobody_has_asked": quiet and not waiting and not Need.objects.filter(community=member.community).exists(),
+    }
 
 
 def season_impact(member) -> int:

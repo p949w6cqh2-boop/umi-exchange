@@ -5,7 +5,7 @@ import json
 from datetime import timedelta
 
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Avg, Count, F, Q
+from django.db.models import Avg, Count, F
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -13,7 +13,7 @@ from django.views.generic import TemplateView
 
 from apps.communities.models import Community, Member
 from apps.matches.models import Match
-from apps.matches.waiting import waiting_on_a_yes
+from apps.matches.waiting import nobody_on, waiting_on_a_yes
 from apps.needs.models import Need
 from apps.offers.models import Offer
 
@@ -87,21 +87,13 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         avg_td = avg["avg_hours"]
         ctx["avg_time_to_match"] = round(avg_td.total_seconds() / 3600, 1) if avg_td else 0
 
-        # Stale needs: open 7+ days, no LIVE match. The status predicate matters:
-        # cancelled/expired/unfulfilled Match rows survive forever (transition_to
-        # reopens the need but never deletes the dead row), so a bare Count hid
-        # exactly the ask this list exists to catch — one a helper tried and
-        # withdrew from.
-        ctx["stale_needs"] = (
-            Need.objects.filter(
-                community=c,
-                status="open",
-                created_at__lt=timezone.now() - timedelta(days=7),
-            )
-            .annotate(live_matches=Count("matches", filter=Q(matches__status__in=("proposed", "accepted"))))
-            .filter(live_matches=0)
-            .order_by("created_at")[:20]
-        )
+        # Open 7+ days with nobody really on them. A match that ended leaves its row, and an offer
+        # that can no longer go ahead stays "proposed" (nobody_on), so counting either hid exactly
+        # the ask this list exists to catch: one a helper tried, and couldn't do after all.
+        a_week_ago = timezone.now() - timedelta(days=7)
+        ctx["stale_needs"] = nobody_on(
+            Need.objects.filter(community=c, status="open", created_at__lt=a_week_ago)
+        ).order_by("created_at")[:20]
 
         # Category breakdown
         cats = (

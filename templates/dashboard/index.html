@@ -38,7 +38,7 @@
 
     {# Stale needs #}
     <div class="mt-8">
-      <h2 class="font-serif text-lg font-semibold text-parish-ink">Waiting asks (7 days or more, no match yet)</h2>
+      <h2 class="font-serif text-lg font-semibold text-parish-ink">Waiting asks (7 days or more, nobody on them)</h2>
       {% if stale_needs %}
       <div class="umi-card !p-0 overflow-x-auto mt-4">
         <table class="w-full text-sm">
@@ -59,7 +59,7 @@
         </table>
       </div>
       {% else %}
-      <div class="bg-emerald-50 rounded-lg p-4 text-sm text-emerald-800 mt-4">&#10003; Nothing waiting. Every ask has movement.</div>
+      <div class="bg-emerald-50 rounded-lg p-4 text-sm text-emerald-800 mt-4">&#10003; No ask has waited 7 days without someone on it.</div>
       {% endif %}
     </div>
 

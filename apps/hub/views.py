@@ -68,10 +68,8 @@ class HubView(LoginRequiredMixin, TemplateView):
         # The Pulse (hub v2): witnessed generosity + immediate agency. viewer is
         # required for the block filter — this is the post-login landing screen.
         ctx["pulse"] = selectors.pulse_events(self.community, viewer=self.member)
-        ctx["spotlight"] = selectors.spotlight_need(self.member)
-        ctx["own_asks_waiting"] = 0 if ctx["spotlight"] else selectors.own_asks_waiting(self.member)
+        ctx |= selectors.first_card(self.member)
         ctx["first_steps"] = selectors.first_steps(self.member)
-        ctx["cycle"] = 0
         ctx["season_impact"] = selectors.season_impact(self.member)
         if self.member.is_coordinator:
             ctx["neighbors_waiting"] = waiting_on_a_yes(self.member).neighbors_to_tell
@@ -124,7 +122,5 @@ class HubSpotlightView(HubPartialView):
         except (TypeError, ValueError):
             cycle = 0
         ctx["community"] = self.community
-        ctx["spotlight"] = selectors.spotlight_need(self.member, cycle=cycle)
-        ctx["own_asks_waiting"] = 0 if ctx["spotlight"] else selectors.own_asks_waiting(self.member)
-        ctx["cycle"] = cycle
-        return ctx
+        ctx["member"] = self.member
+        return ctx | selectors.first_card(self.member, cycle=cycle)
