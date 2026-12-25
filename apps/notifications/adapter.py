@@ -71,10 +71,11 @@ class NotificationAdapter:
             site_url = getattr(django_settings, "SITE_URL", "http://localhost:8000")
             absolute_link = f"{site_url.rstrip('/')}{link}" if link else ""
 
-            # Plain text body
+            # Plain text body, signed like every other mail (the HTML one has the name in its header)
             text_body = body
             if absolute_link:
                 text_body += f"\n\nView: {absolute_link}"
+            text_body += "\n\nReciprocal Aid Network"
 
             # Try to render HTML template; fall back to plain text
             html_body = None
@@ -94,7 +95,8 @@ class NotificationAdapter:
 
             # Send
             email = EmailMultiAlternatives(
-                subject=f"[UMI] {title}",
+                # The title alone: the sender's name says who it is, and a phone shows few letters.
+                subject=title,
                 body=text_body,
                 from_email=django_settings.DEFAULT_FROM_EMAIL,
                 to=[recipient_user.deliverable_email],
