@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **If your helper can't come after all, you hear it plainly.** The notice used to say only that the
+  match was cancelled. Now it says your neighbor can't help with this one, and that your ask is back on
+  the board. The match page says so too, and opens your ask. Before anyone cancels, it reminds them that
+  you may not see the notice right away, and to tell you themselves first if they can.
 - **Come back, and you find your own board.** The front page used to tell people who already belonged to
   a community to join one, with an invite code, as if they had never been here. Now its main button
   names your community and takes you there. The name at the top of a page leads home too, and so does
