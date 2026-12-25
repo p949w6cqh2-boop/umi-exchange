@@ -118,7 +118,7 @@
             <span class="font-serif text-[1.35rem] font-semibold tracking-tight text-parish-ink">{{ community.name }}</span>
           </a>
         {% else %}
-          <a href="{% url 'landing' %}" class="group inline-flex items-baseline gap-2.5 focus-ring rounded-lg">
+          <a href="{{ home_url }}" class="group inline-flex items-baseline gap-2.5 focus-ring rounded-lg">
             <span class="w-2 h-2 rounded-[3px] bg-[var(--umi-primary)] self-center transition-transform duration-300 ease-physical group-hover:rotate-45" aria-hidden="true"></span>
             <span class="font-serif text-base leading-tight sm:text-[1.35rem] font-semibold tracking-tight text-parish-ink">Reciprocal Aid Network</span>
           </a>

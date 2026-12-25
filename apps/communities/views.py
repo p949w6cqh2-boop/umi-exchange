@@ -32,6 +32,7 @@ from apps.accounts.verification import PENDING_JOIN_CODE_KEY, VerifiedRequiredMi
 from apps.audit.services import emit
 from apps.common.ids import parse_uuid, uuid_or_404
 from apps.communities.identity import SCENE_LABELS, SCENE_SLUGS, SCENE_SURFACES, parse_identity_post
+from apps.hub.selectors import home_community
 from apps.moderation.services import (
     blocked_member_ids,
     coordinators_who_read,
@@ -50,6 +51,11 @@ from .themes import THEME_DEFAULT, THEMES
 
 class LandingView(TemplateView):
     template_name = "pages/landing.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["home"] = home_community(self.request)
+        return ctx
 
 
 # Join-code redemption is brute-forceable without a throttle (codes are 8-char

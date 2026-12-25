@@ -26,6 +26,16 @@ def member_communities(user):
     )
 
 
+def home_community(request):
+    """The community to open for whoever is signed in: the one they were last in, else the one they joined
+    most recently, or None. `/hub/` and the front page both ask here, so they lead to the same place."""
+    if not request.user.is_authenticated:
+        return None
+    mine = [membership.community for membership in member_communities(request.user)]
+    last = request.session.get("hub:last_slug")
+    return next((community for community in mine if community.slug == last), mine[0] if mine else None)
+
+
 def open_matches_for(member):
     """Non-terminal matches in the member's focused community where they're a
     participant (requester, offerer, or proposer). Bounded, newest first."""

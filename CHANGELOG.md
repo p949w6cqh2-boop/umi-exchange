@@ -5,6 +5,11 @@
 
 ## Unreleased
 
+- **Come back, and you find your own board.** The front page used to tell people who already belonged to
+  a community to join one, with an invite code, as if they had never been here. Now its main button
+  names your community and takes you there. The name at the top of a page leads home too, and so does
+  "Go home" when a page is missing. If you were signed out for sitting still, signing back in from the
+  front page takes you home as well.
 - **An ask isn't called answered until somebody is really on it.** An offer that could no longer happen
   still counted: one that was taken down, or from a neighbor already helping someone else. The ask went
   quiet on the home page and on the coordinators' list, and whoever asked was forgotten. Now it stays in

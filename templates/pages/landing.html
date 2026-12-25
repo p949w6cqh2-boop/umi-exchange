@@ -16,15 +16,16 @@
         A quiet notice-board where neighbors ask and neighbors answer.
       </p>
       <div class="mt-9 flex flex-wrap items-center gap-5">
-        <a href="{% if user.is_authenticated %}{% url 'community-join' %}{% else %}{% url 'register' %}{% endif %}" class="btn-primary text-base !px-7">
-          Join a community
+        {# Someone who already belongs somewhere is shown the way back, by name (key 631). #}
+        <a href="{% if home %}{% url 'hub:community' home.slug %}{% elif user.is_authenticated %}{% url 'community-join' %}{% else %}{% url 'register' %}{% endif %}" class="btn-primary text-base !px-7">
+          {% if home %}Go to {{ home.name }}{% else %}Join a community{% endif %}
           <span class="w-7 h-7 -mr-2 rounded-full bg-white/15 inline-flex items-center justify-center transition-transform duration-300 ease-physical group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
         </a>
         <a href="{% url 'about' %}" class="text-[15px] font-semibold text-parish-ink/70 hover:text-umi-primary transition-colors duration-300 min-h-[44px] inline-flex items-center focus-ring rounded-lg px-1">
           Read our story
         </a>
       </div>
-      <p class="text-sm text-parish-ink/70 mt-4">You'll need an invite code from someone in it.</p>
+      <p class="text-sm text-parish-ink/70 mt-4">{% if home %}<a href="{% url 'community-join' %}" class="font-semibold text-umi-primary hover:text-umi-primary-hover">Join another community</a>{% else %}You'll need an invite code from someone in it.{% endif %}</p>
     </div>
 
     {# The board, alive: a bezel tray of staggered notices. Decorative — real ones live past the door. #}
@@ -135,11 +136,12 @@
   <div class="umi-shell">
     <div class="umi-card !p-8 md:!p-12 text-center">
       <h2 class="umi-display">The board is waiting.</h2>
-      <p class="text-parish-ink/65 mt-3 max-w-md mx-auto">Ready to begin? Ask your coordinator for the
-        invite code, or start a board for your own parish.</p>
+      <p class="text-parish-ink/65 mt-3 max-w-md mx-auto">{% if home %}Go back to {{ home.name }}, or start a
+        board for another parish.{% else %}Ready to begin? Ask your coordinator for the
+        invite code, or start a board for your own parish.{% endif %}</p>
       <p class="text-sm text-parish-ink/70 mt-2"><a href="{% url 'community-directory' %}" class="font-semibold text-umi-primary hover:text-umi-primary-hover">See communities that list themselves</a></p>
       <div class="mt-7 flex flex-wrap justify-center gap-4">
-        <a href="{% if user.is_authenticated %}{% url 'community-join' %}{% else %}{% url 'register' %}{% endif %}" class="btn-primary">Join a community</a>
+        <a href="{% if home %}{% url 'hub:community' home.slug %}{% elif user.is_authenticated %}{% url 'community-join' %}{% else %}{% url 'register' %}{% endif %}" class="btn-primary">{% if home %}Go to {{ home.name }}{% else %}Join a community{% endif %}</a>
         <a href="{% if user.is_authenticated %}{% url 'community-create' %}{% else %}{% url 'register' %}{% endif %}" class="btn-secondary">Start one</a>
       </div>
       <p class="mt-8 text-sm text-parish-ink/70">
