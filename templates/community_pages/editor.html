@@ -38,7 +38,7 @@
       {% if form.fields.slug.disabled %}Links are promises: this one froze at first publish.{% else %}You can change it until first publish.{% endif %}
     </p>
 
-    <div class="flex items-center gap-4 mt-4">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-4">
       <label class="text-sm font-semibold text-parish-ink" for="id_sort_order">Order</label>
       <input type="number" name="sort_order" id="id_sort_order" value="{{ form.sort_order.value|default:0 }}"
              class="w-20 rounded-lg border border-parish-border px-3 py-2 text-parish-ink"
