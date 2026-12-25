@@ -39,7 +39,7 @@ class TestNotificationAdapter:
         assert len(mail.outbox) == 1
         sent_email = mail.outbox[0]
         assert sent_email.to == ["test@example.com"]
-        assert "[UMI] Match Accepted" in sent_email.subject
+        assert sent_email.subject == "Match Accepted"
         assert "Your match was accepted!" in sent_email.body
         # Check channels_sent was updated
         notification.refresh_from_db()

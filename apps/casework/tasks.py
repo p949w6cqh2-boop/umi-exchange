@@ -61,7 +61,7 @@ def followup_overdue_digest():
         notify(user, "followup_overdue", title=f"{len(items)} overdue follow-up(s)", body=body, link=link)
         # Honour the email opt-out, the way NotificationAdapter does on every other
         # send. Kept as a direct send_mail rather than routed through the adapter:
-        # the adapter re-brands the subject "[UMI] …", and Lake 2's mail is
+        # the adapter sends the title alone with an HTML body, and Lake 2's mail is
         # deliberately "[Case Notes]" with a plaintext-only body (§3.6 — nothing
         # decrypts in email).
         # PROVEN addresses only (#172). Nothing decrypts here, but follow-up TITLES are

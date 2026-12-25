@@ -31,11 +31,11 @@ class Command(BaseCommand):
 
         try:
             sent = send_mail(
-                subject="[UMI] Test Email",
+                subject="Reciprocal Aid Network test email",
                 message=(
-                    "This is a test email from your UMI Exchange instance.\n\n"
+                    "This is a test email from your own server.\n\n"
                     "If you received this, your email configuration is working correctly.\n\n"
-                    "-- UMI Exchange"
+                    "Reciprocal Aid Network"
                 ),
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[recipient],

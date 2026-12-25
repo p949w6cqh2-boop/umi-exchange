@@ -28,7 +28,7 @@ from django_ratelimit.decorators import ratelimit
 from apps.accounts.credentials import issue as issue_credential
 from apps.accounts.models import RecoveryCredential
 from apps.accounts.ratelimit import rate_limit
-from apps.accounts.verification import PENDING_JOIN_CODE_KEY, VerifiedRequiredMixin
+from apps.accounts.verification import PENDING_JOIN_CODE_KEY, VerifiedRequiredMixin, keep_join_code
 from apps.audit.services import emit
 from apps.common.ids import parse_uuid, uuid_or_404
 from apps.communities.identity import SCENE_LABELS, SCENE_SLUGS, SCENE_SURFACES, parse_identity_post
@@ -60,17 +60,13 @@ class LandingView(TemplateView):
 class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
     template_name = "communities/join.html"
     form_class = JoinForm
-    # What a join code can look like (generate_join_code makes 8 of these; the field allows 12).
-    CODE_SHAPE = re.compile(r"[A-Z0-9]{1,12}")
 
     def dispatch(self, request, *args, **kwargs):
         # The parish flyer's QR opens this page with ?code=. A newcomer is sent on from here to
         # sign in, then to sign up, then to confirm their email, and every hop used to drop the
         # code. Keep a well-formed one in the session BEFORE the guards below send them away, so
         # the form can offer it when they come back (option 289, 2026-12-09).
-        code = request.GET.get("code", "").strip().upper()
-        if self.CODE_SHAPE.fullmatch(code):
-            request.session[PENDING_JOIN_CODE_KEY] = code
+        keep_join_code(request, request.GET.get("code", ""))
         return super().dispatch(request, *args, **kwargs)
 
     def get_initial(self):
@@ -1244,10 +1240,11 @@ class CoordinatorResetView(LoginRequiredMixin, View):
         )
         if target.user.deliverable_email:
             send_mail(
-                "A coordinator started a password reset for you — UMI Exchange",
+                "A coordinator started a password reset for you on the Reciprocal Aid Network",
                 f"{issuer.display_name}, a coordinator of {community.name}, made a reset code for your "
                 "account. It works for 15 minutes.\n\nIf you asked them for this, nothing else to do. "
-                "If you did not, tell someone you trust at your parish and sign in to change your password.",
+                "If you did not, tell someone you trust at your parish and sign in to change your password."
+                "\n\nReciprocal Aid Network",
                 None,
                 [target.user.deliverable_email],
                 fail_silently=True,

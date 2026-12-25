@@ -5,6 +5,17 @@
 
 ## Unreleased
 
+- **Scan an invite code and you know what to do next.** Opening a community's join link without an
+  account used to land you on "Welcome back", with "Create an account" in one small line at the bottom.
+  Now the page says you have an invite code, and the first button makes your account. Been here before?
+  Signing in is right under it. When you get to the join page in that same browser, your code is
+  already filled in.
+- **You hear about the invite code before you sign up, not after.** Joining a community takes a code
+  from someone in it. The front page and the sign-up page say so now. Starting your own community
+  doesn't take one.
+- **Our emails use the name you know.** They said "UMI Exchange" or "[UMI]", which you had never seen
+  on a page here. Every one now says Reciprocal Aid Network, and a notice's subject is simply what
+  happened.
 - **A coordinator can end a match you haven't both said yes to, and you are both told.** Some matches
   shouldn't go ahead: two people paired by mistake, or a post that has to come down. Until now only the
   two of you could turn one down, so a coordinator could be stuck. Now a coordinator has a button for it

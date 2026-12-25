@@ -401,7 +401,7 @@ set_env ALLOWED_HOSTS    "$DOMAIN,localhost,127.0.0.1"
 set_env SITE_URL         "https://$DOMAIN"
 set_env DEBUG            "False"
 set_env DJANGO_SETTINGS_MODULE "config.settings.production"
-set_env DEFAULT_FROM_EMAIL "UMI Exchange <noreply@$DOMAIN>"
+set_env DEFAULT_FROM_EMAIL "Reciprocal Aid Network <noreply@$DOMAIN>"
 ```
 
 **Which `.env` variables actually matter** (verified against the compose file and settings):
