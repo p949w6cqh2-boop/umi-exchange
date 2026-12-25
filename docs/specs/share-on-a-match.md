@@ -1,7 +1,7 @@
 # Share a way to be reached, on the match
 
-> STATUS: **BUILT** on branch `feat/share-on-a-match-2026-12-25`, 2026-12-25 (key 641). Not merged, not
-> deployed. Adds migration `matches 0006`: two empty columns.
+> STATUS: **BUILT** 2026-12-25 (key 641), for every community. Live wherever migration `matches 0006` has
+> run: it adds two empty columns.
 
 ## Why
 An ask or an offer says how its owner can be reached before they know who will answer, and neither can be
