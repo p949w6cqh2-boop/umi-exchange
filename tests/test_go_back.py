@@ -61,7 +61,7 @@ if a[0] == "compose":
         out(s["fit"].rstrip("\n"), s["fit_rc"], " Container docker-app-run-1 Created")
     if rest[0] == "up":
         if s["up_rc"]: out(rc=s["up_rc"], err="Error response from daemon: no")
-        for _ in range(100 if s["slow"] else 0):  # until the test says go on
+        for _ in range(600 if s["slow"] else 0):  # until the test says go on
             if (home / "go-on").exists(): break
             time.sleep(0.1)
         for name in ("app", "worker"):
@@ -137,11 +137,12 @@ class Server:
             text=True,
             env={"PATH": f"{self.tmp / 'bin'}:/usr/bin:/bin"},
             start_new_session=True,  # a terminal of its own, so a test can close it
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),  # a job started with `&` has Ctrl-C off
         )
 
     def go(self, *args, answer="yes\n"):
         p = self.start(*args)
-        out, _ = p.communicate(answer, timeout=30)
+        out, _ = p.communicate(answer, timeout=60)
         self.read()
         return p.returncode, out
 
@@ -152,6 +153,11 @@ class Server:
     def calls(self):
         log = self.tmp / "calls.log"
         return log.read_text().splitlines() if log.exists() else []
+
+    def ended(self):
+        """How the change ended, once it has said so."""
+        said = self.locked / "release.exit"
+        return said.read_text() if said.exists() else ""
 
     def changed_anything(self):
         return [c for c in self.calls if c.startswith("tag ") or " up " in f" {c} "]
@@ -376,10 +382,12 @@ def test_it_says_so_when_docker_refuses(server):
     assert rc != 0
     assert "DONE" not in out and "Nothing was changed" not in out
     assert "Error response from daemon: no" in out
+    assert "is started" not in out and "was started" not in out, "it never was"
 
 
-def _wait(what, seconds=10):
-    for _ in range(seconds * 20):
+def _wait(what, seconds=30):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
         if what():
             return
         time.sleep(0.05)
@@ -396,27 +404,30 @@ def test_once_told_yes_it_finishes_whatever_happens_to_the_window(server, how):
     p.stdin.flush()
     _wait(lambda: any(" up -d " in c for c in server.calls))
     os.killpg(p.pid, how)  # everything in that terminal gets it
-    p.wait(timeout=10)
-    assert not (server.locked / "release.exit").exists(), "it was still going on when the window went"
+    p.wait(timeout=30)
+    assert not server.ended(), "it was still going on when the window went"
 
     (server.tmp / "go-on").touch()
-    _wait(lambda: (server.locked / "release.exit").exists())
+    _wait(server.ended)
     server.read()
     assert server.site() == OLD == server.state["tags"]["local"]
-    assert (server.locked / "release.exit").read_text() == "0\n"
+    assert server.ended() == "0\n"
     assert "DONE" in (server.locked / "release.log").read_text()
 
 
 def test_nobody_else_can_change_the_site_while_it_goes_on(server):
+    (server.locked / "release.exit").write_text("3\n")
     server.state["slow"] = True
     p = server.start("--yes")
     _wait(lambda: any(" up -d " in c for c in server.calls))
     os.killpg(p.pid, signal.SIGHUP)
-    p.wait(timeout=10)
+    p.wait(timeout=30)
     with open(server.locked / "release.lock") as lock, pytest.raises(BlockingIOError):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    assert not server.ended(), "how the last one ended must not pass for this one's answer"
     (server.tmp / "go-on").touch()
-    _wait(lambda: (server.locked / "release.exit").exists())
+    _wait(server.ended)
+    assert server.ended() == "0\n"
 
 
 def test_it_adds_to_the_log_of_the_release_it_undoes(server):

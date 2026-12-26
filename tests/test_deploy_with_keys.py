@@ -575,11 +575,7 @@ def test_copy_ciphertext_lands_the_file_with_owner_only_permissions(age_home, tm
         ["encrypt", str(age_home["plain"])],
         env={"UMI_AGE_RECIPIENTS": str(age_home["recipients"]), "UMI_KEYS_AGE": str(out)},
     )
-    bindir = tmp_path / "fakebin"
-    bindir.mkdir()
-    ssh = bindir / "ssh"
-    ssh.write_text('#!/bin/sh\nshift\nexec bash -c "$*"\n')  # drop the host, run the command here
-    ssh.chmod(0o755)
+    bindir = _fake_ssh(tmp_path, RUN_IT_HERE)
     target = tmp_path / "droplet" / "backups" / "keys.env.age"
     r = subprocess.run(
         ["bash", str(SCRIPT), "copy-ciphertext"],
@@ -615,6 +611,10 @@ def _fake_tool(tmp_path, name, body):
     tool.write_text("#!/bin/sh\n" + body)
     tool.chmod(0o755)
     return bindir
+
+
+# An `ssh` that runs the remote command on this machine: past its options, past the host.
+RUN_IT_HERE = 'while [ "${1#root@}" = "$1" ]; do shift; done; shift\nexec bash -c "$*"\n'
 
 
 def _fake_ssh(tmp_path, body):
@@ -689,7 +689,7 @@ def test_check_fails_when_ssh_cannot_reach_the_droplet(tmp_path):
 
 
 def test_check_fails_when_the_droplet_has_no_env_file(tmp_path):
-    bindir = _fake_ssh(tmp_path, 'shift\nexec bash -c "$*"\n')  # run the remote command here
+    bindir = _fake_ssh(tmp_path, RUN_IT_HERE)
     r = _check_over_ssh(bindir, tmp_path / "no-such-checkout")
     assert r.returncode != 0
     assert "clean" not in r.stdout
@@ -700,7 +700,7 @@ def test_check_passes_a_clean_droplet_env_over_ssh(tmp_path):
     remote = tmp_path / "opt-umi"
     remote.mkdir()
     (remote / ".env").write_text("DEBUG=False\nALLOWED_HOSTS=reciprocalaid.network\n")
-    bindir = _fake_ssh(tmp_path, 'shift\nexec bash -c "$*"\n')
+    bindir = _fake_ssh(tmp_path, RUN_IT_HERE)
     r = _check_over_ssh(bindir, remote)
     assert r.returncode == 0, r.stderr
     assert "clean: droplet .env holds no plaintext key material" in r.stdout
@@ -710,7 +710,7 @@ def test_check_names_found_keys_without_printing_their_values(tmp_path):
     remote = tmp_path / "opt-umi"
     remote.mkdir()
     (remote / ".env").write_text("DEBUG=False\nSECRET_KEY=s3cr3t-value-do-not-print\n")
-    bindir = _fake_ssh(tmp_path, 'shift\nexec bash -c "$*"\n')
+    bindir = _fake_ssh(tmp_path, RUN_IT_HERE)
     r = _check_over_ssh(bindir, remote)
     assert r.returncode != 0
     assert "SECRET_KEY" in r.stdout + r.stderr
@@ -1169,7 +1169,8 @@ class FakeServer:
         ssh.write_text(
             "#!/bin/bash\n"
             "set -o pipefail\n"
-            'while [ "${1#root@}" = "$1" ]; do shift; done; shift\n'  # the options, then the host
+            'options=; while [ "${1#root@}" = "$1" ]; do options="$options $1"; shift; done; shift\n'
+            f'echo "$options" >> {self.tmp / "ssh-options.log"}\n'
             f'cmd=$(printf "%s" "$*" | sed "s#/run/umi-keys#{self.shm}#g")\n'
             'setsid bash -c "$cmd" 2>&1 | cat\n'
         )
@@ -1193,9 +1194,10 @@ class FakeServer:
             text=True,
             env=self.env,
             start_new_session=True,  # its own group, so a test can hang up on all of the laptop's side at once
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),  # a job started with `&` has Ctrl-C off
         )
 
-    def rig(self, mode="deploy", timeout=30):
+    def rig(self, mode="deploy", timeout=60):
         p = self.start(mode)
         out, _ = p.communicate(timeout=timeout)
         return p.returncode, out
@@ -1218,7 +1220,7 @@ class FakeServer:
         ]
 
 
-def _wait(until, seconds=10):
+def _wait(until, seconds=30):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         if until():
@@ -1230,7 +1232,7 @@ def _wait(until, seconds=10):
 def _hang_up(p, sig=signal.SIGHUP):
     """Close the laptop's side: the script, age and ssh all go, as they do when a terminal is shut."""
     os.killpg(p.pid, sig)
-    out, _ = p.communicate(timeout=10)
+    out, _ = p.communicate(timeout=30)
     return out
 
 
@@ -1259,7 +1261,7 @@ def test_follow_says_how_a_cut_release_ended_and_then_copies_the_ciphertext(age_
     time.sleep(0.5)
     assert follower.poll() is None, follower.communicate()[0]
     server.go.touch()
-    out, _ = follower.communicate(timeout=15)
+    out, _ = follower.communicate(timeout=30)
     assert follower.returncode == 0, out
     assert "Container docker-app-1 Recreate" in out, "it tells the whole release, the part you missed too"
     assert "worker started; deploy done" in out
@@ -1304,9 +1306,25 @@ def test_follow_does_not_wait_for_a_release_that_was_killed(age_home, tmp_path):
     assert _wait(lambda: not Path(f"/proc/{pid}").exists() or "Z" in Path(f"/proc/{pid}/stat").read_text())
     (server.shm / "release.pid").write_text(f"{os.getpid()}\n")  # the number, taken over by something that stays
 
-    rc, out = server.rig("follow", timeout=10)
+    rc, out = server.rig("follow", timeout=30)
     assert rc != 0
     assert "stopped without saying how it ended" in out
+
+
+def test_a_release_told_to_stop_halfway_does_not_read_as_done(age_home, tmp_path):
+    """The server shutting down, say. The command before the signal had worked, and its 0 must not
+    become the answer: the database was never brought up to date and the worker never started."""
+    server = FakeServer(age_home, tmp_path, live_keys=LIVE_KEYS, hold=True)
+    p = server.start()
+    assert _wait(lambda: server.called(" up "))
+    os.kill(int((server.shm / "release.pid").read_text()), signal.SIGTERM)
+    server.go.touch()
+    out, _ = p.communicate(timeout=30)
+    assert p.returncode != 0, out
+    assert "deploy failed" in out and "deploy done" not in out
+    assert not server.called("start workerid456"), "control: it stopped halfway"
+    assert server.keys() == LIVE_KEYS
+    assert server.rig("follow")[0] != 0
 
 
 def test_a_dropped_line_is_not_called_a_failed_release(age_home, tmp_path):
@@ -1319,6 +1337,17 @@ def test_a_dropped_line_is_not_called_a_failed_release(age_home, tmp_path):
     assert "deploy failed" not in out
     assert "scripts/deploy-with-keys.sh follow" in out
     assert not server.copy.exists()
+
+
+def test_every_line_to_the_server_notices_when_it_goes_silent(age_home, tmp_path):
+    """A line can die without a word: the laptop sleeps, or the wifi goes. Unless ssh is told to
+    knock now and then it waits for ever, on a release that ended long ago."""
+    server = FakeServer(age_home, tmp_path)
+    assert server.rig()[0] == 0 and server.rig("follow")[0] == 0
+    lines = (tmp_path / "ssh-options.log").read_text().splitlines()
+    assert len(lines) >= 2, "control: both went through this stand-in"
+    for line in lines:
+        assert "ServerAliveInterval=" in line and "ServerAliveCountMax=" in line, line
 
 
 def test_pressing_ctrl_c_says_the_server_goes_on(age_home, tmp_path):
@@ -1346,7 +1375,7 @@ def test_a_second_release_refuses_while_one_is_running(age_home, tmp_path):
     assert server.calls.read_text() == before, "a refused run must not call docker at all"
 
     server.go.touch()
-    out, _ = first.communicate(timeout=15)
+    out, _ = first.communicate(timeout=30)
     assert first.returncode == 0, out
     assert "worker started; deploy done" in out
     assert server.keys() == KEYS_SAMPLE

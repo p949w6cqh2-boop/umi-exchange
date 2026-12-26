@@ -370,7 +370,7 @@ cmd_copy_ciphertext() {
   fi
   # Written beside the target, then renamed: a dropped connection never leaves a half file
   # where backup.sh would pick it up.
-  ssh "$DROPLET" "umask 077 && mkdir -p $(printf '%q' "$dir") && cat > $(printf '%q' "$REMOTE_KEYS_COPY.tmp") && mv $(printf '%q' "$REMOTE_KEYS_COPY.tmp") $(printf '%q' "$REMOTE_KEYS_COPY")" < "$KEYS_AGE" \
+  ssh "${LINE[@]}" "$DROPLET" "umask 077 && mkdir -p $(printf '%q' "$dir") && cat > $(printf '%q' "$REMOTE_KEYS_COPY.tmp") && mv $(printf '%q' "$REMOTE_KEYS_COPY.tmp") $(printf '%q' "$REMOTE_KEYS_COPY")" < "$KEYS_AGE" \
     || die "could not copy the ciphertext to $DROPLET:$REMOTE_KEYS_COPY"
   echo "ciphertext copied -> $DROPLET:$REMOTE_KEYS_COPY (backup.sh now carries it beside every dump)"
 }
@@ -399,7 +399,7 @@ cmd_check() {
   # 2 for a missing .env, ssh's 255 for a refused connection) means nothing was checked. Until
   # 2026-10-13 every non-match printed "clean", including a check run on the droplet itself
   # whose ssh was refused.
-  ssh "$DROPLET" "grep -Eo '^($KEY_NAMES)=' $REMOTE_DIR/.env" || rc=$?
+  ssh "${LINE[@]}" "$DROPLET" "grep -Eo '^($KEY_NAMES)=' $REMOTE_DIR/.env" || rc=$?
   case "$rc" in
     0) die "droplet .env still carries plaintext key lines" ;;
     1) echo "clean: droplet .env holds no plaintext key material" ;;
