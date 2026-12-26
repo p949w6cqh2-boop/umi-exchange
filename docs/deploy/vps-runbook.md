@@ -895,12 +895,15 @@ which option you chose in §3. Note: the shipped `scripts/deploy.sh` is written 
 (pull)** flow and calls a non-existent `docker compose rollback` — use the explicit commands below
 instead.
 
-> ⚠️ **Once the key-custody rig is armed, the `up -d` lines below take production down.** An armed
-> droplet's `.env` holds no keys, so a container that compose creates from it boots without them and
-> production refuses to start. From then on, build here, then bring the app up **from the laptop**:
+> ⚠️ **Once the key-custody rig is armed, the lines below are not the way to release.** An armed
+> droplet's `.env` holds no keys. They are a file in its memory that the rig puts there and a restart
+> clears, so after a restart the `up -d` lines start containers that find none, and production refuses
+> to start. The `migrate` lines run as the site's own database user, which may not change tables.
+> From then on, build here, then bring the app up **from the laptop**:
 > `UMI_DROPLET=root@<droplet-ip> scripts/deploy-with-keys.sh deploy` (it also runs `migrate`), and
 > run management commands inside the running container (`docker exec docker-app-1 python manage.py
-> …`). The recurring sequence for the live board is `docs/deploy-runbook.md`, updated 2026-10-08.
+> …`). The recurring sequence for the live board is `docs/deploy-runbook.md`, and the way back from a
+> bad release is `docs/going-back.md`, which needs no laptop.
 > The commands below are for a droplet that has not armed the rig yet.
 
 **If you built locally (Option A):**
@@ -995,10 +998,16 @@ want them.)
 
 If SSH ever refuses your key and you're shut out:
 
-1. **DigitalOcean → your droplet → Access → Launch Droplet Console** (or "Recovery Console"). This
-   is an out-of-band console that does **not** use SSH, so the SSH config can't lock it out. Log in
-   as `root` with the root password (set one under **Access → Reset Root Password** if you never
-   did; DO emails a temporary password).
+1. **DigitalOcean → your droplet → Access.** There are two consoles, and they are not the same
+   (corrected 2026-12-26):
+   - **Launch Droplet Console** signs you in by itself, with no password. It comes in over SSH, through
+     the agent DigitalOcean installs, so it can fail when the SSH settings are what broke.
+   - **Recovery Console** does not use SSH, so the SSH config can't lock it out. It asks for the root
+     password.
+
+   🔴 **"Reset Root Password" restarts the server.** Once the key-custody rig is armed, a restart
+   clears the keys, and the site stays down until the rig runs again from the laptop
+   (`docs/going-back.md`, part 2). Press it only when nothing else gets you in, with that laptop at hand.
 2. In that console, re-enable password login temporarily or fix your key:
    ```bash
    sed -i 's/^PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config

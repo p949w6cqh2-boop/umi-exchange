@@ -13,8 +13,12 @@ and against throwaway age keypairs in tmp. Skipped wholesale when `age` is absen
 """
 
 import json
+import os
+import re
 import shutil
+import signal
 import subprocess
+import time
 from pathlib import Path
 
 import environ
@@ -438,12 +442,36 @@ def _dry_run_plan(age_home):
 
 
 def test_deploy_plan_traps_the_shred_before_any_plaintext_lands(age_home):
+    """Two shells handle the keys (2026-12-26): the one ssh starts, which receives them, and the
+    release it hands them to. Each sets its trap before it writes any."""
     plan = _dry_run_plan(age_home)
-    trap = next((ln for ln in plan.splitlines() if ln.startswith("trap ")), None)
-    assert trap, "the remote script sets no trap: a failed step leaves the keys in tmpfs"
-    assert "EXIT" in trap
-    assert "/run/umi-keys/keys.env" in trap and "/run/umi-keys/full.env" in trap
-    assert plan.index(trap) < plan.index("cat > /run/umi-keys/keys.env")
+    receiving, release = plan.split("<<'RELEASE'\n")
+    trap = next(ln for ln in receiving.splitlines() if ln.startswith("trap ") and ln.endswith(" EXIT"))
+    assert "shred -u /run/umi-keys/keys.env.new" in trap
+    assert receiving.index(trap) < receiving.index("cat > /run/umi-keys/keys.env.new")
+
+    finish = release[release.index("finish() {") : release.index("\n}\n")]
+    assert "shred -u /run/umi-keys/full.env /run/umi-keys/keys.env.new" in finish
+    assert release.index("\ntrap finish EXIT\n") < release.index("> /run/umi-keys/full.env\n")
+
+
+def test_keys_that_were_still_arriving_are_not_left_behind(age_home, tmp_path):
+    """The shell that receives them is stopped halfway, before any release has started."""
+    shm, bindir = tmp_path / "shm", tmp_path / "bin"
+    bindir.mkdir()
+    _fake_chown(bindir)
+    plan = _dry_run_plan(age_home).replace("/run/umi-keys", str(shm))
+    p = subprocess.Popen(
+        ["bash", "-c", plan], stdin=subprocess.PIPE, env={"PATH": f"{bindir}:/usr/bin:/bin"}, text=True
+    )
+    p.stdin.write('SECRET_KEY="half')
+    p.stdin.flush()
+    staged = shm / "keys.env.new"
+    assert _wait(lambda: staged.exists() and "half" in staged.read_text()), "control: the keys had begun to arrive"
+    subprocess.run(["pkill", "-TERM", "-P", str(p.pid)], check=True)  # the `cat` that is reading them
+    assert p.wait(timeout=10) != 0
+    assert _wait(lambda: not staged.exists())
+    assert not (shm / "release.log").exists(), "no release may start from half a key file"
 
 
 def test_a_failed_up_still_shreds_the_keys(age_home, tmp_path):
@@ -482,7 +510,7 @@ def test_a_failed_up_still_shreds_the_keys(age_home, tmp_path):
         timeout=30,
     )
     assert r.returncode != 0, "the fake `up` should have failed the deploy"
-    assert "up failed" in r.stderr
+    assert "up failed" in r.stdout  # the release's log, both streams in one (2026-12-26)
     assert not (shm / "keys.env").exists(), "decrypted keys left in tmpfs after a failed up"
     assert not (shm / "full.env").exists(), "merged env left in tmpfs after a failed up"
 
@@ -547,11 +575,7 @@ def test_copy_ciphertext_lands_the_file_with_owner_only_permissions(age_home, tm
         ["encrypt", str(age_home["plain"])],
         env={"UMI_AGE_RECIPIENTS": str(age_home["recipients"]), "UMI_KEYS_AGE": str(out)},
     )
-    bindir = tmp_path / "fakebin"
-    bindir.mkdir()
-    ssh = bindir / "ssh"
-    ssh.write_text('#!/bin/sh\nshift\nexec bash -c "$*"\n')  # drop the host, run the command here
-    ssh.chmod(0o755)
+    bindir = _fake_ssh(tmp_path, RUN_IT_HERE)
     target = tmp_path / "droplet" / "backups" / "keys.env.age"
     r = subprocess.run(
         ["bash", str(SCRIPT), "copy-ciphertext"],
@@ -587,6 +611,10 @@ def _fake_tool(tmp_path, name, body):
     tool.write_text("#!/bin/sh\n" + body)
     tool.chmod(0o755)
     return bindir
+
+
+# An `ssh` that runs the remote command on this machine: past its options, past the host.
+RUN_IT_HERE = 'while [ "${1#root@}" = "$1" ]; do shift; done; shift\nexec bash -c "$*"\n'
 
 
 def _fake_ssh(tmp_path, body):
@@ -661,7 +689,7 @@ def test_check_fails_when_ssh_cannot_reach_the_droplet(tmp_path):
 
 
 def test_check_fails_when_the_droplet_has_no_env_file(tmp_path):
-    bindir = _fake_ssh(tmp_path, 'shift\nexec bash -c "$*"\n')  # run the remote command here
+    bindir = _fake_ssh(tmp_path, RUN_IT_HERE)
     r = _check_over_ssh(bindir, tmp_path / "no-such-checkout")
     assert r.returncode != 0
     assert "clean" not in r.stdout
@@ -672,7 +700,7 @@ def test_check_passes_a_clean_droplet_env_over_ssh(tmp_path):
     remote = tmp_path / "opt-umi"
     remote.mkdir()
     (remote / ".env").write_text("DEBUG=False\nALLOWED_HOSTS=reciprocalaid.network\n")
-    bindir = _fake_ssh(tmp_path, 'shift\nexec bash -c "$*"\n')
+    bindir = _fake_ssh(tmp_path, RUN_IT_HERE)
     r = _check_over_ssh(bindir, remote)
     assert r.returncode == 0, r.stderr
     assert "clean: droplet .env holds no plaintext key material" in r.stdout
@@ -682,7 +710,7 @@ def test_check_names_found_keys_without_printing_their_values(tmp_path):
     remote = tmp_path / "opt-umi"
     remote.mkdir()
     (remote / ".env").write_text("DEBUG=False\nSECRET_KEY=s3cr3t-value-do-not-print\n")
-    bindir = _fake_ssh(tmp_path, 'shift\nexec bash -c "$*"\n')
+    bindir = _fake_ssh(tmp_path, RUN_IT_HERE)
     r = _check_over_ssh(bindir, remote)
     assert r.returncode != 0
     assert "SECRET_KEY" in r.stdout + r.stderr
@@ -1084,3 +1112,316 @@ def test_the_owner_is_read_while_compose_can_still_read_its_env_file(age_home):
     plan = _dry_run_plan(age_home)
     owner = plan.index("owner_url=$(")
     assert owner < plan.index("mv -f /run/umi-keys/keys.env.new") < plan.index("\nshred -u /run/umi-keys/full.env\n")
+
+
+# ── A release outlives the line it was started on (2026-12-26) ────────────────
+#
+# The server's half used to run inside the ssh session. Closing the terminal while the app was
+# being replaced ended it there: the site stayed down and the key file went with it, so nothing
+# on the server could start it again. Now the server's half runs on its own, the laptop follows
+# its log, and `follow` says how it ended. These run the WHOLE rig, both halves, through an `ssh`
+# that behaves as sshd does: the command gets a session of its own, its output goes through a
+# pipe, and when the line closes nothing signals it, its next write just fails.
+
+RIG_PATH = "/usr/bin:/bin:/usr/local/bin:" + str(Path.home() / ".local/bin")
+
+
+class FakeServer:
+    """A droplet in a temp folder: the locked key folder, the checkout, and a `docker` that records
+    its calls. `hold` makes `up` wait for `go`; `fails_at` makes `create` or `up` fail."""
+
+    def __init__(self, age_home, tmp_path, *, live_keys=None, hold=False, fails_at=None, migrate_rc=0):
+        self.age_home, self.tmp = age_home, tmp_path
+        self.shm, self.repo, self.bin = tmp_path / "shm", tmp_path / "repo", tmp_path / "bin"
+        for d in (self.shm, self.repo, self.bin):
+            d.mkdir()
+        if live_keys is not None:
+            (self.shm / "keys.env").write_text(live_keys)
+        (self.repo / ".env").write_text("DEBUG=False\n")
+        self.calls, self.go = tmp_path / "docker-calls.log", tmp_path / "go"
+        if not hold:
+            self.go.touch()
+        self.copy = tmp_path / "backups" / "keys.env.age"
+        self.ciphertext = age_home["dir"] / "keys.env.age"
+        fail = f'  *" {fails_at} "*) echo "{fails_at} failed" >&2; exit 1 ;;\n' if fails_at else ""
+        docker = self.bin / "docker"
+        docker.write_text(
+            "#!/bin/sh\n"
+            f'echo "$*" >> {self.calls}\n'
+            'case " $* " in\n'
+            '  *" config --services "*) printf "%s\\n" app worker db redis caddy ;;\n'
+            + REAL_COMPOSE_IMAGES
+            + REAL_COMPOSE_JSON
+            + REAL_DOCKER_RUN_ID
+            + fail
+            + '  *" up "*) echo "Container docker-app-1 Recreate" >&2;\n'
+            f"     for _ in $(seq 600); do [ -e {self.go} ] && break; sleep 0.05; done;\n"  # never for ever
+            '     echo "Container docker-app-1 Started" >&2 ;;\n'
+            '  *" ps -q app "*) echo appid123 ;;\n'
+            '  *" ps -a -q worker "*) echo workerid456 ;;\n'
+            f'  *" python manage.py migrate --noinput "*) exit {migrate_rc} ;;\n'
+            "esac\n"
+            "exit 0\n"
+        )
+        docker.chmod(0o755)
+        _fake_chown(self.bin)
+        ssh = self.bin / "ssh"
+        ssh.write_text(
+            "#!/bin/bash\n"
+            "set -o pipefail\n"
+            'options=; while [ "${1#root@}" = "$1" ]; do options="$options $1"; shift; done; shift\n'
+            f'echo "$options" >> {self.tmp / "ssh-options.log"}\n'
+            f'cmd=$(printf "%s" "$*" | sed "s#/run/umi-keys#{self.shm}#g")\n'
+            'setsid bash -c "$cmd" 2>&1 | cat\n'
+        )
+        ssh.chmod(0o755)
+        self.env = {
+            "PATH": f"{self.bin}:{RIG_PATH}",
+            "UMI_AGE_IDENTITY": str(age_home["identity"]),
+            "UMI_AGE_RECIPIENTS": str(age_home["recipients"]),
+            "UMI_KEYS_AGE": str(self.ciphertext),
+            "UMI_DROPLET": "root@198.51.100.7",
+            "UMI_REMOTE_DIR": str(self.repo),
+            "UMI_REMOTE_KEYS_COPY": str(self.copy),
+        }
+        run(["encrypt", str(age_home["plain"])], env=self.env)
+
+    def start(self, mode="deploy"):
+        return subprocess.Popen(
+            ["bash", str(SCRIPT), mode],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=self.env,
+            start_new_session=True,  # its own group, so a test can hang up on all of the laptop's side at once
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),  # a job started with `&` has Ctrl-C off
+        )
+
+    def rig(self, mode="deploy", timeout=60):
+        p = self.start(mode)
+        out, _ = p.communicate(timeout=timeout)
+        return p.returncode, out
+
+    def called(self, fragment):
+        return self.calls.exists() and any(fragment in line for line in self.calls.read_text().splitlines())
+
+    def keys(self):
+        f = self.shm / "keys.env"
+        return f.read_text() if f.is_file() else None
+
+    def left_behind(self):
+        """Key material in the locked folder besides the file the containers mount."""
+        return [
+            f.name
+            for f in self.shm.iterdir()
+            if f.name != "keys.env"
+            and f.is_file()
+            and ("django-secret" in f.read_text() or "SECRET_KEY=" in f.read_text())
+        ]
+
+
+def _wait(until, seconds=30):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if until():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def _hang_up(p, sig=signal.SIGHUP):
+    """Close the laptop's side: the script, age and ssh all go, as they do when a terminal is shut."""
+    os.killpg(p.pid, sig)
+    out, _ = p.communicate(timeout=30)
+    return out
+
+
+def test_a_release_finishes_after_the_line_closes(age_home, tmp_path):
+    server = FakeServer(age_home, tmp_path, live_keys=LIVE_KEYS, hold=True)
+    p = server.start()
+    assert _wait(lambda: server.called(" up ")), "control: the release never reached the restart"
+    _hang_up(p)
+    server.go.touch()
+
+    assert _wait(lambda: server.called("start workerid456")), "the release died with the line it was started on"
+    assert server.called("python manage.py migrate --noinput")
+    assert _wait(lambda: not server.left_behind()), server.left_behind()
+    assert server.keys() == KEYS_SAMPLE, "the running containers mount this file; without it the next restart fails"
+
+
+def test_follow_says_how_a_cut_release_ended_and_then_copies_the_ciphertext(age_home, tmp_path):
+    """The answer the line used to carry: only a release that worked refreshes the backups' key file."""
+    server = FakeServer(age_home, tmp_path, live_keys=LIVE_KEYS, hold=True)
+    p = server.start()
+    assert _wait(lambda: server.called(" up "))
+    _hang_up(p)
+    assert not server.copy.exists(), "control: nothing copied it before the release was known to have worked"
+
+    follower = server.start("follow")  # while it is still running: it waits for the end
+    time.sleep(0.5)
+    assert follower.poll() is None, follower.communicate()[0]
+    server.go.touch()
+    out, _ = follower.communicate(timeout=30)
+    assert follower.returncode == 0, out
+    assert "Container docker-app-1 Recreate" in out, "it tells the whole release, the part you missed too"
+    assert "worker started; deploy done" in out
+    assert server.copy.read_bytes() == server.ciphertext.read_bytes()
+
+    rc, again = server.rig("follow")  # and asked again, after the end
+    assert rc == 0 and "worker started; deploy done" in again
+
+
+def test_follow_passes_on_a_failure_and_copies_nothing(age_home, tmp_path):
+    server = FakeServer(age_home, tmp_path, live_keys=LIVE_KEYS, hold=True, migrate_rc=1)
+    p = server.start()
+    assert _wait(lambda: server.called(" up "))
+    _hang_up(p)
+    server.go.touch()
+    assert _wait(lambda: server.called("python manage.py migrate --noinput"))
+
+    rc, out = server.rig("follow")
+    assert rc != 0
+    assert "MIGRATE FAILED" in out
+    assert "deploy failed" in out
+    assert not server.copy.exists()
+
+
+def test_follow_with_nothing_to_follow_says_so(age_home, tmp_path):
+    server = FakeServer(age_home, tmp_path)
+    rc, out = server.rig("follow")
+    assert rc != 0
+    assert "No release has run on the server since it last started" in out
+    assert "deploy failed" not in out
+
+
+def test_follow_does_not_wait_for_a_release_that_was_killed(age_home, tmp_path):
+    """Killed outright (out of memory, say), it cannot write how it ended, and another program may
+    get its number. Following that number would wait for ever."""
+    server = FakeServer(age_home, tmp_path, hold=True)
+    p = server.start()
+    assert _wait(lambda: server.called(" up "))
+    _hang_up(p)
+    pid = int((server.shm / "release.pid").read_text())
+    os.killpg(pid, signal.SIGKILL)
+    assert _wait(lambda: not Path(f"/proc/{pid}").exists() or "Z" in Path(f"/proc/{pid}/stat").read_text())
+    (server.shm / "release.pid").write_text(f"{os.getpid()}\n")  # the number, taken over by something that stays
+
+    rc, out = server.rig("follow", timeout=30)
+    assert rc != 0
+    assert "stopped without saying how it ended" in out
+
+
+def test_a_release_told_to_stop_halfway_does_not_read_as_done(age_home, tmp_path):
+    """The server shutting down, say. The command before the signal had worked, and its 0 must not
+    become the answer: the database was never brought up to date and the worker never started."""
+    server = FakeServer(age_home, tmp_path, live_keys=LIVE_KEYS, hold=True)
+    p = server.start()
+    assert _wait(lambda: server.called(" up "))
+    os.kill(int((server.shm / "release.pid").read_text()), signal.SIGTERM)
+    server.go.touch()
+    out, _ = p.communicate(timeout=30)
+    assert p.returncode != 0, out
+    assert "deploy failed" in out and "deploy done" not in out
+    assert not server.called("start workerid456"), "control: it stopped halfway"
+    assert server.keys() == LIVE_KEYS
+    assert server.rig("follow")[0] != 0
+
+
+def test_a_dropped_line_is_not_called_a_failed_release(age_home, tmp_path):
+    """ssh answers 255 when the connection goes. The release is still running, and "deploy failed,
+    re-run" would send someone to start a second one on top of it."""
+    server = FakeServer(age_home, tmp_path)
+    (server.bin / "ssh").write_text("#!/bin/sh\ncat > /dev/null\nexit 255\n")
+    rc, out = server.rig()
+    assert rc != 0
+    assert "deploy failed" not in out
+    assert "scripts/deploy-with-keys.sh follow" in out
+    assert not server.copy.exists()
+
+
+def test_every_line_to_the_server_notices_when_it_goes_silent(age_home, tmp_path):
+    """A line can die without a word: the laptop sleeps, or the wifi goes. Unless ssh is told to
+    knock now and then it waits for ever, on a release that ended long ago."""
+    server = FakeServer(age_home, tmp_path)
+    assert server.rig()[0] == 0 and server.rig("follow")[0] == 0
+    lines = (tmp_path / "ssh-options.log").read_text().splitlines()
+    assert len(lines) >= 2, "control: both went through this stand-in"
+    for line in lines:
+        assert "ServerAliveInterval=" in line and "ServerAliveCountMax=" in line, line
+
+
+def test_pressing_ctrl_c_says_the_server_goes_on(age_home, tmp_path):
+    server = FakeServer(age_home, tmp_path, hold=True)
+    p = server.start()
+    assert _wait(lambda: server.called(" up "))
+    out = _hang_up(p, signal.SIGINT)
+    assert p.returncode != 0
+    assert "goes on by itself" in out
+    assert "scripts/deploy-with-keys.sh follow" in out
+    server.go.touch()
+    assert _wait(lambda: server.called("start workerid456"))
+
+
+def test_a_second_release_refuses_while_one_is_running(age_home, tmp_path):
+    """A release that outlives its line is easy to forget, so a second one is easy to start on top."""
+    server = FakeServer(age_home, tmp_path, live_keys=LIVE_KEYS, hold=True)
+    first = server.start()
+    assert _wait(lambda: server.called(" up "))
+    before = server.calls.read_text()
+
+    rc, out = server.rig()
+    assert rc != 0
+    assert "REFUSING" in out and "already being changed" in out
+    assert server.calls.read_text() == before, "a refused run must not call docker at all"
+
+    server.go.touch()
+    out, _ = first.communicate(timeout=30)
+    assert first.returncode == 0, out
+    assert "worker started; deploy done" in out
+    assert server.keys() == KEYS_SAMPLE
+
+    rc, out = server.rig()  # and once it is over, the next one runs
+    assert rc == 0, out
+
+
+def test_a_release_leaves_no_key_in_its_log(age_home, tmp_path):
+    server = FakeServer(age_home, tmp_path)
+    rc, out = server.rig()
+    assert rc == 0, out
+    log = server.shm / "release.log"
+    assert "worker started; deploy done" in log.read_text(), "control: this is the log that was followed"
+    for secret in ("k1-abc", "k2-def", "bidx-xyz", "django-secret", OWNER_PASSWORD):
+        assert secret not in log.read_text() + out
+    for f in server.shm.iterdir():
+        assert f.stat().st_mode & 0o077 == 0, f"{f.name} is readable beyond its owner"
+
+
+# ── A release that fails puts the working key file back (2026-12-26) ──────────
+#
+# The trap above shredded the key file whenever the release failed after the swap, so nothing was
+# left lying around. But by then it had already replaced the file the running site was using. When
+# making the new worker failed, the app had not been touched: the site stayed up, the monitor
+# stayed green, and the next restart would have found no keys. Now the file it found goes back.
+
+
+@pytest.mark.parametrize("fails_at", ["create", "up"])
+@pytest.mark.parametrize("had_keys", [True, False], ids=["a site was running", "first release"])
+def test_a_failed_release_leaves_the_keys_it_found(age_home, tmp_path, fails_at, had_keys):
+    server = FakeServer(age_home, tmp_path, live_keys=LIVE_KEYS if had_keys else None, fails_at=fails_at)
+    rc, out = server.rig()
+    assert rc != 0 and f"{fails_at} failed" in out, "control: it failed where this test means it to"
+    assert server.keys() == (LIVE_KEYS if had_keys else None)
+    assert not server.left_behind(), server.left_behind()
+    assert ("key file it found is back" in out) is had_keys
+
+
+def test_the_key_file_is_never_missing_during_a_release(age_home, tmp_path):
+    """Docker makes a FOLDER at this path if a container starts while the file is away, and that
+    container cannot read its keys. So the old file is kept by a second name and replaced in one
+    step, and put back in one step."""
+    plan = _dry_run_plan(age_home)
+    swap = plan.index("mv -f /run/umi-keys/keys.env.new /run/umi-keys/keys.env\n")
+    kept = plan.index("ln -f /run/umi-keys/keys.env /run/umi-keys/keys.env.before")
+    assert kept < swap
+    assert "mv -f /run/umi-keys/keys.env.before /run/umi-keys/keys.env\n" in plan
+    assert not re.search(r"mv [^\n]*/run/umi-keys/keys\.env /run/umi-keys/", plan), "the live file is never moved away"

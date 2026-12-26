@@ -21,6 +21,7 @@ block device — and it is NOT the same as unreachable.
 """
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -203,18 +204,20 @@ def test_the_rig_keeps_the_mounted_key_file_after_a_successful_deploy():
     assert "shred -u /run/umi-keys/full.env" in RIG, "the merged env file must still be shredded"
 
 
-def test_a_failed_deploy_still_shreds_the_keys():
-    """The 2026-09-28 property must hold: plaintext never outlives a deploy that
-    did not bring the app up. Keeping the file is conditional on reaching `up`."""
-    assert "keep_keys=no" in RIG, "the keep flag must default to not keeping"
-    assert 'keep_keys\\" = yes ] || shred -u /run/umi-keys/keys.env' in RIG or (
-        'keep_keys" = yes ] || shred -u /run/umi-keys/keys.env' in RIG
-    ), "the EXIT trap must shred the key file unless the deploy reached `up`"
+def test_a_failed_release_leaves_only_the_keys_it_found():
+    """Nothing a release BROUGHT may outlive its failure (2026-09-28): the staged keys and the merge
+    file always go, and a first release that fails leaves no key file at all. What was there BEFORE
+    is another matter (2026-12-26). It used to go too, and a site that was still up then found no
+    keys at its next restart, so now it goes back. test_deploy_with_keys.py runs all of this for
+    real, but it needs `age`; this one reads the text wherever the suite runs."""
+    finish = RIG[RIG.index("\nfinish() {") : RIG.index("\ntrap finish EXIT\n")]
+    always, depends = finish.split("\n  if ", 1)
+    assert "shred -u /run/umi-keys/full.env /run/umi-keys/keys.env.new" in always
+    assert "mv -f /run/umi-keys/keys.env.before /run/umi-keys/keys.env" in depends
+    assert "shred -u /run/umi-keys/keys.env 2>/dev/null" in depends, "a first release that fails leaves none"
 
-    # And the flag must be set AFTER the up, never before it.
-    assert RIG.index("keep_keys=yes") > RIG.index("up -d --force-recreate app"), (
-        "keep_keys is set before `up -d app`, so a failed up would leave the keys behind"
-    )
+    # The new file may stay only once the app is up, so that is said after `up`, never before.
+    assert RIG.index("\nkeep_keys=no\n") < RIG.index("up -d --force-recreate app\n") < RIG.index("\nkeep_keys=yes\n")
 
 
 def test_the_rig_makes_the_key_file_readable_by_the_image_user():
@@ -333,8 +336,10 @@ def test_the_rig_writes_keys_into_a_root_owned_0700_dir_not_dev_shm():
 def test_the_rig_never_writes_through_an_existing_key_file():
     """`cat >` into a path that already exists writes into whatever is there.
     Remove first, so the write always creates a fresh file root owns."""
-    assert "rm -rf /run/umi-keys/keys.env.new" in RIG
-    assert RIG.index("rm -rf /run/umi-keys/keys.env.new") < RIG.index("cat > /run/umi-keys/keys.env.new")
+    clears = re.search(r"\nrm -rf /run/umi-keys/\{([^}]*)\}\n", RIG)
+    assert clears and "keys.env.new" in clears.group(1).split(",")
+    assert "keys.env" not in clears.group(1).split(","), "the running site still reads that one"
+    assert clears.start() < RIG.index("\ncat > /run/umi-keys/keys.env.new\n")
 
 
 def test_compose_mounts_the_key_file_from_the_locked_directory():
