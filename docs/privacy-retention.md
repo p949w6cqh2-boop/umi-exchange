@@ -9,6 +9,8 @@
 | Data | Kept | Then | Enforced by |
 |---|---|---|---|
 | Erasure request (§5.8) | — | within 30 days: account closed; name, email, phone, ZIP, posts and match notes emptied; the case record the steward names, and its closed cases, crypto-shredded | `manage.py erase_account --user <uuid>` (shows who and the plan; `--confirm` erases, and needs `--person <uuid>` or `--no-case-record`, because a case record is not joined to an account and the steward has to look). BUILT 2026-12-23. Running it within 30 days is operational: a steward does it by hand. What it does not reach: the docstring of `apps/accounts/erasure.py` |
+| Name, email, phone and ZIP on an account | until the person changes them or asks to be erased | emptied within 30 days of asking | nothing ends them by itself: `apps/accounts/erasure.py`. The public page says so (key 696) |
+| Titles, descriptions and answers in an ask or an offer | until the person asks to be erased, also after it leaves the board | emptied within 30 days of asking. Deleting one that nobody answered removes its row at once; one that was answered is closed and kept | `apps/accounts/erasure.py`, `NeedDeleteView`, `OfferDeleteView`. Not in the shred schedule: members wrote them for the community to read. (DESIGNED: revisit if a pilot shows titles carrying third-party PII.) `tests/test_how_long_we_keep_it.py` |
 | `Need.on_behalf_of` on terminal needs (fulfilled/closed/expired) | 12 months | crypto-shred, both columns | `apps.needs.tasks.shred_aged_need_pii`, DAILY |
 | Casework narrative on closed cases (summary, emergency justification, notes, follow-ups, handoffs) | 7 years from `closed_at` | crypto-shred, both columns; consent revocation freezes the case immediately (built, §3.9) | `apps.casework.tasks.shred_aged_cases`, DAILY |
 | Federation contact payloads | fulfilled + 72 h | crypto-shred both sides | federation retention sweep (built, Stage C) |
@@ -27,9 +29,7 @@
 - **Bulk `.update()` in the casework shred is deliberate** — finalized notes
   refuse `save()` edits by design; a policy shred is not an edit. One audit row
   per case with PII-free counts.
-- Free-text titles/descriptions of needs and offers are member-authored,
-  community-visible content and are **not** in the shred schedule; they fall
-  under account erasure instead. (DESIGNED: revisit if a pilot shows titles
-  carrying third-party PII.)
+- An agreed match that nobody marks done keeps showing contact, so after a month
+  the two of them are asked whether it is done (`docs/specs/when-a-match-is-over.md`).
 - The public page and this doc must change together; the mission-page tests pin
   the public copy's key claims.
