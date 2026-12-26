@@ -5,6 +5,11 @@
 
 ## Unreleased
 
+- **With large text on your phone, you can reach every button.** Before you say yes to a match, block
+  someone, or sign out, a box asks if you're sure. With your phone's text turned up, that box grew taller
+  than the screen and didn't scroll, so "Yes, Accept" could be out of reach. Now it scrolls, and it opens
+  at its first words. The one that asks before you sign out shows its title again. A screen reader reads
+  out the question, and the Escape key puts the box away.
 - **If an update breaks something, the site is back sooner.** Putting the last version back used to need
   one particular computer. Now whoever looks after the site can do it from any screen, in about two
   minutes, and nothing you saved is lost. And an update that has started finishes, even if the connection

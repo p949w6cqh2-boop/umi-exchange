@@ -38,7 +38,7 @@ EVERY_STATUS = [value for value, _label in Match.STATUS_CHOICES]
 
 class _Forms(HTMLParser):
     """Every form a page serves: where it posts, its hidden fields, and its buttons in order, each
-    marked with whether it sits inside the confirmation dialog (the element Alpine shows on `open`)."""
+    marked with whether it sits inside a closed <dialog>, which nobody sees until they ask for it."""
 
     VOID = {"input", "br", "img", "hr", "meta", "link", "path", "circle", "rect", "line"}
 
@@ -55,11 +55,11 @@ class _Forms(HTMLParser):
         elif self._form is not None and tag == "input" and attrs.get("type") == "hidden":
             self._form["hidden"][attrs["name"]] = attrs.get("value", "")
         elif self._form is not None and tag == "button":
-            in_dialog = any(a.get("x-show") == "open" for a in self._stack)
+            in_dialog = any(tag == "dialog" and "open" not in a for tag, a in self._stack)
             self._button = {"type": attrs.get("type", "submit"), "in_dialog": in_dialog, "text": ""}
             self._form["buttons"].append(self._button)
         if self._form is not None and tag not in self.VOID:
-            self._stack.append(attrs)
+            self._stack.append((tag, attrs))
 
     def handle_startendtag(self, tag, attrs):
         if tag == "input":

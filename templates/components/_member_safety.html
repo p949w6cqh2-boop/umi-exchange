@@ -56,19 +56,19 @@ siren. With nobody to read a report, only the block is offered.{% endcomment %}
         block. They may have kept contact details you already shared, but this site stops showing them.
       </p>
       <button type="button" @click="show" class="btn-secondary text-sm !min-h-[42px]">Block this neighbor</button>
-      <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
-          <h3 class="font-serif text-lg font-semibold text-parish-ink">Block {{ counterpart.display_name }}?</h3>
+      <dialog x-ref="box" @click.self="hide" aria-labelledby="block-title" class="umi-confirm">
+        <div class="p-4 min-[360px]:p-6">
+          <h3 id="block-title" tabindex="-1" class="font-serif text-lg font-semibold text-parish-ink">Block {{ counterpart.display_name }}?</h3>
           <p class="text-base text-parish-ink/70 mt-2">
             You won't be matched again, and you won't see each other on the board. An offer still waiting
             between the two of you ends, as if you had said no. They aren't told about the block.
           </p>
-          <div class="flex gap-3 mt-6 justify-end">
+          <div class="flex flex-wrap gap-3 mt-6 justify-end">
             <button type="button" @click="hide" class="btn-secondary text-sm">Cancel</button>
             <button type="submit" class="btn-primary text-sm">Yes, block</button>
           </div>
         </div>
-      </div>
+      </dialog>
     </form>
   </div>
 </details>
