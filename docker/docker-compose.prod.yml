@@ -1,7 +1,10 @@
-# Production. Under key custody the app and the worker are brought up by the rig from the
-# steward's laptop (scripts/deploy-with-keys.sh, docs/deploy-runbook.md step 5); a plain
-# `docker compose ... up -d` on the droplet starts them without keys, and production
-# refuses to boot.
+# Production. Under key custody a release is made by the rig from the steward's laptop
+# (scripts/deploy-with-keys.sh, docs/deploy-runbook.md step 5). It puts the key file both
+# containers mount where they look for it, stops the worker first, and migrates as the
+# database's owner. A plain `docker compose ... up -d` on the droplet does none of that: it
+# starts whatever is built with the keys that are there, and after a restart none are, so
+# production refuses to boot. To put an earlier version back: scripts/go-back.sh
+# (docs/going-back.md).
 
 # The environment the app AND the worker get: one block, so the two cannot drift apart
 # (2026-10-18). A key that reached the app but not the worker would boot a worker with none.

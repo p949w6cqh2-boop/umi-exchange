@@ -2,7 +2,7 @@
 
 > Authoritative project snapshot. Paste this into a fresh chat (or share the
 > file) so an assistant compares against ground truth instead of guessing.
-> Reflects `main` @ `614141cc` (merged 2026-12-23 EST).
+> Reflects `main` @ `c3d8f0a9` (merged 2026-12-25 EST).
 >
 > ⚠️ **Honest scope of this stamp.** The body is kept current **merge-by-merge by the PRs that
 > touch it**, and **a full line-by-line sweep against `main` was run on 2026-10-08**, the first
@@ -352,8 +352,9 @@
   (`docs/incidents/2026-09-05-droplet-destroyed.md`, #159). Rebuilt 2026-09-11 on
   **`157.230.185.124`** from the 09-03 backup (`docs/deploy/vps-runbook.md` §9.3, #160/#161), same
   stack. Deploys are still hand-run, now **from the steward's laptop through the custody rig**: the
-  droplet `.env` holds no keys, so a plain `compose up` there starts the app without them and
-  production refuses to boot. Which commit is live is read off the box (deploy runbook step 2),
+  droplet `.env` holds no keys. They are a file in the droplet's memory that the rig puts there, gone
+  after a restart; while it is there, `scripts/go-back.sh` puts the last version back without the
+  laptop (`docs/going-back.md`, 2026-12-26). Which commit is live is read off the box (deploy runbook step 2),
   not from this file.
   🔴 **2026-11-08: a second billing outage, 34 hours 46 minutes.** This time the provider kept the
   disk, so nothing was rebuilt and nothing on it was lost; one nightly backup (11-09) is missing

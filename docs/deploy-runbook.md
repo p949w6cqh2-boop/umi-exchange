@@ -5,13 +5,17 @@ server setup); this is the **recurring deploy** you run after every merge you wa
 
 > **Updated 2026-10-08 for key custody** (`docs/key-custody-design.md`), the same change #216
 > made to the reseed runbook. The droplet is now `root@157.230.185.124` (the `143.244.167.7`
-> host was destroyed 2026-09-05; never ssh to it). Its `.env` holds **no keys**: they live only in
-> the running app container's stored config. So step 5 brings the app up **from the laptop with
-> the custody rig**, which also runs `migrate`, and any management command runs **inside the
-> running container** with `docker exec`. A plain `docker compose up -d app` on the droplet starts
-> a container from `.env` alone, with no keys, and production refuses to boot.
-> Until this update the steps below did exactly that, and the prerequisites asked for the keys to
-> be in `.env`, which the rig's `check` now proves they are not.
+> host was destroyed 2026-09-05; never ssh to it). Its `.env` holds **no keys**, which the rig's
+> `check` proves. So step 5 makes the release **from the laptop with the custody rig**, which also
+> runs `migrate`, and any management command runs **inside the running container** with `docker exec`.
+>
+> ⚖️ **Corrected 2026-12-26.** This note said the keys live only in the running container's stored
+> config, so nothing started on the droplet could have them. That stopped being true on 2026-11-02.
+> They are a file in the droplet's memory, `/run/umi-keys/keys.env`, which the app and the worker
+> mount. It stays after a release and is gone after a restart. **So while the droplet has not
+> restarted, it can put an earlier version back by itself: `docs/going-back.md`.** A release still
+> goes through the rig. The rig checks the keys, stops the worker first and migrates as the
+> database's owner, and a plain `docker compose up -d` on the droplet does none of that.
 
 ## Why deploy is manual
 
@@ -79,6 +83,13 @@ git rev-parse --short HEAD   # CHECK IT. Must equal the sha you are deploying.
 bash scripts/backup.sh          # -> /var/backups/umi/umi-<timestamp>.sql.gz
 #    expect "Remote upload verified" and the key ciphertext beside the dump
 
+# 3b. Keep the version that is running now, under a name. scripts/go-back.sh goes to the newest of
+#     these when a release goes wrong (docs/going-back.md). Do it before step 4: the droplet drops an
+#     image that nothing names any more, and step 4 takes the only name this one has.
+docker tag "$(docker inspect -f '{{.Image}}' docker-app-1)" \
+  "umi-exchange:rollback-$(docker exec docker-app-1 printenv GIT_SHA | cut -c1-8)"
+docker image ls umi-exchange    # it must be in this list
+
 # 4. Rebuild the image. REQUIRED for any template/code change:
 #    the app code is baked in via COPY (no source bind-mount, only a logs volume),
 #    so pull + restart alone serves the OLD page. Unchanged layers stay cached, so
@@ -99,12 +110,12 @@ exit
 ### On the laptop: step 5
 
 **5. Recreate the app and worker containers with the custody rig.** It decrypts the keys on the
-laptop, pipes them to droplet tmpfs, merges them with the key-free `.env`, creates the worker (the
-django-q cluster that runs every scheduled job) and brings up the app, shreds tmpfs on every exit
-path, runs `migrate` inside the new app container, and only then starts the worker, so no scheduled
-job runs against a schema mid-change. Never `docker compose ... up -d` on the droplet itself: those
-containers read `.env` alone, have no keys, and production refuses to boot. (Pre-custody this step
-was: `docker compose --env-file .env -f docker/docker-compose.prod.yml up -d app`.)
+laptop, pipes them into the droplet's memory, creates the worker (the django-q cluster that runs
+every scheduled job) and brings up the app, shreds every copy of the keys but the one file the two
+containers mount, runs `migrate` as the database's owner, and only then starts the worker, so no
+scheduled job runs against a schema mid-change. Don't make a release with a plain `docker compose ...
+up -d` on the droplet itself: it checks no keys, starts the worker before the database is ready for
+it, migrates nothing, and after a restart it finds no keys to give the containers. (Pre-custody this step was that line.)
 
 ```bash
 cd ~/umi-exchange                # the laptop checkout; /opt/umi-exchange exists only on the droplet
@@ -114,15 +125,21 @@ UMI_DROPLET=root@157.230.185.124 scripts/deploy-with-keys.sh deploy
 UMI_DROPLET=root@157.230.185.124 scripts/deploy-with-keys.sh check
 ```
 
+- **The droplet's half runs on its own once it has the keys** (2026-12-26). If the line drops or the
+  terminal closes, the release goes on. Don't start another: `UMI_DROPLET=root@157.230.185.124
+  scripts/deploy-with-keys.sh follow` watches it, or says how it ended.
+- **If the site is broken after this step, go back first and look for the cause second:**
+  `docs/going-back.md`. It takes about two minutes and needs no laptop.
 - **`deploy`** ends with the worker's status line (`docker-worker-1: Up ...`) and `worker started;
   deploy done`. On the way compose warns `The "ENCRYPTION_KEY" variable is not set. Defaulting to
   a blank string.` That is expected: the keys travel as the list `ENCRYPTION_KEYS`, which the app
   prefers. The same warning came with the 2026-10-01 outage, before compose passed the list on
   (`docs/key-custody-design.md`); the last line tells the two apart, because production settings
   refuse to load without a key, so `migrate` cannot run. `MIGRATE FAILED` means the new app is
-  running on a schema it does not match, and the worker was left stopped: read the error, fix it,
-  re-run the migrate in step 6, then `docker start docker-worker-1`; the step 3 backup is the
-  fallback. `WORKER NOT STARTED` means the app is deployed and migrated but no scheduled job runs:
+  running on a schema it does not match, and the worker was left stopped: read the error, go back
+  (`docs/going-back.md`) if the site is broken, and once it is fixed run this step again. The migrate
+  in step 6 can't stand in for it: that one runs as the site's own database user, which may not
+  change tables. `WORKER NOT STARTED` means the app is deployed and migrated but no scheduled job runs:
   read `docker logs docker-worker-1`. `age identity not found` means you are not on the laptop.
 - **`check`** must end with `clean: droplet .env holds no plaintext key material`, which it prints
   only after reading the droplet's `.env` and finding no key line. `could not check` means it never
@@ -180,9 +197,14 @@ docker logs --tail 20 docker-worker-1
 
 ## Rollback
 
-**First look at what the deploy's migrations did.** If they only added nullable columns, leave the
-database alone: the previous code ignores a column it does not know, so build and run the previous
-commit (the last two steps below) and nothing written since is lost. `communities.0011_member_left_at`
+**Begin with `docs/going-back.md`.** `scripts/go-back.sh` puts the last version back in about two
+minutes, from the droplet alone. It asks the database the question below before it changes anything,
+and leaves the data where it is. The rest of this section is for the case where it answers that the
+database no longer fits.
+
+**What the deploy's migrations did decides it.** If they only added nullable columns, leave the
+database alone: the previous code ignores a column it does not know, so going back is enough and
+nothing written since is lost. `communities.0011_member_left_at`
 is one of these. While the previous code runs, do not press "Reinstate" for someone who had left the
 community before they were removed: it would put them back in, which the newer code does not do.
 
@@ -238,8 +260,9 @@ UMI_DROPLET=root@157.230.185.124 scripts/deploy-with-keys.sh deploy
 Then step 7's checks. The droplet checkout is left detached at `<previous-sha>`: run
 `git checkout main` there before the next deploy's pull.
 
-(Pre-custody the last droplet line ended `&& docker compose --env-file .env -f
-docker/docker-compose.prod.yml up -d app`, which now starts the app without keys.)
+(Pre-custody the last droplet line went on to bring the app up there and then. From 2026-10-08 to
+2026-12-26 this note said that would start the app without keys. It has them, unless the droplet has
+restarted; the rig is here because it also migrates and starts the worker in the right order.)
 
 ## Turning on real auto-deploy (later)
 
@@ -249,7 +272,7 @@ deploys itself via the workflow's SSH job (host/user/key live in repo secrets
 off while you still want a hand on the wheel per deploy.
 
 ⚠️ **Under key custody, do not turn it on as it stands.** The workflow's job runs
-`scripts/deploy.sh` on the droplet, which brings the app up with a plain `compose up -d app` and no
-keys, so the first automatic deploy would take production down. The age identity lives only on the
-steward's laptop by design, so no workflow can decrypt the keys. Auto-deploy needs a change to the
+`scripts/deploy.sh` on the droplet, which pulls an image this droplet does not use, migrates as the
+site's own database user, which may not change tables, and after a restart would find no keys. The
+age identity lives only on the steward's laptop by design, so no workflow can decrypt the keys. Auto-deploy needs a change to the
 custody design first (`docs/key-custody-design.md`), decided by the steward.
