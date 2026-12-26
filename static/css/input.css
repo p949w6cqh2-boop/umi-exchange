@@ -100,6 +100,36 @@
     max-width: 960px;
   }
 
+  /* ── The box that asks "are you sure?" (<dialog>, opened by confirmDialog in alpine-components.js) ──
+     Never taller than the screen: when large text needs more room it scrolls inside, so its buttons can always be
+     reached. The first rule is for a phone too old to know :modal, where 100vh still counts the browser's own bars.
+     The margins are !important because a card that spaces its children out (space-y) would push the box up. */
+  .umi-confirm {
+    @apply rounded-xl bg-white shadow-2xl;
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    bottom: auto;
+    left: 1rem;
+    z-index: 50;
+    width: auto;
+    max-width: 28rem;
+    max-height: calc(100vh - 8rem);
+    margin: 0 auto !important;
+    overflow: auto;
+    overscroll-behavior: contain;
+    color: var(--umi-text);
+  }
+  .umi-confirm:not([open]) { display: none; }
+  .umi-confirm:modal {
+    top: 0;
+    bottom: 0;
+    max-height: calc(100% - 2rem);
+    margin: auto !important;
+  }
+  .umi-confirm::backdrop { background: rgba(0, 0, 0, 0.5); }
+  .umi-confirm h3:focus { outline: none; } /* where reading starts, not something to press */
+
   /* ── Mobile thumb-reach bar (below sm only; desktop keeps the top bar) ── */
   /* 8-point grid throughout: every length below is divisible by 4. */
   .umi-bottomnav {
