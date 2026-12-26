@@ -1342,7 +1342,7 @@ def test_a_second_release_refuses_while_one_is_running(age_home, tmp_path):
 
     rc, out = server.rig()
     assert rc != 0
-    assert "REFUSING" in out and "already running" in out
+    assert "REFUSING" in out and "already being changed" in out
     assert server.calls.read_text() == before, "a refused run must not call docker at all"
 
     server.go.touch()

@@ -23,7 +23,8 @@
 #                                  the app -> shred -> migrate -> start the worker,
 #                                  then copy-ciphertext
 #   follow                         watch the release that is running on the droplet, or read how the
-#                                  last one ended, and finish as it does. For when the line dropped
+#                                  last one ended, and finish as it does. For when the line dropped.
+#                                  It shows scripts/go-back.sh too: that takes the same lock and log
 #   copy-ciphertext                copy the CIPHERTEXT (never plaintext) to the droplet's backup
 #                                  dir, so backup.sh carries it beside every dump
 #   check                          prove the droplet .env holds no plaintext keys
@@ -100,7 +101,7 @@ after_release() {
       # Every deploy refreshes the droplet's ciphertext copy, so after a key rotation the
       # next nightly backup carries the new key file without anyone remembering to.
       cmd_copy_ciphertext || die "deploy done, but the ciphertext copy failed: backups will not carry the key file until 'copy-ciphertext' succeeds" ;;
-    5) die "nothing was started: another release is running" ;;
+    5) die "nothing was started: the site is already being changed" ;;
     6) die "nothing to follow" ;;
     255) die "the line to $DROPLET closed, or never opened. If a release had started: $(on_its_own)" ;;
     *) die "deploy failed — plaintext was confined to the pipe and tmpfs. The lines above say why. If the site is down, docs/going-back.md is the way back; otherwise re-run after fixing" ;;
@@ -212,7 +213,7 @@ chmod 700 /run/umi-keys
 # happens to the line, so one that was forgotten is not run over. The two seconds are for a
 # follow that is only asking.
 exec 9> /run/umi-keys/release.lock
-flock -w 2 9 || { echo 'REFUSING: a release is already running on the server. Nothing was changed. To watch it: scripts/deploy-with-keys.sh follow'; exit 5; }
+flock -w 2 9 || { echo 'REFUSING: the site is already being changed: a release is running on the server, or someone is going back to an earlier version. Nothing was changed. To watch it: scripts/deploy-with-keys.sh follow'; exit 5; }
 # Until the release has started, the staged keys are this shell's to shred.
 trap 'shred -u /run/umi-keys/keys.env.new 2>/dev/null || true' EXIT
 # Never write THROUGH an existing path: remove first, then create fresh.
