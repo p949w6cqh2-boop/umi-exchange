@@ -72,9 +72,9 @@
       <input type="hidden" name="status" value="accepted">
       <button type="button" @click="show" class="btn-primary">Accept match</button>
       {# Confirmation dialog #}
-      <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
-          <h3 class="font-serif text-lg font-semibold text-parish-ink">Accept this match?</h3>
+      <dialog x-ref="box" @click.self="hide" aria-labelledby="accept-title" class="umi-confirm">
+        <div class="p-4 min-[360px]:p-6">
+          <h3 id="accept-title" tabindex="-1" class="font-serif text-lg font-semibold text-parish-ink">Accept this match?</h3>
           {# Chosen by the rule that does the revealing (Match.what_a_yes_shares), so it holds in this match. #}
           <p class="text-base text-parish-ink/70 mt-2">
             {% if promise.mine == "details" %}{{ other_party.display_name }} sees your contact details once you have both said yes. Coordinators can already see them.
@@ -89,12 +89,12 @@
           {% endif %}
           {# Gate item 5: the limits are stated BEFORE contact is exchanged, not after. #}
           <p class="text-sm text-parish-ink/70 mt-3">{% include "components/_limits_line.html" %}</p>
-          <div class="flex gap-3 mt-6 justify-end">
+          <div class="flex flex-wrap gap-3 mt-6 justify-end">
             <button type="button" @click="hide" class="btn-secondary text-sm">Cancel</button>
             <button type="submit" class="btn-primary text-sm">Yes, Accept</button>
           </div>
         </div>
-      </div>
+      </dialog>
     </form>
     <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once>
       {% csrf_token %}
@@ -116,19 +116,19 @@
       {% csrf_token %}
       <input type="hidden" name="status" value="cancelled">
       <button type="button" @click="show" class="btn-secondary text-sm">Cancel this match</button>
-      <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
-          <h3 class="font-serif text-lg font-semibold text-parish-ink">Cancel this match?</h3>
+      <dialog x-ref="box" @click.self="hide" aria-labelledby="cancel-title" class="umi-confirm">
+        <div class="p-4 min-[360px]:p-6">
+          <h3 id="cancel-title" tabindex="-1" class="font-serif text-lg font-semibold text-parish-ink">Cancel this match?</h3>
           <p class="text-base text-parish-ink/70 mt-2">{{ other_party.display_name }} gets a notice, but may not see it
             right away.{% if not blocked_by_me %} If you can, tell them yourself first, because contact details
             close for both of you.{% endif %}</p>
           <p class="text-base text-parish-ink/70 mt-2">The ask goes back on the board. This match can't be reopened.</p>
-          <div class="flex gap-3 mt-6 justify-end">
+          <div class="flex flex-wrap gap-3 mt-6 justify-end">
             <button type="button" @click="hide" class="btn-secondary text-sm">Keep the match</button>
             <button type="submit" class="btn-primary text-sm">Yes, cancel it</button>
           </div>
         </div>
-      </div>
+      </dialog>
     </form>
   </div>
   {% elif match.status == "proposed" and is_coordinator %}
@@ -142,19 +142,19 @@
       {% csrf_token %}
       <input type="hidden" name="status" value="cancelled">
       <button type="button" @click="show" class="btn-secondary text-sm">End this match</button>
-      <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
-          <h3 class="font-serif text-lg font-semibold text-parish-ink">End this match?</h3>
+      <dialog x-ref="box" @click.self="hide" aria-labelledby="end-title" class="umi-confirm">
+        <div class="p-4 min-[360px]:p-6">
+          <h3 id="end-title" tabindex="-1" class="font-serif text-lg font-semibold text-parish-ink">End this match?</h3>
           <p class="text-base text-parish-ink/70 mt-2">{{ match.need.requester.display_name }} and {{ match.helper_member.display_name }}
             each get a notice that a coordinator ended it, and that they can ask why.
             {% if match.offer %}The ask and the offer stay where they are.{% else %}The ask stays where it is.{% endif %}
             This match can't be reopened.</p>
-          <div class="flex gap-3 mt-6 justify-end">
+          <div class="flex flex-wrap gap-3 mt-6 justify-end">
             <button type="button" @click="hide" class="btn-secondary text-sm">Keep the match</button>
             <button type="submit" class="btn-primary text-sm">Yes, end it</button>
           </div>
         </div>
-      </div>
+      </dialog>
     </form>
   </div>
   {% endif %}

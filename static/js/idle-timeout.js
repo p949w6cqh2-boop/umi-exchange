@@ -51,6 +51,12 @@
   }
 
   function showWarning() {
+    // An open "are you sure?" lies over the whole page, this warning included, and nothing under it can be
+    // pressed. Putting it away sends nothing.
+    document.querySelectorAll("dialog[open]").forEach(function (box) {
+      if (box.close) box.close();
+      else box.removeAttribute("open");
+    });
     warning = document.createElement("div");
     warning.setAttribute("role", "alertdialog");
     warning.setAttribute("aria-labelledby", "umi-idle-words");

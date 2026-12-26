@@ -20,16 +20,16 @@
       {% csrf_token %}
       <input type="hidden" name="share" value="{{ way }}">
       <button type="button" @click="show" class="btn-secondary text-sm">Share my {{ words }}</button>
-      <div x-show="open" x-cloak class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6" @click.away="hide">
-          <h3 class="font-serif text-lg font-semibold text-parish-ink">Share your {{ words }} with {{ other_party.display_name }}?</h3>
+      <dialog x-ref="box" @click.self="hide" aria-labelledby="share-{{ way }}-title" class="umi-confirm">
+        <div class="p-4 min-[360px]:p-6">
+          <h3 id="share-{{ way }}-title" tabindex="-1" class="font-serif text-lg font-semibold text-parish-ink">Share your {{ words }} with {{ other_party.display_name }}?</h3>
           <p class="text-base text-parish-ink/70 mt-2 break-words">That's {{ value }}, for this match only. You can stop later, but {{ other_party.display_name }} may have written it down.</p>
-          <div class="flex gap-3 mt-6 justify-end">
+          <div class="flex flex-wrap gap-3 mt-6 justify-end">
             <button type="button" @click="hide" class="btn-secondary text-sm">Not now</button>
             <button type="submit" class="btn-primary text-sm">Yes, share it</button>
           </div>
         </div>
-      </div>
+      </dialog>
     </form>
     {% endfor %}
   </div>

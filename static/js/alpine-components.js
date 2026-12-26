@@ -17,15 +17,25 @@
 document.addEventListener("alpine:init", function () {
   var Alpine = window.Alpine;
 
-  // A confirm overlay: a button shows it; Cancel, or a click outside the box, hides it.
+  // An "are you sure?" box: <dialog x-ref="box" class="umi-confirm">, named by its title. The browser's own dialog
+  // sits above the whole page, closes with Escape, and tells a screen reader it opened. Cancel hides it, and so
+  // does a click on the page behind.
   Alpine.data("confirmDialog", function () {
+    var button = null;
     return {
-      open: false,
-      show: function () {
-        this.open = true;
+      show: function (event) {
+        var box = this.$refs.box;
+        button = event.currentTarget;
+        if (box.showModal) box.showModal();
+        else box.setAttribute("open", ""); // a phone too old to know showModal
+        // Start at the title. Left alone, the browser starts at the first button, and large text puts that far down.
+        document.getElementById(box.getAttribute("aria-labelledby")).focus();
       },
       hide: function () {
-        this.open = false;
+        var box = this.$refs.box;
+        if (box.close) box.close();
+        else box.removeAttribute("open");
+        button.focus(); // Safari doesn't go back by itself: a tap there never gave the button the focus
       },
     };
   });
