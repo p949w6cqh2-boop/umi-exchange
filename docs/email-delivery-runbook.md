@@ -62,8 +62,8 @@
    ⚠️ **`EMAIL_HOST_USER` for Resend is the literal word `resend`**, not an address. A typo
    there still leaves the value truthy, so `production.py` still flips the backend to SMTP
    and the config *looks* applied — it fails only when mail is actually sent.
-   Then restart the app (deploy runbook invocation). Note: once the key-custody design
-   lands, these join the encrypted secrets file, not plaintext .env.
+   Then run the release again (`docs/deploy-runbook.md` step 5): a restart alone keeps the old
+   settings. These stay in `.env`. The custody rig carries the encryption keys and nothing else.
 4. **Smoke:** `python manage.py send_smoke <your own address>` on the droplet. The receipt
    is the message in your inbox — screenshot it.
 5. **E2E, the real thing:** on the live site, "Forgot password?" for a demo account whose

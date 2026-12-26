@@ -1155,7 +1155,7 @@ class FakeServer:
             + REAL_DOCKER_RUN_ID
             + fail
             + '  *" up "*) echo "Container docker-app-1 Recreate" >&2;\n'
-            f"     while [ ! -e {self.go} ]; do sleep 0.05; done;\n"
+            f"     for _ in $(seq 600); do [ -e {self.go} ] && break; sleep 0.05; done;\n"  # never for ever
             '     echo "Container docker-app-1 Started" >&2 ;;\n'
             '  *" ps -q app "*) echo appid123 ;;\n'
             '  *" ps -a -q worker "*) echo workerid456 ;;\n'

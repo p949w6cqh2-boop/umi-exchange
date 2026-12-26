@@ -437,6 +437,41 @@ def test_an_unknown_option_does_nothing(server):
     assert server.calls == []
 
 
+# ── The papers and the script agree ───────────────────────────────────────────
+
+PAGE = REPO / "docs/going-back.md"
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "The keys are not on this server",
+        "The site is already being changed",
+        "The site is already on",
+        "did not start",
+        "no longer fit",
+        "has not said it is well",
+    ],
+)
+def test_the_page_explains_each_thing_the_script_can_say(words):
+    assert words in SCRIPT.read_text()
+    assert words in PAGE.read_text()
+
+
+def test_every_place_the_scripts_point_to_is_there():
+    assert "\n## Part 2." in PAGE.read_text()
+    runbook = (REPO / "docs/deploy-runbook.md").read_text()
+    assert "\n## Rollback\n" in runbook and "\n# 3b. " in runbook
+    assert "\n## Ninth entry" in (REPO / "docs/key-custody-design.md").read_text()
+
+
+def test_a_release_saves_the_running_version_before_it_builds_the_next():
+    """The server drops an image nothing names any more, and the build takes the only name it had."""
+    runbook = (REPO / "docs/deploy-runbook.md").read_text()
+    save = 'docker tag "$(docker inspect -f \'{{.Image}}\' docker-app-1)" \\\n  "umi-exchange:rollback-'
+    assert runbook.index(save) < runbook.index("\ndocker build ")
+
+
 # ── Does the database still fit the older version? ────────────────────────────
 #
 # docs/deploy-runbook.md has the rule: if a release only added columns that may stay empty, leave the

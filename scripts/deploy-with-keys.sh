@@ -314,7 +314,7 @@ echo 'tmpfs merge file shredded; the mounted key file stays while the containers
 [ -n "\$app_id" ] || { echo 'MIGRATE FAILED: no app container after up, so nothing was migrated and the worker was not started. Check: docker ps'; exit 3; }
 # As the owner read above. -e names the variable only, so docker takes its value from this
 # command's environment and the password is in no argv.
-DATABASE_URL="\$owner_url" docker exec -e DATABASE_URL "\$app_id" python manage.py migrate --noinput || { echo 'MIGRATE FAILED: the new app is running on a schema it does not match. The worker was left stopped, so no scheduled job runs against it. Read the error above, fix it, re-run: docker exec <app container> python manage.py migrate, then: docker start <worker container>. The backup taken before this deploy is the fallback.'; exit 3; }
+DATABASE_URL="\$owner_url" docker exec -e DATABASE_URL "\$app_id" python manage.py migrate --noinput || { echo 'MIGRATE FAILED: the new app is running on a schema it does not match. The worker was left stopped, so no scheduled job runs against it. Read the error above. If the site is broken, docs/going-back.md puts the last version back. Once the error is fixed, run this release again: only it migrates as the owner of the database.'; exit 3; }
 echo 'migrations applied'
 if [ "\$has_worker" = no ]; then echo 'this compose file has no worker service (a commit from before 2026-10-18), so no worker was started; deploy done'; exit 0; fi
 [ -n "\$worker_id" ] || { echo 'WORKER NOT STARTED: no worker container exists, so no scheduled job runs. The app is deployed and migrated. Check: docker ps -a'; exit 4; }

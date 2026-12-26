@@ -130,11 +130,11 @@ from apps.casework.tasks import register_schedule as _c; _c()"
 
 ## Rollback Procedure
 
-1. Stop the app: `docker compose -f docker/docker-compose.prod.yml stop app`
-2. Pull the previous image: `docker compose -f docker/docker-compose.prod.yml pull app` (pin to previous tag)
-3. Start: `docker compose -f docker/docker-compose.prod.yml up -d app`
-4. If database migration was destructive: restore from backup with `scripts/restore.sh`
-5. Verify: `curl https://yourdomain.org/health/`
+1. On the server: `scripts/go-back.sh`. It puts the last saved version back and says what it would do
+   before it does it (`docs/going-back.md`). It needs the key file the rig puts on the server, and a
+   version saved before each build (`docs/deploy-runbook.md`, step 3b).
+2. If it says the database no longer fits the older version: `docs/deploy-runbook.md`, "Rollback".
+3. Verify: `curl https://yourdomain.org/health/`
 
 ## Ongoing Maintenance
 

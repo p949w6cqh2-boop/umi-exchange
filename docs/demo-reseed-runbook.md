@@ -7,11 +7,12 @@ data; the hard stop below aborts if that ever stops being true.
 
 > **Updated 2026-10-08 for key custody** (`docs/key-custody-design.md`). The droplet is now
 > `root@157.230.185.124` (the `143.244.167.7` host was destroyed 2026-09-05; never ssh to it).
-> Its `.env` holds **no keys**: they live only in the running app container's stored config. So:
-> deploy with the custody rig (§1), and run every management command **inside the running
-> container** with `docker exec` (§3, §3b). A new container from `compose run`/`compose up` reads
-> `.env` alone and has no keys. Proven on production 2026-10-07: §3 as written below, the exact
-> closing line, then §3b.
+> Its `.env` holds **no keys**. So: deploy with the custody rig (§1), and run every management
+> command **inside the running container** with `docker exec` (§3, §3b). Proven on production
+> 2026-10-07: §3 as written below, the exact closing line, then §3b.
+> ⚖️ *Corrected 2026-12-26: this note said the keys live only in the running container's stored
+> config. Since 2026-11-02 they are a file in the droplet's memory that the app and the worker mount,
+> and it is gone after a restart (`docs/key-custody-design.md`, Ninth entry).*
 >
 > **The flush (§2) is only for a seed that RETITLES rows.** The seed matches needs and offers by
 > title and repairs everything else in place (phones, contact choices, verification, the demo
@@ -55,9 +56,10 @@ git pull
 docker build --build-arg GIT_SHA="$(git rev-parse HEAD)" -t umi-exchange:local -f docker/Dockerfile .
 ```
 
-Then bring it up **from the laptop**, with the custody rig (it decrypts the keys, pipes them to
-droplet tmpfs, recreates the app, shreds them, and runs `migrate`). A plain `compose up` on the
-droplet no longer works: `.env` holds no keys.
+Then bring it up **from the laptop**, with the custody rig (it decrypts the keys, puts them in the
+droplet's memory, recreates the app and the worker, and runs `migrate` as the database's owner). A
+plain `compose up` on the droplet is not a release: it migrates nothing, and after a restart there
+are no keys there for it to find.
 
 ```bash
 # on the laptop, in the umi-exchange checkout

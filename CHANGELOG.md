@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **If an update breaks something, the site is back sooner.** Putting the last version back used to need
+  one particular computer. Now whoever looks after the site can do it from any screen, in about two
+  minutes, and nothing you saved is lost. And an update that has started finishes, even if the connection
+  to the server drops halfway.
 - **If an email doesn't go out, the page says so.** When you signed up, it said "We've sent a confirmation
   link" even when our email had failed, and you waited for a letter nobody had sent. Now it tells you, and
   what you can do instead: try again later, or ask a coordinator to vouch for you in person. "Send the

@@ -213,7 +213,8 @@ newer=$(sed -n 's/^FIT newer /    /p' <<< "$said")
 bad=$(sed -n 's/^FIT bad /    /p' <<< "$said")
 if ! grep -qx 'FIT ready' <<< "$said"; then
   [ "$anyway" = yes ] || stop "$version did not start with the keys and the database that are here, so going back to it" \
-    "would not help. It said:" "$(tail -n 5 <<< "$said")" "Someone who knows why can add --anyway."
+    "would not help. It said:" "$(tail -n 5 <<< "$said")" "" "Another one may start: scripts/go-back.sh <version>" \
+    "$(list)" "Someone who knows why can add --anyway."
   note "$version did not start when tried. Going on anyway."
 else
   ok "$version starts, with the keys and the database that are here"
@@ -228,7 +229,7 @@ else
 fi
 
 echo
-echo "The site goes away for up to half a minute. Nothing people saved is lost."
+echo "The site is away for up to half a minute. Nothing people saved is lost."
 if [[ "$(made "umi-exchange:$to")" < "$(made "$now")" ]]; then echo "What only the newer version could do is gone until it is repaired."; fi
 if [ "$yes" = no ]; then
   printf '\nType yes and press Enter to do it: '

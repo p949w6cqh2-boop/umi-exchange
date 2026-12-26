@@ -96,6 +96,35 @@ Three changes, in order:
   that residual and brought the coupling back by design, so **a restart of the server needs the
   laptop again.** It happened for real on 2026-11-09 (Eighth entry): the app sat stopped, not
   looping, until the rig ran.
+  ⚖️ **2026-12-26:** and a *recreate* has not needed the laptop since that same Sixth entry. Only a
+  restart of the server does (Ninth entry).
+
+## Ninth entry, 2026-12-26: a release no longer hangs on the line, and the last version can come back without the laptop
+
+**Two things this record had not followed through.** The Sixth entry made the keys a file in the
+droplet's memory. From then on a container created *on the droplet* has them too, for as long as the
+droplet has not restarted, and four runbooks went on saying it does not. And the release still ran
+inside the ssh session from the laptop, with a trap that shredded the keys if it ended early.
+
+Both were measured on a scratch server: the droplet's Ubuntu, Docker 29.8.0 and Compose v5.5.1, `/run`
+in memory, real ssh, throwaway keys, one encrypted person in its database.
+
+| Tried | The rig as it was | Now |
+|---|---|---|
+| The terminal closes in the seconds the app is being replaced | Both containers left at `Created`, the keys shredded, no page. `docker start` on the server found no keys. Only the laptop could repair it | The release goes on by itself. 12 seconds later the site was up, the keys in place, the encrypted name readable |
+| The release fails while the site is still fine (making the worker failed) | The keys shredded all the same. The running app looked well and its next restart ended at `Exited (127)` | The file it found is back in its place, and it says so. The restart is healthy |
+| The version from before is started on the server, with nothing from the laptop | Written down as impossible | Starts in 3 seconds, with the same key file and database, and reads the encrypted name |
+| The server restarts, then someone tries to go back | | Refused before anything is touched. The rig from the laptop brings the site back, as in the Eighth entry |
+
+**What changed in custody.** During a release the previous key file keeps a second name beside the live
+one, `keys.env.before`, in the same root-only folder in memory, and it is removed when the new version is
+up. The release writes a log there, which holds no key (tested). A release that is killed outright cannot
+shred its merged copy, so that stays in the same folder until the next release or a restart: no wider than
+the live file it sits beside. `scripts/go-back.sh` never reads the key file. It only asks whether it is a
+file, because after a restart Docker leaves a folder there.
+
+**What this does not show.** Nobody has gone back on the real droplet yet, or opened its console from a
+phone. `docs/going-back.md` is the page for that day.
 
 ## Eighth entry, 2026-11-09: the first real restart, and what the Sixth entry got wrong about it
 
