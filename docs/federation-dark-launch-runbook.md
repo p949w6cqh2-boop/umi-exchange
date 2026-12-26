@@ -221,8 +221,7 @@ data then falls under the same gate.
 3. **Apply it with the rig from the laptop,** the way every production deploy runs
    (`docs/deploy-runbook.md`): `scripts/deploy-with-keys.sh deploy`. A `docker restart` keeps
    the container's old environment and would not see the `.env` change, and a plain
-   `docker compose ... up -d` starts the containers without keys, so production refuses to boot
-   (the compose file's header).
+   `docker compose ... up -d` on the droplet is not a release (the compose file's header).
 4. **Register federation's schedules once,** inside the app container:
    `python manage.py shell -c "from apps.federation.tasks import register_schedule; register_schedule()"`.
    The `worker` service runs them.

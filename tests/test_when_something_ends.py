@@ -60,6 +60,11 @@ def _words(response):
     return " ".join(text.split())
 
 
+def _timeless(value):
+    """The same words without the clock. Two reads a second apart can fall on either side of a minute."""
+    return re.sub(r"[A-Z][a-z]{2} \d{1,2}, \d{4} \d{1,2}:\d\d [AP]M", "", repr(value))
+
+
 def _links(response):
     """Every link on the page, by its words."""
     found = re.findall(r'<a [^>]*?href="([^"]*)"[^>]*>(.*?)</a>', _main(response), re.S)
@@ -398,10 +403,7 @@ def test_a_block_with_the_coordinator_changes_not_one_word_of_it(who, by_the_coo
         return page, refused, told, pages
 
     # The time on the page is the one thing that may differ.
-    def timeless(value):
-        return re.sub(r"\d+:\d\d [AP]M", "", repr(value))
-
-    assert timeless(read(blocked=True)) == timeless(read(blocked=False))
+    assert _timeless(read(blocked=True)) == _timeless(read(blocked=False))
 
 
 def test_an_ask_nobody_can_see_is_not_said_to_be_open_to_others(world):
@@ -845,7 +847,7 @@ def test_a_block_with_the_only_coordinator_changes_not_one_word(who, by_the_coor
         assert told != blocked, "setup: the coordinator hears of it only without a block"
         return words
 
-    assert read(blocked=True) == read(blocked=False)
+    assert _timeless(read(blocked=True)) == _timeless(read(blocked=False))
 
 
 @pytest.mark.parametrize("why", ["the coordinator is the helper", "nobody coordinates here"])
