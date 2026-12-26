@@ -493,7 +493,8 @@ postgres_only = pytest.mark.skipif(connection.vendor != "postgresql", reason="as
 
 def _fit(capsys):
     code = SCRIPT.read_text().split("<<'FIT'\n", 1)[1].split("\nFIT\n", 1)[0]
-    exec(compile(code, "go-back.sh FIT", "exec"), {})
+    # A name in <angle brackets> is not a file. `coverage report`, which CI runs next, stops at a file it can't open.
+    exec(compile(code, "<go-back.sh FIT>", "exec"), {})
     return [line.removeprefix("FIT ") for line in capsys.readouterr().out.splitlines() if line.startswith("FIT ")]
 
 
