@@ -9,7 +9,10 @@
 #   * the merged env file is shredded the moment the container is up. The key file
 #     itself is NOT: the containers bind-mount it and re-read it on every restart
 #     (2026-11-02, docs/key-custody-design.md Sixth entry). A deploy that never
-#     reaches `up` still shreds it;
+#     reaches `up` puts back the one it found, or leaves none if there was none;
+#   * the droplet's half runs on its own once it has the keys. Losing the line, or
+#     closing the terminal, does not stop it (2026-12-26, Ninth entry): `follow` says
+#     how it went;
 #   * the repository never holds keys in any form — secrets/ is gitignored, and
 #     the default ciphertext path lives OUTSIDE the repo;
 #   * refuse loudly when half-armed (no identity, no recipients, no ciphertext).
@@ -19,6 +22,8 @@
 #   deploy                         decrypt -> ssh -> tmpfs merge -> create the worker -> compose up
 #                                  the app -> shred -> migrate -> start the worker,
 #                                  then copy-ciphertext
+#   follow                         watch the release that is running on the droplet, or read how the
+#                                  last one ended, and finish as it does. For when the line dropped
 #   copy-ciphertext                copy the CIPHERTEXT (never plaintext) to the droplet's backup
 #                                  dir, so backup.sh carries it beside every dump
 #   check                          prove the droplet .env holds no plaintext keys
@@ -66,6 +71,51 @@ usage() {
 need_age() { command -v age >/dev/null || die "age binary not found (install age)"; }
 need_droplet() {
   [ -n "$DROPLET" ] || die "set UMI_DROPLET=root@<droplet-ip> — there is no default (the previous one outlived its droplet)"
+}
+
+# Read a release's log to its end and exit as it did. Runs on the droplet, at the end of `deploy`
+# and on its own as `follow`. The LOCK says whether a release is still running. Its process number
+# cannot: a release that was killed leaves the number behind, and Linux hands numbers out again.
+FOLLOW=$(cat <<'FOLLOW'
+[ -f /run/umi-keys/release.log ] || { echo 'No release has run on the server since it last started.'; exit 6; }
+if flock -n /run/umi-keys/release.lock true; then cat /run/umi-keys/release.log
+else
+  for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s /run/umi-keys/release.pid ] && break; sleep 0.1; done
+  tail -n +1 -s 0.2 -f --pid="$(cat /run/umi-keys/release.pid)" /run/umi-keys/release.log
+fi
+[ -s /run/umi-keys/release.exit ] || { echo 'The release stopped without saying how it ended: something killed it. Look before starting another: docker ps -a'; exit 7; }
+exit "$(cat /run/umi-keys/release.exit)"
+FOLLOW
+)
+
+# A line that has died without closing would leave the laptop waiting for ever. Ask every 15 seconds
+# and give up after a minute; the release does not need the line.
+LINE=(-o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+
+on_its_own() { echo "The release goes on by itself on the server, so don't start another. To see how it ends: UMI_DROPLET=$DROPLET scripts/deploy-with-keys.sh follow"; }
+
+after_release() {
+  case "$1" in
+    0)
+      # Every deploy refreshes the droplet's ciphertext copy, so after a key rotation the
+      # next nightly backup carries the new key file without anyone remembering to.
+      cmd_copy_ciphertext || die "deploy done, but the ciphertext copy failed: backups will not carry the key file until 'copy-ciphertext' succeeds" ;;
+    5) die "nothing was started: another release is running" ;;
+    6) die "nothing to follow" ;;
+    255) die "the line to $DROPLET closed, or never opened. If a release had started: $(on_its_own)" ;;
+    *) die "deploy failed — plaintext was confined to the pipe and tmpfs. The lines above say why. If the site is down, docs/going-back.md is the way back; otherwise re-run after fixing" ;;
+  esac
+}
+
+cmd_follow() {
+  need_droplet
+  if [ "${DRY_RUN:-0}" = "1" ]; then
+    echo "== DRY RUN: would read /run/umi-keys/release.log on $DROPLET to its end =="
+    return 0
+  fi
+  local rc=0
+  ssh "${LINE[@]}" "$DROPLET" "bash -c $(printf '%q' "$FOLLOW")" || rc=$?
+  after_release "$rc"
 }
 
 cmd_encrypt() {
@@ -116,6 +166,11 @@ cmd_deploy() {
   # Everything the droplet runs, in one heredoc: read plaintext from stdin straight
   # into tmpfs, merge with the (key-free) .env, bring the app up, shred the merge file.
   # Plaintext never touches droplet disk; nothing is scp'd.
+  # ⚠️ CHANGED 2026-12-26: only the first lines run inside the ssh session. They take the lock and
+  # the keys, then start the release in a session of its own, writing to a log beside the key file,
+  # and follow that log. It used to run in the ssh session to the end, and a line that closed while
+  # the app was being replaced ended it there: its next echo failed, its trap shredded the keys, and
+  # the site was down with nothing on the droplet that could start it.
   # The shred is also TRAPPED on exit, set before any plaintext lands: under `set -e` a
   # failed `up` used to exit before the shred line and leave the keys in tmpfs until
   # the next reboot.
@@ -145,14 +200,6 @@ cmd_deploy() {
   remote_script=$(cat <<REMOTE
 set -euo pipefail
 umask 077
-keep_keys=no
-# The merge file and the staged keys are ALWAYS shredded. The live keys.env is shredded
-# only if this run replaced it and the app then failed to come up, because since
-# 2026-11-02 the app and worker bind-mount it read-only and re-read it on every restart
-# (docs/key-custody-design.md: the keys left the container's environment so they would
-# stop being written to the droplet's disk). So a run that fails after the swap still
-# leaves nothing behind, which is what the 2026-09-28 trap was added for, and a run
-# refused before the swap leaves the running app able to restart.
 # 🔴 The key file lives in a ROOT-OWNED 0700 DIRECTORY ON tmpfs, not in /dev/shm
 # (changed on security review, 2026-11-02). /dev/shm is mode 1777, so any local user
 # could pre-create this path — or plant a symlink at it — and root's write would land
@@ -161,14 +208,49 @@ keep_keys=no
 mkdir -p /run/umi-keys
 chown root:root /run/umi-keys
 chmod 700 /run/umi-keys
-swapped=no
-# The live key file is only ever touched at the swap below. The containers mount it, so a
-# run that refuses or fails BEFORE the swap must leave it alone, or the app keeps serving
-# from memory and its next restart fails (found 2026-11-03, before a rotation relied on it).
-trap 'shred -u /run/umi-keys/full.env /run/umi-keys/keys.env.new 2>/dev/null || true; [ "\$swapped" = no ] || [ "\$keep_keys" = yes ] || shred -u /run/umi-keys/keys.env 2>/dev/null || true' EXIT
+# One release at a time. The release started below keeps this lock until it ends, whatever
+# happens to the line, so one that was forgotten is not run over. The two seconds are for a
+# follow that is only asking.
+exec 9> /run/umi-keys/release.lock
+flock -w 2 9 || { echo 'REFUSING: a release is already running on the server. Nothing was changed. To watch it: scripts/deploy-with-keys.sh follow'; exit 5; }
+# Until the release has started, the staged keys are this shell's to shred.
+trap 'shred -u /run/umi-keys/keys.env.new 2>/dev/null || true' EXIT
 # Never write THROUGH an existing path: remove first, then create fresh.
-rm -rf /run/umi-keys/keys.env.new /run/umi-keys/full.env
+rm -rf /run/umi-keys/{keys.env.new,keys.env.before,full.env,release.sh,release.log,release.pid,release.exit}
 cat > /run/umi-keys/keys.env.new
+cat > /run/umi-keys/release.sh <<'RELEASE'
+set -euo pipefail
+umask 077
+echo \$\$ > /run/umi-keys/release.pid
+keep_keys=no
+swapped=no
+# However this ends. The merge file and the staged keys are ALWAYS shredded. The containers
+# bind-mount the live keys.env read-only and re-read it on every restart (since 2026-11-02:
+# the keys left the container's environment so they would stop being written to the droplet's
+# disk), so:
+#   * a run refused before the swap has not touched it;
+#   * a run that fails after the swap puts back the file it found. Until 2026-12-26 it shredded
+#     the new one and left none, though making the worker can fail with the app still serving, and
+#     that app's next restart then found no keys;
+#   * a FIRST run that fails had none to put back and leaves nothing behind, which is what the
+#     2026-09-28 trap was added for.
+finish() {
+  rc=\$?
+  set +e
+  shred -u /run/umi-keys/full.env /run/umi-keys/keys.env.new 2>/dev/null
+  if [ "\$keep_keys" = yes ]; then
+    rm -f /run/umi-keys/keys.env.before
+  elif [ "\$swapped" = yes ] && [ -f /run/umi-keys/keys.env.before ]; then
+    mv -f /run/umi-keys/keys.env.before /run/umi-keys/keys.env
+    echo 'The release stopped before the new version was up. The key file it found is back in its place, so what was running before can still restart. Look at the site now: if it is down, docs/going-back.md is the way back.'
+  elif [ "\$swapped" = yes ]; then
+    shred -u /run/umi-keys/keys.env 2>/dev/null
+  fi
+  echo "\$rc" > /run/umi-keys/release.exit
+}
+trap finish EXIT
+# Without this a signal could end the run with the last command's 0, and follow would call it done.
+trap 'exit 143' TERM HUP INT
 # Check the keys that arrived before anything changes. A failed decrypt on the laptop reaches
 # here as an EMPTY stream and cat succeeds on it, and every run below recreates the app, so
 # without this a bad decrypt would replace a healthy app with one that cannot boot. Names only.
@@ -210,8 +292,11 @@ if grep -qx worker <<< "\$services"; then has_worker=yes; else has_worker=no; fi
 # bind source when a container tries to start, measured 2026-11-03), and mv would move the
 # file INTO it, so that goes first; rm -f alone cannot remove one, which aborted this rig.
 [ ! -d /run/umi-keys/keys.env ] || rm -rf /run/umi-keys/keys.env
-mv -f /run/umi-keys/keys.env.new /run/umi-keys/keys.env
+# The file that is there keeps a second name until the new version is up. It is linked, not moved:
+# with no file at this path for even a moment, a container that restarts gets a directory instead.
+[ ! -f /run/umi-keys/keys.env ] || ln -f /run/umi-keys/keys.env /run/umi-keys/keys.env.before
 swapped=yes
+mv -f /run/umi-keys/keys.env.new /run/umi-keys/keys.env
 # --force-recreate, because compose cannot see a keys-only change: the keys left its
 # environment block, so plain up -d reports the app Running and recreates nothing, leaving
 # old keys in memory and the old inode in the mount while this rig reports success. Measured
@@ -235,6 +320,12 @@ if [ "\$has_worker" = no ]; then echo 'this compose file has no worker service (
 docker start "\$worker_id" >/dev/null || { echo 'WORKER NOT STARTED: the app is deployed and migrated, but the scheduled jobs are not running. Check: docker logs <worker container>'; exit 4; }
 docker ps -a --filter "id=\$worker_id" --format '{{.Names}}: {{.Status}}'
 echo 'worker started; deploy done'
+RELEASE
+: > /run/umi-keys/release.log
+trap - EXIT
+setsid bash /run/umi-keys/release.sh >> /run/umi-keys/release.log 2>&1 < /dev/null &
+exec 9>&-
+$FOLLOW
 REMOTE
 )
 
@@ -251,12 +342,11 @@ REMOTE
   # `cat > /dev/shm/umi-keys.env` then reads an exhausted stream — so the decrypted
   # keys were silently discarded on every run from #147 until 2026-09-11.
   # printf %q quotes the script for the remote shell, leaving stdin free for the data.
-  age -d -i "$IDENTITY" "$KEYS_AGE" | ssh "$DROPLET" "bash -c $(printf '%q' "$remote_script")" \
-    || die "deploy failed — plaintext was confined to the pipe and tmpfs; re-run after fixing"
-  # shellcheck disable=SC2181
-  # Every deploy refreshes the droplet's ciphertext copy, so after a key rotation the
-  # next nightly backup carries the new key file without anyone remembering to.
-  cmd_copy_ciphertext || die "deploy done, but the ciphertext copy failed: backups will not carry the key file until 'copy-ciphertext' succeeds"
+  local rc=0
+  trap 'printf "\n%s\n" "You stopped watching. $(on_its_own)" >&2; exit 130' INT
+  age -d -i "$IDENTITY" "$KEYS_AGE" | ssh "${LINE[@]}" "$DROPLET" "bash -c $(printf '%q' "$remote_script")" || rc=$?
+  trap - INT
+  after_release "$rc"
 }
 
 # Binary or armored age, by the file's first bytes. Anything else, above all a plaintext
@@ -319,8 +409,9 @@ cmd_check() {
 case "${1:-}" in
   encrypt) shift; cmd_encrypt "$@" ;;
   deploy)  shift; cmd_deploy  "$@" ;;
+  follow)  shift; cmd_follow ;;
   copy-ciphertext) shift; cmd_copy_ciphertext ;;
   check)   shift; cmd_check   "$@" ;;
   -h|--help|"") usage 0 ;;
-  *) die "unknown mode: $1 (encrypt|deploy|check)" ;;
+  *) die "unknown mode: $1 (encrypt|deploy|follow|copy-ciphertext|check)" ;;
 esac
