@@ -127,6 +127,12 @@ class Server:
         here.write_text(re.sub(r"\nWAIT=\d+", "\nWAIT=1", text).replace("/run/umi-keys", str(self.locked)))
         self.here = here
 
+    def answer_within(self, seconds):
+        """The five minutes a person has to answer, made shorter."""
+        text = self.here.read_text()
+        assert text.count("\nANSWER=300 ") == 1, "five minutes, as docs/going-back.md says"
+        self.here.write_text(text.replace("\nANSWER=300 ", f"\nANSWER={seconds} "))
+
     def start(self, *args):
         (self.tmp / "docker.json").write_text(json.dumps(self.state))
         return subprocess.Popen(
@@ -202,6 +208,29 @@ def test_it_changes_nothing_without_the_word_yes(server, answer):
     assert not server.changed_anything()
     assert "Nothing was changed" in out
     assert "new00001" in out and "old00001" in out, "it had said from what to what"
+
+
+@pytest.mark.parametrize("typed", ["", "yes"], ids=["nothing", "yes, and no Enter"])
+def test_a_window_nobody_answers_lets_go(server, typed):
+    """A phone that loses its line leaves the question open, and the question holds the lock. Nobody could go
+    back from any other window until somebody found that one (2026-12-26)."""
+    server.answer_within(2)
+    silent = server.start()
+    try:
+        silent.stdin.write(typed)
+        silent.stdin.flush()
+        rc = silent.wait(timeout=30)  # the input stays open, as a dropped line leaves it
+        out = silent.stdout.read()
+    finally:
+        silent.kill()
+    server.read()
+    assert rc != 0
+    assert "Nothing was changed" in out and "Nobody answered for five minutes" in out
+    assert not server.changed_anything()
+
+    rc, out = server.go()
+    assert rc == 0, out
+    assert server.site() == OLD
 
 
 @pytest.mark.parametrize(

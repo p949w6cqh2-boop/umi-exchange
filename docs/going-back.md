@@ -20,7 +20,7 @@ two minutes and needs no laptop.
    ```
 
 3. It has changed nothing yet. It says which version is on and which one it would put back. If that
-   looks right, type `yes` and press Enter.
+   looks right, type `yes` and press Enter. It waits five minutes for you, then stops by itself.
 4. Wait for `DONE`. Then open the site and look.
 
 After `yes` it goes on by itself. If the window closes, open it again and run the same line: it says
@@ -33,7 +33,7 @@ Nothing people saved is lost. What only the newer version could do is gone until
 | It says | What that means | What to do |
 |---|---|---|
 | The keys are not on this server | The server has restarted since the last release | Part 2 |
-| The site is already being changed | A release is running, or someone is already doing this | Wait five minutes, look at the site, then run it again |
+| The site is already being changed | A release is running, someone is already doing this, or a window that lost its line is still waiting for its `yes` | Wait five minutes, look at the site, then run it again |
 | The site is already on that version | The last saved version is the one that is on, so the trouble is somewhere else, or older | It lists what else is saved. To pick one: `scripts/go-back.sh <version>` |
 | It did not start | That version can't run with what is on the server now | Try another one from its list |
 | The database no longer fits it | The newer version changed the database in a way the older one can't live with | Not alone, and not in a hurry: `docs/deploy-runbook.md`, "Rollback" |

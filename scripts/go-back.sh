@@ -25,6 +25,7 @@ export TZ=America/New_York # the site's own clock (TIME_ZONE in config/settings/
 HERE=/run/umi-keys
 KEYS=$HERE/keys.env
 WAIT=120
+ANSWER=300 # how long it waits for a yes; docs/going-back.md says five minutes
 COMPOSE=(docker compose --env-file .env -f docker/docker-compose.prod.yml)
 STATE='{{.Image}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}'
 ENVS='{{range .Config.Env}}{{println .}}{{end}}'
@@ -233,8 +234,12 @@ echo "The site is away for up to half a minute. Nothing people saved is lost."
 if [[ "$(made "umi-exchange:$to")" < "$(made "$now")" ]]; then echo "What only the newer version could do is gone until it is repaired."; fi
 if [ "$yes" = no ]; then
   printf '\nType yes and press Enter to do it: '
-  read -r answer || answer=
-  [ "$answer" = yes ] || stop "You did not type yes."
+  # Not for good. This window holds the lock, so one that lost its line would keep every other one out. A
+  # yes with no Enter is not an answer.
+  rc=0
+  read -r -t "$ANSWER" answer || rc=$?
+  [ "$rc" -le 128 ] || stop "Nobody answered for five minutes. Run the same line again when you're ready."
+  [ "$rc" = 0 ] && [ "$answer" = yes ] || stop "You did not type yes."
 fi
 
 echo
