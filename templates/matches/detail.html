@@ -21,6 +21,25 @@
   <p class="text-base text-parish-ink/80 mt-6">Your ask is on the board, so others can still offer. <a href="{% url 'need-detail' community.slug match.need.id %}" class="text-umi-primary hover:text-umi-primary-hover font-medium">Open your ask</a></p>
   {% endif %}
 
+  {% if is_it_done %}
+  <div class="umi-card mt-6">
+    <h2 class="font-serif text-2xl font-semibold tracking-tight">Is this one done?</h2>
+    <p class="text-base text-parish-ink/70 mt-2">You both said yes on {{ match.said_yes_on }}. If it isn't going to happen, you can cancel it below.</p>
+    {% include "matches/_when_contact_closes.html" %}
+    <div class="flex flex-wrap gap-3 mt-4">
+      <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once>
+        {% csrf_token %}
+        <input type="hidden" name="status" value="fulfilled">
+        <button type="submit" class="btn-primary">Yes, it's done</button>
+      </form>
+      <form method="post" action="{% url 'match-not-yet' community.slug match.id %}" data-once>
+        {% csrf_token %}
+        <button type="submit" class="btn-secondary">Not yet</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
   {# The exchange ceremony — §8.2's peak moment (visible immediately after acceptance). #}
   {# The details come before the picture, which used to push them off a phone's first screen. #}
   {% if blocked_by_me %}
@@ -104,16 +123,17 @@
   </div>
   {% endif %}
   {% elif match.status == "accepted" and is_participant %}
-  {# Only what they know already decides it: what they can see here, and what they share. #}
-  {% if not blocked_by_me %}{% if contact_info.email or contact_info.phone or promise.mine == "details" %}
-  <p class="text-sm text-parish-ink/70 mt-6">Contact details close two weeks after it's marked done.</p>
-  {% endif %}{% endif %}
+  <div class="mt-6">
+  {% if not is_it_done %}{% include "matches/_when_contact_closes.html" %}{% endif %}
   <div class="flex gap-3 mt-3">
+    {# While they're being asked (above), that card has the button for it. #}
+    {% if not is_it_done %}
     <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once>
       {% csrf_token %}
       <input type="hidden" name="status" value="fulfilled">
       <button type="submit" class="btn-primary">Mark fulfilled</button>
     </form>
+    {% endif %}
     {# Cancelling closes contact and this match can never be reopened, so it asks first. #}
     <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once
           x-data="confirmDialog">
@@ -134,6 +154,7 @@
         </div>
       </dialog>
     </form>
+  </div>
   </div>
   {% elif match.status == "proposed" and is_coordinator %}
   {% comment %}Key 625: a coordinator who isn't one of the two can end it while they are still deciding. Once both

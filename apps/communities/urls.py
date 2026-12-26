@@ -5,6 +5,7 @@ from apps.dashboard.views import DashboardExportView, DashboardView
 from apps.matches.views import (
     MatchAskView,
     MatchDetailView,
+    MatchNotYetView,
     MatchProposeView,
     MatchShareView,
     MatchToldView,
@@ -46,4 +47,5 @@ urlpatterns = [
     path("<slug:slug>/matches/<uuid:pk>/update/", MatchUpdateView.as_view(), name="match-update"),
     path("<slug:slug>/matches/<uuid:pk>/told/", MatchToldView.as_view(), name="match-told"),
     path("<slug:slug>/matches/<uuid:pk>/share/", MatchShareView.as_view(), name="match-share"),
+    path("<slug:slug>/matches/<uuid:pk>/not-yet/", MatchNotYetView.as_view(), name="match-not-yet"),
 ]

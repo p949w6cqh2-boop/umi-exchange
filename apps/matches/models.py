@@ -10,6 +10,7 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from apps.common.state import TransitionConflict
 
@@ -83,6 +84,10 @@ class Match(models.Model):
     # Empty: used and taken back, so that sharing again doesn't send the other person a second notice.
     asker_shares = models.CharField(max_length=10, null=True, blank=True, choices=SHARED_HERE_CHOICES)
     helper_shares = models.CharField(max_length=10, null=True, blank=True, choices=SHARED_HERE_CHOICES)
+    # A month after both said yes, the two of them are asked whether it is done (still_on.py, key 699). When the
+    # notice for this time of asking went out, and when one of them last said "not yet". Nullable, as above.
+    asked_if_done_at = models.DateTimeField(null=True, blank=True)
+    not_yet_at = models.DateTimeField(null=True, blank=True)
     custom = models.JSONField(default=dict, blank=True)
 
     class Meta:
@@ -105,6 +110,12 @@ class Match(models.Model):
     def helper_said_yes(self):
         """A helper who proposed the match themselves said yes by proposing it."""
         return self.helper_yes_at is not None or self.proposed_by_id == self.helper_member.id
+
+    @property
+    def said_yes_on(self):
+        """The day both of them had said yes, in words. The year is there once it is another one."""
+        day = timezone.localtime(self.accepted_at)
+        return date_format(day, "F j" if day.year == timezone.localtime().year else "F j, Y")
 
     def record_yes(self, member):
         """Record `member`'s yes and return whether both people have now said it.

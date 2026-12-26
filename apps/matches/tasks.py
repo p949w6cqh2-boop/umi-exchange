@@ -9,6 +9,10 @@ Communities without the key are never touched. Register once:
 
     python manage.py shell -c "from apps.matches.tasks import register_schedule; register_schedule()"
 
+The same run asks two neighbors who both said yes a month ago whether it is done (still_on.py, key 699), in every
+community. It is here because the schedule on a live site names this function: a second job would send nothing until
+somebody registered it.
+
 Field names follow the Lake 1 model (need, proposed_by, proposed_at,
 status) — if yours drifted, the tests in
 apps/casework/tests/test_s10_improvements.py will fail first and loudest.
@@ -23,6 +27,7 @@ from django.utils import timezone
 from apps.audit.services import emit
 from apps.matches.endings import tell_it_closed_early
 from apps.matches.models import Match
+from apps.matches.still_on import ask_the_two
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +36,7 @@ SETTING_KEY = "match_expiry_days"
 
 def expire_stale_proposals() -> int:
     """Returns the number of proposals expired in this run. Idempotent:
-    a second run finds nothing still in 'proposed'."""
+    a second run finds nothing still in 'proposed'. Then asks about the agreed ones."""
     from apps.communities.models import Community
 
     expired = 0
@@ -91,6 +96,7 @@ def expire_stale_proposals() -> int:
                     logger.exception("match expiry notification failed")
             expired += 1
 
+    ask_the_two()
     return expired
 
 

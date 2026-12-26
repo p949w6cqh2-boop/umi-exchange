@@ -127,6 +127,7 @@
 | POST | `/c/<slug:slug>/matches/<uuid:pk>/update/` | MatchUpdateView | login | `match-update` |
 | POST | `/c/<slug:slug>/matches/<uuid:pk>/told/` | MatchToldView | login | `match-told` |
 | POST | `/c/<slug:slug>/matches/<uuid:pk>/share/` | MatchShareView | login | `match-share` |
+| POST | `/c/<slug:slug>/matches/<uuid:pk>/not-yet/` | MatchNotYetView | login | `match-not-yet` |
 | GET,POST | `/account/` | SettingsView | login | `account-settings` |
 | GET | `/consent/` | ConsentListView | login | `consent-list` |
 | POST | `/consent/<uuid:pk>/revoke/` | ConsentRevokeView | login | `consent-revoke` |

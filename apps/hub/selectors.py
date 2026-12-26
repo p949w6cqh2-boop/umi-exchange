@@ -4,6 +4,7 @@ from django.db.models import Exists, OuterRef, Q
 
 from apps.communities.models import Member
 from apps.matches.models import Match
+from apps.matches.still_on import is_it_done_for
 from apps.matches.waiting import nobody_on, waiting_for_the_answer_of, with_helper
 from apps.tags.models import MemberTag
 
@@ -274,7 +275,8 @@ def own_asks_waiting(member) -> int:
 def first_card(member, cycle=0) -> dict:
     """What the first card says, for the page and for "show me another", so the two can't disagree (key 600).
 
-    An offer waiting for the member's own answer comes before everything: it may be what they came back for.
+    An offer waiting for the member's own answer comes before everything: it may be what they came back for. Then,
+    in the same card, a match from a month ago that nobody has said is done (key 699).
     With no ask to show, the card says only what is true for whoever reads it. "Nobody has asked" is counted
     over every ask there ever was, so one that a block or a coordinator hides never changes the words.
     """
@@ -282,12 +284,14 @@ def first_card(member, cycle=0) -> dict:
 
     spotlight = spotlight_need(member, cycle=cycle)
     your_answer = list(waiting_for_the_answer_of(member)[:YOUR_ANSWER_CAP])
-    quiet = not spotlight and not your_answer
+    is_it_done = list(is_it_done_for(member)[: YOUR_ANSWER_CAP - len(your_answer)])
+    quiet = not spotlight and not your_answer and not is_it_done
     waiting = own_asks_waiting(member) if quiet else 0
     return {
         "cycle": cycle,
         "spotlight": spotlight,
         "your_answer": your_answer,
+        "is_it_done": is_it_done,
         "own_asks_waiting": waiting,
         "nobody_has_asked": quiet and not waiting and not Need.objects.filter(community=member.community).exists(),
     }

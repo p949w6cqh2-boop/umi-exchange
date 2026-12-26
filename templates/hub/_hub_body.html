@@ -70,7 +70,7 @@
   {# One ask, right now #}
   {% include "hub/_first_steps.html" %}
 
-  {% if spotlight or not your_answer %}
+  {% if spotlight or not your_answer and not is_it_done %}
   <div id="hub-spotlight" class="umi-rise" style="--rise-delay: 80ms">
     {% include "hub/_spotlight.html" %}
   </div>

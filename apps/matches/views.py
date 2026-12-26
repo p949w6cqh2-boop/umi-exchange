@@ -38,6 +38,7 @@ from .endings import ENDED_BY_A_COORDINATOR, WONT_GO_AHEAD, tell_it_ended
 from .models import Match, OfferAsk
 from .refusals import refused
 from .sharing import STOP, WAYS, already_shares, can_share, share, sharing_for, stop_sharing
+from .still_on import is_it_done, not_yet
 from .waiting import ASKER, TOLD_COLUMN, matches_to_carry, still_answerable
 
 
@@ -340,6 +341,8 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
             and match.need.status == "open"
             and not match.need.moderation_hidden
         )
+        # A month after both said yes, the two of them are asked whether it is done (key 699).
+        ctx["is_it_done"] = bool(ctx["is_participant"]) and is_it_done(Match.objects.filter(pk=match.pk)).exists()
         # A post this person can't open any more is named, never linked: the link ended on "not found".
         ctx["need_opens"] = match.need.readable_by(member)
         ctx["offer_opens"] = match.offer is not None and match.offer.readable_by(member)
@@ -762,6 +765,29 @@ class MatchToldView(LoginRequiredMixin, View):
                 if first:
                     emit("match.told", match, user=request.user, request=request, details={"who": who})
         return redirect(f"{reverse('community-dashboard', args=[slug])}#waiting")
+
+
+class MatchNotYetView(LoginRequiredMixin, View):
+    """POST: one of the two says a match they agreed on a month ago isn't done yet (still_on.py, key 699)."""
+
+    def post(self, request, slug, pk):
+        community = get_object_or_404(Community, slug=slug, is_active=True)
+        member = get_object_or_404(Member, user=request.user, community=community, is_active=True)
+        match = get_object_or_404(
+            Match.objects.select_related("need__requester", "offer__offerer", "proposed_by"),
+            pk=pk,
+            need__community=community,
+        )
+        if match.counterpart_member_for(member) is None:
+            return _reject(request, slug, pk, "Only the two people in a match can answer for it.", 403, back=None)
+        if match.status != "accepted":
+            closed = "This match has already closed, so nothing was changed."
+            return _reject(request, slug, pk, closed, 409, back="match-detail")
+        with transaction.atomic():
+            if not_yet(match):
+                emit("match.not_yet", match, user=member.user, request=request)
+        messages.info(request, "Okay. We'll ask again in a month.")
+        return redirect("match-detail", slug=slug, pk=pk)
 
 
 class MatchShareView(LoginRequiredMixin, View):
