@@ -47,7 +47,7 @@ def sharing_for(match, member):
     """What `member` can do here about being reached. None unless they are one of the two and the page still
     shows contact."""
     other = match.counterpart_member_for(member)
-    if other is None or match.status not in ("accepted", "fulfilled"):
+    if other is None or not match.contact_open:
         return None
     now = match.shown_of(member)
     added, reachable = _in_words(getattr(match, _column(match, member))), any(way in now for way in WAYS)
@@ -79,7 +79,7 @@ def can_share(match, member, way):
 
 def already_shares(match, member, way):
     """The same button twice. The answer is the same too, and nothing is saved or sent again."""
-    return match.status in ("accepted", "fulfilled") and getattr(match, _column(match, member)) in (way, "any")
+    return match.contact_open and getattr(match, _column(match, member)) in (way, "any")
 
 
 def share(match, member, way):

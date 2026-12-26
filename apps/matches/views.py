@@ -329,7 +329,7 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
         # What the accept box may promise, from the rule that will do the revealing. Afterwards it says whose
         # turn it is to reach out, by what the reader shares themselves: never by what the other person could
         # share and hasn't, and never by a block (key 641).
-        if match.status in ("proposed", "accepted", "fulfilled") and ctx["is_participant"]:
+        if ctx["is_participant"] and (match.status == "proposed" or match.contact_open):
             ctx["promise"] = match.what_a_yes_shares(member)
         # Nobody besides the two of them coordinates here, so the page doesn't point them to a coordinator.
         ctx["nobody_to_carry"] = ctx["is_participant"] and not match.coordinators_besides_the_two().exists()
@@ -347,6 +347,13 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
         # Contact revelation (Protocol Section 8.2)
         ctx["contact_info"] = match.get_contact_info_for(member)
         ctx["show_contact"] = ctx["contact_info"] is not None
+        # It was here for them, and two weeks after the match was done it closed (key 682). The same words
+        # whatever either of them shared.
+        ctx["contact_closed"] = (
+            match.status == "fulfilled"
+            and not match.contact_open
+            and bool(ctx["is_participant"] or ctx["is_coordinator"])
+        )
         # Only ever for the one who made the block. The other person is not told, so their page keeps the
         # words any two neighbors who share no phone or email would read.
         ctx["blocked_by_me"] = bool(
@@ -377,7 +384,7 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
 
         # Federation (Stage C2): on a federated match the proxy member carries
         # no channels — the counterpart's exchanged §8.2 dict lives on the
-        # sidecar. Same audience, same accepted/fulfilled gate as above.
+        # sidecar. Same audience, and the same two weeks, as above.
         if ctx["show_contact"] and (ctx["is_requester"] or ctx["is_coordinator"]):
             from apps.federation.matching import remote_contact_for
 

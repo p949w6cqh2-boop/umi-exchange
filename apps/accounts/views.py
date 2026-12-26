@@ -465,7 +465,7 @@ class VerifyEmailView(View):
         # address — bounded by its 48h life; see read_email_token_claims.
         sent_to = claims["email"]
         address_matches = bool(user.email) and (sent_to is None or sent_to.lower() == user.email.lower())
-        if address_matches:
+        if address_matches and user.email_confirmed_at is None:  # the first time: a match goes by that day (key 682)
             user.email_confirmed_at = timezone.now()
             fields.append("email_confirmed_at")
         if not user.is_human_verified:

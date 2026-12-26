@@ -181,7 +181,10 @@ def test_the_words_say_who_it_goes_to_and_show_the_number_before_it_goes(world):
     words = _reads(world.ben, match)
     assert "You can share your phone number or email with Ada on this match. It goes to nobody else." in words
     assert "Share your phone number with Ada?" in words
-    later = "for this match only. You can stop later, but Ada may have written it down."
+    later = (
+        "for this match only, until two weeks after it's marked done. You can stop sooner, but Ada may have "
+        "written it down."
+    )
     assert f"That's {PHONES['Ben']}, {later}" in words and f"That's ben@example.org, {later}" in words
 
     _press(world.ben, match, "phone")

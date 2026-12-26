@@ -23,7 +23,8 @@ for that match alone. It shows what will be shared before it goes, and "Stop sha
 | They blocked the other person | no button | no button |
 | They were blocked | the page and the answers anyone gets; it reaches nobody and no notice goes out | the same |
 | Waiting for a yes, cancelled, or run out | no button | no button |
-| Done | "Stop sharing" only | the same |
+| Done, for two weeks | "Stop sharing" only | the same |
+| Done longer ago than that | nothing: the page doesn't show how to reach anybody any more (key 682) | the same |
 
 ## Who sees it
 - **The other person, on this match.** It is kept on the match and not on the ask or the offer, so the next
