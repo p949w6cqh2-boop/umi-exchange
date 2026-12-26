@@ -193,7 +193,7 @@ def test_the_question_still_there_is_never_under_an_open_box(phone, put_away):
       global.document = { currentScript: { getAttribute: (n) => tag[n] },
         querySelectorAll: (what) => (what === "dialog[open]" ? [box] : []),
         body: { appendChild: () => did.push("the question shows") },
-        createElement: () => ({ style: {}, setAttribute() {}, appendChild() {}, remove() {},
+        createElement: () => ({ style: {}, setAttribute() {}, appendChild() {}, remove() {}, addEventListener() {},
           focus: () => did.push("and can be answered") }) };
       eval(process.argv[1]);
       for (now of [845e3, 850e3]) tick();
