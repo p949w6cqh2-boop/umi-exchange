@@ -5,7 +5,7 @@ kindly and once. It never closes one for them: a lift every Tuesday is still goi
 """
 
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from html import unescape
 from types import SimpleNamespace
 
@@ -103,7 +103,9 @@ def _home(member):
 
 
 def _day(match):
-    return date_format(timezone.localtime(match.accepted_at), "F j")
+    """The day in New York, and the year too once it was another one: a month before January 5 is last year."""
+    day = timezone.localtime(match.accepted_at)
+    return date_format(day, "F j" if day.year == timezone.localtime().year else "F j, Y")
 
 
 # ── the match page ─────────────────────────────────────────────
@@ -155,9 +157,22 @@ def test_not_yet_is_an_answer_for_both_and_the_month_starts_again(world):
 
 
 def test_it_says_the_year_when_that_was_another_one(world):
-    then = timezone.now().replace(year=timezone.localtime().year - 1, month=3, day=5)
+    then = timezone.localtime().replace(year=timezone.localtime().year - 1, month=3, day=5)
     Match.objects.filter(pk=world.match.pk).update(accepted_at=then)
     assert f"You both said yes on March 5, {then.year}." in _reads(world.ada, world.match)
+
+
+@pytest.mark.parametrize(
+    "said_yes, words", [((2027, 6, 12), "June 12"), ((2027, 1, 1), "January 1"), ((2026, 12, 31), "December 31, 2026")]
+)
+def test_the_day_is_the_one_it_was_here_at_half_past_eleven_at_night(monkeypatch, said_yes, words):
+    """Half past eleven at night in New York is already tomorrow by the server's clock, and once a year next year."""
+
+    def late(*day):
+        return datetime(*day, 23, 30, tzinfo=timezone.get_default_timezone()).astimezone(UTC)
+
+    monkeypatch.setattr(timezone, "now", lambda: late(2027, 12, 31))
+    assert Match(accepted_at=late(*said_yes)).said_yes_on == words
 
 
 # ── "Not yet", sent some other way ─────────────────────────────

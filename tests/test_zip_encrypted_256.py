@@ -115,14 +115,17 @@ def test_settings_form_saves_the_zip_encrypted():
 
 def test_migration_encrypts_existing_zips_and_reverses():
     """Run 0012 backward and forward on a real row: a ZIP stored in plaintext before the
-    change reads back the same after it, and the backward step restores the plaintext."""
+    change reads back the same after it, and the backward step restores the plaintext.
+
+    Forward means up to the newest table, not only to 0012: `User` is read as it is today, so
+    it needs every column added since (0013 was the first)."""
     from django.db.migrations.executor import MigrationExecutor
 
     user = UserFactory()
     before = [("accounts", "0011_user_postal_code")]
-    after = [("accounts", "0012_encrypt_postal_code")]
 
     executor = MigrationExecutor(connection)
+    after = executor.loader.graph.leaf_nodes("accounts")
     executor.migrate(before)
     try:
         with connection.cursor() as cur:
