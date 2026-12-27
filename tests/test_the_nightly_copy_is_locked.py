@@ -24,6 +24,7 @@ from types import SimpleNamespace
 import psycopg
 import pytest
 from django.conf import settings
+from psycopg import sql
 
 REPO = Path(__file__).resolve().parent.parent
 BACKUP = REPO / "scripts" / "backup.sh"
@@ -487,7 +488,7 @@ def real_scratch_database():
     server = f"postgres://{at['USER']}:{at['PASSWORD']}@{at['HOST']}:{at['PORT'] or 5432}"
     name = f"umi_scratch_{os.getpid()}"
     with psycopg.connect(f"{server}/postgres", autocommit=True) as steward:
-        steward.execute(f"CREATE DATABASE {name}")
+        steward.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
         try:
             knows = subprocess.run(  # noqa: S603
                 ["psql", f"{server}/{name}", "-q", "-v", "ON_ERROR_STOP=1"],
@@ -499,7 +500,7 @@ def real_scratch_database():
                 pytest.skip("this psql is from before August 2025 and can't take a copy as data only")
             yield f"{server}/{name}"
         finally:
-            steward.execute(f"DROP DATABASE {name} WITH (FORCE)")
+            steward.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 def test_with_a_real_database_nothing_in_a_copy_is_obeyed(tmp_path, real_scratch_database):
