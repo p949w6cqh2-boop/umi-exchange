@@ -325,7 +325,7 @@ def test_restore_on_the_server_says_where_a_locked_copy_can_be_opened_and_touche
     assert "ON_ERROR_STOP=1" in result.stdout
 
 
-def _rehearse(tmp_path, env, identity="AGE-SECRET-KEY-1NOTAREALONE\n", pretend_database=True):
+def _rehearse(tmp_path, env, identity="AGE-SECRET-KEY-1NOTAREALONE\n", pretend_database=True, also=()):
     """The rehearsal in its simplest form, with a pretend database that writes down what it is told."""
     tools = tmp_path / "rehearsal-tools"
     tools.mkdir(parents=True)
@@ -338,6 +338,8 @@ def _rehearse(tmp_path, env, identity="AGE-SECRET-KEY-1NOTAREALONE\n", pretend_d
             f'#!/bin/sh\necho "$*" >> {told}\ncase "$*" in *DROP*) ;; *count*) echo 3 ;; *) cat > {poured} ;; esac\n',
         )
     _tool(tools, "python3", "#!/bin/sh\nexit 0\n")
+    for name, script in also:
+        _tool(tools, name, script)
     if identity:
         (tmp_path / "identity.txt").write_text(identity)
     result = subprocess.run(  # noqa: S603
@@ -503,22 +505,17 @@ def real_scratch_database():
             steward.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
+TABLES = "".join(
+    f"CREATE TABLE public.{table} (id integer, words text);\n"
+    f"COPY public.{table} (id, words) FROM stdin;\n1\ttwo\\nlines\n\\.\n"
+    for table in ("communities_community", "communities_member", "needs_need", "offers_offer", "audit_auditlog")
+)
+
+
 def test_with_a_real_database_nothing_in_a_copy_is_obeyed(tmp_path, real_scratch_database):
     obeyed = tmp_path / "obeyed"
     order = f"\\! touch {obeyed}\n"
-    tables = "".join(
-        f"CREATE TABLE public.{table} (id integer, words text);\n"
-        f"COPY public.{table} (id, words) FROM stdin;\n1\ttwo\\nlines\n\\.\n"
-        for table in (
-            "communities_community",
-            "communities_member",
-            "needs_need",
-            "offers_offer",
-            "audit_auditlog",
-        )
-    )
-
-    whole = f"--\n\\restrict Ab1\n{tables}\\unrestrict Ab1\n"
+    whole = f"--\n\\restrict Ab1\n{TABLES}\\unrestrict Ab1\n"
 
     def rehearse(folder, dump):
         folder.mkdir()
@@ -536,7 +533,7 @@ def test_with_a_real_database_nothing_in_a_copy_is_obeyed(tmp_path, real_scratch
         assert look.execute("SELECT id, words FROM needs_need").fetchall() == [(1, "two\nlines")]
 
     # Outside the dump's own pair, or with no such pair at all: the word it can't know still holds.
-    for folder, dump in (("after", whole + order), ("without", tables + order)):
+    for folder, dump in (("after", whole + order), ("without", TABLES + order)):
         bad = rehearse(tmp_path / folder, dump)
         assert not obeyed.exists(), folder
         assert bad.code != 0, bad.said
@@ -545,6 +542,253 @@ def test_with_a_real_database_nothing_in_a_copy_is_obeyed(tmp_path, real_scratch
     # The same line does work where psql wasn't told, or the lines above would prove nothing.
     subprocess.run(["psql", real_scratch_database, "-q"], input=order, text=True, check=True)  # noqa: S603, S607
     assert obeyed.exists()
+
+
+# ── Onto a server that has nothing yet ───────────────────────────────────────
+
+
+def _server():
+    at = settings.DATABASES["default"]
+    if "postgresql" not in at["ENGINE"] or shutil.which("psql") is None:
+        pytest.skip("needs Postgres and psql")
+    return f"postgres://{at['USER']}:{at['PASSWORD']}@{at['HOST']}:{at['PORT'] or 5432}"
+
+
+@pytest.fixture
+def strangers():
+    """Three database users this server never heard of. Ask for them before the scratch database: it has to go first."""
+    server = _server()
+    names = SimpleNamespace(
+        app=f"umi_app_{os.getpid()}", owner=f"umi-owner-{os.getpid()}", nobody=f"umi_nobody_{os.getpid()}"
+    )
+    yield names
+    with psycopg.connect(f"{server}/postgres", autocommit=True) as steward:
+        for name in vars(names).values():
+            steward.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(name)))
+
+
+def _users(at, names):
+    """Of these names, the ones the server has: may they sign in, may they do everything."""
+    with psycopg.connect(at) as look:
+        found = look.execute(
+            "SELECT rolname, rolcanlogin, rolsuper FROM pg_roles WHERE rolname = ANY(%s)", [list(vars(names).values())]
+        )
+        return {name: (signs_in, does_all) for name, signs_in, does_all in found}
+
+
+def _what_each_may_do(names):
+    """The end of a copy, as pg_dump writes it. A name that isn't plain comes in quote marks."""
+    return (
+        f'ALTER TABLE public.needs_need OWNER TO "{names.owner}";\n'
+        f"GRANT SELECT,INSERT ON TABLE public.needs_need TO {names.app};\n"
+        f"REVOKE ALL ON TABLE public.audit_auditlog FROM {names.app};\n"
+        "GRANT USAGE ON SCHEMA public TO PUBLIC;\n"
+        f'ALTER DEFAULT PRIVILEGES FOR ROLE "{names.owner}" IN SCHEMA public '
+        f"GRANT SELECT ON TABLES TO {names.app} WITH GRANT OPTION;\n"
+    )
+
+
+def _copy_of(folder, dump):
+    folder.mkdir(exist_ok=True)
+    copy = folder / "umi-20261228-030000.sql.gz"
+    copy.write_bytes(gzip.compress(dump.encode()))
+    return str(copy)
+
+
+def test_a_copy_goes_whole_onto_a_server_that_never_heard_of_its_users(tmp_path, strangers, real_scratch_database):
+    """
+    The rows were all in, and then it stopped: a new Postgres doesn't have the site's own database user, and
+    the copy ends by saying what that user may do. So a rebuilt server got every word back and no way to go on.
+    """
+    copy = _copy_of(tmp_path, TABLES + _what_each_may_do(strangers))
+    assert _users(real_scratch_database, strangers) == {}
+
+    done = _rehearse(
+        tmp_path, {"DR_BACKUP_FILE": copy, "DR_DATABASE_URL": real_scratch_database}, pretend_database=False
+    )
+
+    assert done.code == 0, done.said
+    # They're there as names only: nobody can sign in with one, and neither may do more than the copy says.
+    assert _users(real_scratch_database, strangers) == {strangers.app: (False, False), strangers.owner: (False, False)}
+    assert strangers.app in done.said and strangers.owner in done.said
+    with psycopg.connect(real_scratch_database) as look:
+        may = "SELECT has_table_privilege(%s, %s, 'INSERT')"
+        assert look.execute(may, [strangers.app, "needs_need"]).fetchone() == (True,)
+        assert look.execute(may, [strangers.app, "audit_auditlog"]).fetchone() == (False,)
+        assert look.execute("SELECT tableowner FROM pg_tables WHERE tablename = 'needs_need'").fetchone() == (
+            strangers.owner,
+        )
+
+
+def test_what_somebody_wrote_never_makes_a_database_user(tmp_path, strangers, real_scratch_database):
+    """A post can hold any words, also ones that look like the end of a copy."""
+    wrote = f"GRANT ALL ON TABLE public.needs_need TO {strangers.nobody};"
+    post = f"CREATE TABLE public.posts (words text);\nCOPY public.posts (words) FROM stdin;\n{wrote}\n\\.\n"
+    copy = _copy_of(tmp_path, post + TABLES + _what_each_may_do(strangers))
+
+    done = _rehearse(
+        tmp_path, {"DR_BACKUP_FILE": copy, "DR_DATABASE_URL": real_scratch_database}, pretend_database=False
+    )
+
+    assert done.code == 0, done.said
+    assert strangers.nobody not in _users(real_scratch_database, strangers)
+    with psycopg.connect(real_scratch_database) as look:
+        assert look.execute("SELECT words FROM posts").fetchall() == [(wrote,)]
+
+
+def test_a_user_the_server_already_has_is_left_as_it_is(tmp_path, strangers, real_scratch_database):
+    with psycopg.connect(real_scratch_database, autocommit=True) as steward:
+        for name in (strangers.app, strangers.owner):
+            steward.execute(sql.SQL("CREATE ROLE {} LOGIN").format(sql.Identifier(name)))
+    copy = _copy_of(tmp_path, TABLES + _what_each_may_do(strangers))
+
+    done = _rehearse(
+        tmp_path, {"DR_BACKUP_FILE": copy, "DR_DATABASE_URL": real_scratch_database}, pretend_database=False
+    )
+
+    assert done.code == 0, done.said
+    assert _users(real_scratch_database, strangers) == {strangers.app: (True, False), strangers.owner: (True, False)}
+    assert strangers.app not in done.said
+
+
+@pytest.mark.parametrize(
+    ("line", "asks_for"),
+    [
+        ("ALTER TABLE public.needs_need OWNER TO first;", ["first"]),
+        ("GRANT SELECT ON TABLE public.needs_need TO second WITH GRANT OPTION;", ["second"]),
+        ("REVOKE ALL ON TABLE public.needs_need FROM third;", ["third"]),
+        ("ALTER DEFAULT PRIVILEGES FOR ROLE fourth IN SCHEMA public GRANT SELECT ON TABLES TO PUBLIC;", ["fourth"]),
+        ("""ALTER TABLE public.needs_need OWNER TO "o'brien ""the"" fifth";""", ["""\"o''brien ""the"" fifth\""""]),
+        ("GRANT USAGE ON SCHEMA public TO PUBLIC;", []),
+        ("COMMENT ON TABLE public.needs_need IS 'given TO nobody';", []),
+    ],
+)
+def test_each_way_a_copy_names_a_user(tmp_path, line, asks_for):
+    copy = _copy_of(tmp_path, TABLES + line + "\n")
+
+    done = _rehearse(tmp_path, {"DR_BACKUP_FILE": copy})
+
+    assert re.findall(r"to_regrole\('(.*)'\)", done.told) == asks_for
+
+
+# In docker mode psql runs inside the live server's own container: the rest of the line, run here.
+AS_IF_IN_THE_CONTAINER = '#!/bin/sh\nwhile [ $# -gt 0 ] && [ "$1" != psql ]; do shift; done\n[ $# = 0 ] || exec "$@"\n'
+
+
+def test_on_the_live_server_no_user_is_made_and_nothing_is_wiped(tmp_path, strangers, real_scratch_database):
+    """Database users belong to the whole server, not to the scratch database beside the real one."""
+    with psycopg.connect(real_scratch_database, autocommit=True) as steward:
+        steward.execute("CREATE TABLE still_here (id integer)")
+    env = {
+        "DR_DOCKER": "1",
+        "DR_DATABASE_URL": real_scratch_database,
+        "DR_BACKUP_FILE": _copy_of(tmp_path, TABLES + _what_each_may_do(strangers)),
+    }
+    inside = [("docker", AS_IF_IN_THE_CONTAINER)]
+
+    stopped = _rehearse(tmp_path, env, pretend_database=False, also=inside)
+
+    assert stopped.code != 0
+    assert strangers.owner in stopped.said and "live server" in stopped.said
+    assert _users(real_scratch_database, strangers) == {}
+    with psycopg.connect(real_scratch_database, autocommit=True) as steward:
+        assert steward.execute("SELECT to_regclass('still_here') IS NOT NULL").fetchone() == (True,)
+        # With the users there, as they are on the live server, the same copy goes in as it always did.
+        for name in (strangers.app, strangers.owner):
+            steward.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(name)))
+
+    (tmp_path / "again").mkdir()
+    done = _rehearse(tmp_path / "again", env, pretend_database=False, also=inside)
+    assert done.code == 0, done.said
+
+
+@pytest.mark.parametrize(
+    ("asked", "says"),
+    [("*to_regrole*) exit 2", "could not ask"), ("*to_regrole*) echo 0 ;; *CREATE*ROLE*) exit 1", "could not make")],
+    ids=["it-cannot-ask", "it-may-not-make-one"],
+)
+def test_a_user_it_cannot_make_stops_it_before_anything_is_wiped(tmp_path, asked, says):
+    told = tmp_path / "told.log"
+    psql = f'#!/bin/sh\necho "$*" >> {told}\ncase "$*" in {asked} ;; esac\n'
+    copy = _copy_of(tmp_path, TABLES + "GRANT SELECT ON TABLE public.needs_need TO umi_app;\n")
+
+    done = _rehearse(tmp_path, {"DR_BACKUP_FILE": copy}, also=[("psql", psql)])
+
+    assert done.code != 0
+    assert says in done.said
+    assert "umi_app" in done.said
+    assert "to_regrole" in done.told
+    assert "DROP" not in done.told
+
+
+def test_a_copy_that_ends_too_soon_is_found_before_anything_is_wiped(tmp_path):
+    whole = gzip.compress((TABLES * 200).encode())
+    short = tmp_path / "umi-20261228-030000.sql.gz"
+    short.write_bytes(whole[: len(whole) // 2])
+
+    done = _rehearse(tmp_path, {"DR_BACKUP_FILE": str(short)})
+
+    assert done.code != 0
+    assert "to its end" in done.said
+    assert "DROP" not in done.told
+
+
+# The guide for that day, docs/deploy/vps-runbook.md §9.3. Its lines are pasted by somebody who needs them once.
+def _the_guides_blocks():
+    guide = (REPO / "docs" / "deploy" / "vps-runbook.md").read_text(encoding="utf-8")
+    part = guide.split("\n### §9.3", 1)[1].split("\n## ", 1)[0]
+    return re.findall(r"^```bash\n(.*?)^```", part, re.S | re.M)
+
+
+def test_the_guides_own_lines_put_a_copy_in_whole(tmp_path, strangers, real_scratch_database):
+    """The blocks up to the copy itself, in the guide's order, with this Postgres as the new server's."""
+    hands, server, copy = tmp_path / "hands", tmp_path / "server", tmp_path / "copy.sql.gz.age"
+    hands.mkdir()
+    server.mkdir()
+    (server / ".env").write_text("DB_PASSWORD=x\n")
+    copy.write_bytes(gzip.compress((TABLES + _what_each_may_do(strangers)).encode()))
+    _tool(hands, "docker", '#!/bin/sh\ncase "$*" in *" psql "*) exec psql "$NEW" -v ON_ERROR_STOP=1 -q ;; esac\n')
+    _tool(hands, "ssh", '#!/bin/sh\nshift\nexec sh -c "$*"\n')
+    _tool(hands, "age", '#!/bin/sh\nfor last; do :; done\nexec cat "$last"\n')
+    with psycopg.connect(real_scratch_database, autocommit=True) as steward:
+        # The copy's owner is `umi`, whom a new server does have. Here that's a name of its own.
+        steward.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(strangers.owner)))
+
+    blocks = _the_guides_blocks()
+    pours = next(i for i, block in enumerate(blocks) if "| ssh root@" in block)
+    for block in blocks[: pours + 1]:
+        here = {"/opt/umi-exchange": server, "umi_app": strangers.app, "~/umi-<timestamp>.sql.gz.age": copy}
+        lines = block.replace("<server>", "server")
+        for there, instead in here.items():
+            lines = lines.replace(there, str(instead))
+        done = subprocess.run(  # noqa: S603
+            ["bash", "-o", "pipefail", "-c", lines],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            cwd=server,
+            env={"PATH": f"{hands}:{os.environ['PATH']}", "HOME": str(tmp_path), "NEW": real_scratch_database},
+        )
+        assert done.returncode == 0, f"{block}\n{done.stdout}{done.stderr}"
+
+    kept = dict(line.split("=", 1) for line in (server / ".env").read_text().splitlines())
+    assert kept["APP_DB_USER"] == strangers.app
+    assert len(kept["APP_DB_PASSWORD"]) > 30
+    assert _users(real_scratch_database, strangers)[strangers.app] == (True, False)
+    with psycopg.connect(real_scratch_database, user=strangers.app, password=kept["APP_DB_PASSWORD"]) as site:
+        assert site.execute("SELECT count(*) FROM needs_need").fetchone() is not None
+        assert site.execute("SELECT has_table_privilege('audit_auditlog', 'INSERT')").fetchone() == (False,)
+
+
+def test_the_guide_starts_the_site_with_the_script_that_brings_the_keys():
+    """Nothing else can: they aren't in the copy or on a new server, and production won't start without them."""
+    lines = "\n".join(_the_guides_blocks())
+    order = ["up -d db", "CREATE ROLE umi_app", "| ssh root@", "with-keys.sh deploy", "collectstatic", "up -d caddy"]
+    at = [lines.find(step) for step in order]
+    assert -1 not in at, dict(zip(order, at, strict=True))
+    assert at == sorted(at)
+    assert "run --rm app" not in lines
+    assert not re.search(r"up -d$", lines, re.M), "the whole stack, before the keys are there"
 
 
 # ── With the real age ────────────────────────────────────────────────────────
