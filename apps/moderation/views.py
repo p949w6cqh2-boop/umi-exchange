@@ -5,6 +5,8 @@ audited (§8.3) with PII-free details. Hiding is reversible: a boolean the
 coordinator can flip back, never a delete (keyring: archive over delete).
 """
 
+from collections import defaultdict
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
@@ -47,32 +49,36 @@ def _were_matched(one, other):
     return Match.objects.filter(asked_and_helped(one, other) | asked_and_helped(other, one)).exists()
 
 
+def _targets(community, target_type):
+    """Everything a report of this kind can be about, scoped HARD to this community (IDOR guard).
+
+    A neighbor who has left can still be reported, by someone who was matched with them: otherwise a
+    helper could get an asker's details, leave, and be out of reach. The queue finds them too, so a
+    coordinator can stop them coming back with the code. Someone already removed, or whose account is
+    gone, is not found: there is nothing left to do about them.
+    """
+    if target_type == "match":
+        return Match.objects.select_related("need").filter(need__community=community)
+    found = TARGET_MODELS[target_type].objects.filter(community=community)
+    if target_type == "member":
+        return found.filter(Q(is_active=True) | Q(removed_at__isnull=True, user__is_active=True))
+    # The queue row names a page's author (conflict-of-interest line): fetch it with the page.
+    return found.select_related("created_by") if target_type == "page" else found
+
+
 def _resolve_target(community, target_type, target_id, *, reporter=None, lock=False):
-    """The flagged thing, scoped HARD to this community (IDOR guard).
+    """The one flagged thing, or a 404.
 
     `lock` holds an ask's or an offer's row until the transaction ends, so its owner can't delete it in
     the middle. The post comes first and the report after it, everywhere: deleting takes them in that order.
-
-    A neighbor who has left can still be reported, by someone who was matched with them: otherwise a
-    helper could get an asker's details, leave, and be out of reach. The queue (no `reporter`) finds
-    them too, so a coordinator can stop them coming back with the code. Someone already removed, or
-    whose account is gone, is not found: there is nothing left to do about them.
     """
-    target_id = _uuid_or_404(target_id)
-    if target_type == "match":
-        return get_object_or_404(Match.objects.select_related("need"), pk=target_id, need__community=community)
-    model = TARGET_MODELS[target_type]
-    if target_type == "member":
-        here_or_left = Q(is_active=True) | Q(removed_at__isnull=True, user__is_active=True)
-        person = get_object_or_404(model, here_or_left, pk=target_id, community=community)
-        if not person.is_active and reporter is not None and not _were_matched(reporter, person):
-            raise Http404("This neighbor is no longer here.")
-        return person
-    if target_type == "page":
-        # The queue row names the author (conflict-of-interest line) — fetch it with the page.
-        return get_object_or_404(model.objects.select_related("created_by"), pk=target_id, community=community)
-    posts = model.objects.select_for_update() if lock else model.objects
-    return get_object_or_404(posts, pk=target_id, community=community)
+    found = _targets(community, target_type)
+    if lock and target_type in ("need", "offer"):
+        found = found.select_for_update()
+    target = get_object_or_404(found, pk=_uuid_or_404(target_id))
+    if target_type == "member" and not target.is_active and reporter and not _were_matched(reporter, target):
+        raise Http404("This neighbor is no longer here.")
+    return target
 
 
 def _target_url(community, target_type, target):
@@ -162,13 +168,13 @@ class ModerationQueueView(LoginRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        rows = []
+        # One question for each kind of thing, however many reports there are.
+        reported = defaultdict(set)
         for flag in ctx["flags"]:
-            try:
-                target = _resolve_target(self._community, flag.target_type, flag.target_id)
-            except Http404:
-                target = None  # target gone (e.g. member already deactivated) — dismissable
-            rows.append({"flag": flag, "target": target})
+            reported[flag.target_type].add(flag.target_id)
+        found = {kind: _targets(self._community, kind).in_bulk(ids) for kind, ids in reported.items()}
+        # A target that is gone (a member already removed, say) is None: the report can still be closed.
+        rows = [{"flag": flag, "target": found[flag.target_type].get(flag.target_id)} for flag in ctx["flags"]]
         recent = (
             Flag.objects.readable_by(self._member)
             .exclude(status="open")
