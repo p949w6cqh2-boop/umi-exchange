@@ -13,7 +13,7 @@
     {% endif %}
     {% if week_stats %}
     <a href="{% url 'hub:community' community.slug %}"
-       class="inline-flex items-center gap-2 mt-3 text-sm text-parish-ink/70 hover:text-umi-primary transition-colors duration-300 focus-ring rounded-lg">
+       class="inline-flex flex-wrap items-center gap-x-2 mt-3 text-sm text-parish-ink/70 hover:text-umi-primary transition-colors duration-300 focus-ring rounded-lg">
       <span class="w-1.5 h-1.5 rounded-full bg-[var(--umi-primary)] animate-pulse" aria-hidden="true"></span>
       <span class="tabular">{{ week_stats.asks_answered }}</span> answered &middot;
       <span class="tabular">{{ week_stats.hands_raised }}</span> hands raised this week
@@ -34,8 +34,8 @@
 </div>
 {% endif %}
 
-{# Sticky surf bar: tabs + filters stay with you as the board scrolls. #}
-<div class="sticky top-[57px] z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-6 umi-header rounded-b-2xl">
+{# Surf bar: tabs + filters stay with you as the board scrolls, where the screen has room (input.css, umi-filterbar). #}
+<div class="umi-filterbar umi-header -mx-4 max-[319.98px]:-mx-3 sm:-mx-6 px-4 max-[319.98px]:px-3 sm:px-6 py-3 mb-6 rounded-b-2xl">
   <div class="flex flex-wrap items-center gap-2.5">
     <nav class="flex items-center gap-1.5 mr-1 max-w-full overflow-x-auto whitespace-nowrap" aria-label="Board lanes">
       <a href="{% url 'community-feed' community.slug %}"
@@ -50,7 +50,7 @@
     </nav>
     <select name="category" aria-label="Filter by category" hx-get="{% url 'community-feed' community.slug %}"
             hx-target="#feed-results" hx-swap="innerHTML" hx-include="[name='urgency'],[name='q']"
-            class="umi-input !w-auto !py-2 !px-3 text-[15px]">
+            class="umi-input !w-auto max-w-full !py-2 !px-3 text-[15px]">
       <option value="">All categories</option>
       {% for cat in categories %}
       <option value="{{ cat.id }}">{{ cat.icon }} {{ cat.name }}</option>
@@ -58,7 +58,7 @@
     </select>
     <select name="urgency" aria-label="Filter by urgency" hx-get="{% url 'community-feed' community.slug %}"
             hx-target="#feed-results" hx-swap="innerHTML" hx-include="[name='category'],[name='q']"
-            class="umi-input !w-auto !py-2 !px-3 text-[15px]">
+            class="umi-input !w-auto max-w-full !py-2 !px-3 text-[15px]">
       <option value="">Any urgency</option>
       <option value="low">Low</option><option value="medium">Medium</option>
       <option value="high">High</option><option value="critical">Critical</option>
@@ -66,7 +66,7 @@
     <input type="text" name="q" placeholder="Search the board&hellip;"
            hx-get="{% url 'community-feed' community.slug %}" hx-target="#feed-results"
            hx-trigger="keyup changed delay:300ms" hx-include="[name='category'],[name='urgency']"
-           class="umi-input !py-2 !px-3 text-[15px] flex-grow min-w-[10rem]">
+           class="umi-input !py-2 !px-3 text-[15px] flex-grow min-w-[min(10rem,100%)]">
   </div>
 </div>
 

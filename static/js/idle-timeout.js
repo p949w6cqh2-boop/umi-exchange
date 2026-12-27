@@ -24,6 +24,7 @@
   var lastPing = start;
   var lastAsk = start;
   var warning = null;
+  var before = null; // what had the keyboard before the warning took it
 
   function check(active) {
     var now = Date.now();
@@ -45,9 +46,12 @@
       .catch(function () {}); // offline: the next tick tries again
   }
 
-  function hideWarning() {
-    if (warning) warning.remove();
+  function hideWarning(giveBack) {
+    if (!warning) return;
+    warning.remove();
     warning = null;
+    // The keyboard goes back to the half-written ask. No scrolling: they may have moved the page since.
+    if (giveBack && before && before.focus) before.focus({ preventScroll: true });
   }
 
   function showWarning() {
@@ -57,6 +61,7 @@
       if (box.close) box.close();
       else box.removeAttribute("open");
     });
+    before = document.activeElement;
     warning = document.createElement("div");
     warning.setAttribute("role", "alertdialog");
     warning.setAttribute("aria-labelledby", "umi-idle-words");
@@ -73,19 +78,37 @@
     button.type = "button";
     button.className = "btn-primary";
     button.textContent = "I'm still here";
+    // A press on the warning is an answer once it is over. When the warning went as the finger came down,
+    // the rest of that tap went to whatever lay under it. Enter waits for its key to come up too: held a
+    // little long, it would go on to press the thing that gets the keyboard back.
+    warning.addEventListener("click", function () {
+      answered(true);
+    });
+    button.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") event.preventDefault();
+    });
+    button.addEventListener("keyup", function (event) {
+      if (event.key === "Enter") button.click();
+    });
     warning.appendChild(words);
     warning.appendChild(button);
     body.appendChild(warning);
     button.focus();
   }
 
-  function touch() {
+  function answered(giveBack) {
+    hideWarning(giveBack);
+    lastActivity = Date.now();
+    check(true);
+  }
+
+  function touch(event) {
     var now = Date.now();
     if (warning) {
-      // Any tap or key while the warning shows is the answer to it.
-      hideWarning();
-      lastActivity = now;
-      check(true);
+      // Any tap or key while the warning shows is the answer to it. A press on the warning itself is not
+      // over yet (showWarning). A letter goes where they were typing.
+      var typing = event.type === "keydown" && event.key !== "Enter" && event.key !== " ";
+      if (typing || !warning.contains(event.target)) answered(typing);
       return;
     }
     if (now - lastActivity >= 1000) lastActivity = now;
@@ -111,7 +134,7 @@
       check(false); // another tab may have been busy; at zero, the server signs out
       return;
     }
-    if (left > WARN_BEFORE) hideWarning();
+    if (left > WARN_BEFORE) hideWarning(true);
     else if (left > 0 && !warning) showWarning();
   }, 5000);
 })();

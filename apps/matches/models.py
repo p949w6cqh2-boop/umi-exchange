@@ -5,12 +5,18 @@ This is the most important model in the entire application.
 """
 
 import uuid
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from apps.common.state import TransitionConflict
+
+# How long the two can still see how to reach each other once a match is done (the founder's call, 2026-12-26, key
+# 682). Long enough to say thank you or bring back the dish. The pages say "two weeks" in words.
+CONTACT_STAYS = timedelta(weeks=2)
 
 
 class Match(models.Model):
@@ -78,6 +84,10 @@ class Match(models.Model):
     # Empty: used and taken back, so that sharing again doesn't send the other person a second notice.
     asker_shares = models.CharField(max_length=10, null=True, blank=True, choices=SHARED_HERE_CHOICES)
     helper_shares = models.CharField(max_length=10, null=True, blank=True, choices=SHARED_HERE_CHOICES)
+    # A month after both said yes, the two of them are asked whether it is done (still_on.py, key 699). When the
+    # notice for this time of asking went out, and when one of them last said "not yet". Nullable, as above.
+    asked_if_done_at = models.DateTimeField(null=True, blank=True)
+    not_yet_at = models.DateTimeField(null=True, blank=True)
     custom = models.JSONField(default=dict, blank=True)
 
     class Meta:
@@ -100,6 +110,12 @@ class Match(models.Model):
     def helper_said_yes(self):
         """A helper who proposed the match themselves said yes by proposing it."""
         return self.helper_yes_at is not None or self.proposed_by_id == self.helper_member.id
+
+    @property
+    def said_yes_on(self):
+        """The day both of them had said yes, in words. The year is there once it is another one."""
+        day = timezone.localtime(self.accepted_at)
+        return date_format(day, "F j" if day.year == timezone.localtime().year else "F j, Y")
 
     def record_yes(self, member):
         """Record `member`'s yes and return whether both people have now said it.
@@ -215,11 +231,29 @@ class Match(models.Model):
             return requester
         return None
 
-    @staticmethod
-    def _contact_dict(member, pref):
-        # Canonical §8.2 contact shape now lives on Member (shared with the
-        # coordinator oversight reveal on need/offer detail); thin alias here.
-        return member.contact_dict(pref)
+    @property
+    def contact_closes_at(self):
+        """The moment a finished match stops showing contact. None while it isn't finished, or has no date."""
+        if self.status != "fulfilled" or self.fulfilled_at is None:
+            return None
+        return self.fulfilled_at + CONTACT_STAYS
+
+    @property
+    def contact_open(self):
+        """Whether anybody can be shown contact on this match now (§8.2): once both have said yes, until two weeks
+        after it is done. Worked out each time a page opens. A job that closed it could fail and tell nobody."""
+        closes = self.contact_closes_at
+        return self.status == "accepted" or (closes is not None and timezone.now() < closes)
+
+    def _contact_dict(self, member, pref):
+        """The §8.2 shape (Member.contact_dict, shared with a coordinator's look at an ask or offer), without a
+        number or an address that came after this match was done. It is then like anyone's who shares none."""
+        info = member.contact_dict(pref)
+        if self.status == "fulfilled" and self.fulfilled_at is not None:
+            for way, since in (("phone", member.user.phone_changed_at), ("email", member.user.email_confirmed_at)):
+                if since is not None and since > self.fulfilled_at:
+                    info.pop(way, None)
+        return info
 
     def _vouched_here(self, member):
         """Vouched for in person in THIS match's community, or holding a role there that vouches.
@@ -316,7 +350,7 @@ class Match(models.Model):
         """
         Contact revelation logic (UMI Protocol Section 8.2).
         Returns contact info ONLY if:
-        1. Match status is 'accepted' or 'fulfilled'
+        1. The match is open for contact: accepted, or fulfilled less than two weeks ago (contact_open)
         2. Requesting member is a participant or a coordinator
         Returns None otherwise.
 
@@ -324,7 +358,7 @@ class Match(models.Model):
         sees BOTH parties, exposed under a ``parties`` list on the returned dict
         while keeping the flat shape for backward compatibility.
         """
-        if self.status not in ("accepted", "fulfilled"):
+        if not self.contact_open:
             return None
         if requesting_member is None:
             return None

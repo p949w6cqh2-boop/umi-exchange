@@ -68,7 +68,8 @@ def test_a_members_bar_still_says_my_tags():
     member = MemberFactory()
     tag, words = _link(_bar(member), "tags:my-tags", member.community.slug)
     assert "My tags" in words and "whitespace-nowrap" in tag
-    assert "hidden" not in tag
+    # Only a screen under 320 pixels leaves it out, and the home page has it there (test_very_large_text.py).
+    assert "hidden" not in tag.replace("max-[319.98px]:hidden", "")
 
 
 @pytest.mark.django_db

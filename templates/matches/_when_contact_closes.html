@@ -1,0 +1,5 @@
+{% comment %}Said before anybody marks it done (key 682). Only what the reader knows already decides whether it is here:
+   what they can see on this page, and what they share themselves.{% endcomment %}
+{% if not blocked_by_me %}{% if contact_info.email or contact_info.phone or promise.mine == "details" %}
+<p class="text-sm text-parish-ink/70 mt-2">Contact details close two weeks after it's marked done.</p>
+{% endif %}{% endif %}

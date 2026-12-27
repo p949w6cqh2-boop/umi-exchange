@@ -427,6 +427,19 @@ def test_match_detail_coordinator_sees_remote_party(authority_match, client, wor
     assert any(p.get("email") == "bob@peer.test" for p in parties)
 
 
+def test_match_detail_stops_showing_it_two_weeks_after_it_is_done(authority_match, client, world):
+    _store_remote_contact(authority_match)
+    authority_match.match.transition_to("fulfilled")
+    url = f"/c/{world.community.slug}/matches/{authority_match.match.id}/"
+    for who in (world.plain_u, world.admin_u):
+        client.force_login(who)
+        assert "bob@peer.test" in client.get(url).content.decode(), "control"
+    Match.objects.filter(pk=authority_match.match.pk).update(fulfilled_at=timezone.now() - timedelta(days=15))
+    for who in (world.plain_u, world.admin_u):
+        client.force_login(who)
+        assert "bob@peer.test" not in client.get(url).content.decode()
+
+
 def test_match_detail_before_exchange_shows_proxy(authority_match, client, world):
     authority_match.match.transition_to("accepted")  # no contact stored yet
     client.force_login(world.plain_u)

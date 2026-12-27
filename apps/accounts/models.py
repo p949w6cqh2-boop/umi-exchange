@@ -4,6 +4,7 @@ import uuid
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 
 class User(AbstractUser):
@@ -43,6 +44,9 @@ class User(AbstractUser):
     # person types back a code sent to the number; cleared by save() whenever the number
     # changes without one. A code to get back in goes only to a proven number.
     phone_confirmed_at = models.DateTimeField(null=True, blank=True)
+    # When the number above took the place of another, or came later than the account did. Empty for the one they
+    # joined with. A match that was done before that day doesn't show it (Match._contact_dict, key 682).
+    phone_changed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     REQUIRED_FIELDS = []
     USERNAME_FIELD = "username"
@@ -107,11 +111,12 @@ class User(AbstractUser):
         # also normalizes None to "") must not store "" either.
         self.email = self.email or None
         self._clear_confirmation_if_address_changed(kwargs)
-        self._clear_phone_confirmation_if_number_changed(kwargs)
+        self._note_a_changed_number(kwargs)
         super().save(*args, **kwargs)
 
-    def _clear_phone_confirmation_if_number_changed(self, save_kwargs):
-        """The phone twin of the rule below: a proof belongs to the number it proved."""
+    def _note_a_changed_number(self, save_kwargs):
+        """The phone twin of the rule below: a proof belongs to the number it proved. And the day the new
+        number came is kept, for as long as there is a number."""
         update_fields = save_kwargs.get("update_fields")
         if update_fields is not None and "phone" not in update_fields:
             return
@@ -120,13 +125,15 @@ class User(AbstractUser):
         prev = type(self).objects.filter(pk=self.pk).values("phone", "phone_confirmed_at").first()
         if prev is None or (prev["phone"] or "") == (self.phone or ""):
             return
-        if self.phone_confirmed_at != prev["phone_confirmed_at"]:
-            return  # the caller is writing a fresh proof for the new number
-        self.phone_confirmed_at = None
-        if update_fields is not None and "phone_confirmed_at" not in update_fields:
+        self.phone_changed_at = timezone.now() if self.phone else None
+        written = ["phone_changed_at"]
+        if self.phone_confirmed_at == prev["phone_confirmed_at"]:  # or the caller writes a fresh proof for this one
+            self.phone_confirmed_at = None
+            written.append("phone_confirmed_at")
+        if update_fields is not None:
             # As the email twin does: otherwise save(update_fields=["phone"]) kept the old number's
             # proof on the new one (2026-10 bug hunt, L42).
-            save_kwargs["update_fields"] = [*update_fields, "phone_confirmed_at"]
+            save_kwargs["update_fields"] = [*update_fields, *(name for name in written if name not in update_fields)]
 
     def _clear_confirmation_if_address_changed(self, save_kwargs):
         """A proof belongs to the address it proved. Changing the address WITHOUT a

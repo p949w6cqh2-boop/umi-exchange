@@ -38,6 +38,7 @@ from .endings import ENDED_BY_A_COORDINATOR, WONT_GO_AHEAD, tell_it_ended
 from .models import Match, OfferAsk
 from .refusals import refused
 from .sharing import STOP, WAYS, already_shares, can_share, share, sharing_for, stop_sharing
+from .still_on import is_it_done, not_yet
 from .waiting import ASKER, TOLD_COLUMN, matches_to_carry, still_answerable
 
 
@@ -329,7 +330,7 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
         # What the accept box may promise, from the rule that will do the revealing. Afterwards it says whose
         # turn it is to reach out, by what the reader shares themselves: never by what the other person could
         # share and hasn't, and never by a block (key 641).
-        if match.status in ("proposed", "accepted", "fulfilled") and ctx["is_participant"]:
+        if ctx["is_participant"] and (match.status == "proposed" or match.contact_open):
             ctx["promise"] = match.what_a_yes_shares(member)
         # Nobody besides the two of them coordinates here, so the page doesn't point them to a coordinator.
         ctx["nobody_to_carry"] = ctx["is_participant"] and not match.coordinators_besides_the_two().exists()
@@ -340,6 +341,8 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
             and match.need.status == "open"
             and not match.need.moderation_hidden
         )
+        # A month after both said yes, the two of them are asked whether it is done (key 699).
+        ctx["is_it_done"] = bool(ctx["is_participant"]) and is_it_done(Match.objects.filter(pk=match.pk)).exists()
         # A post this person can't open any more is named, never linked: the link ended on "not found".
         ctx["need_opens"] = match.need.readable_by(member)
         ctx["offer_opens"] = match.offer is not None and match.offer.readable_by(member)
@@ -347,6 +350,13 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
         # Contact revelation (Protocol Section 8.2)
         ctx["contact_info"] = match.get_contact_info_for(member)
         ctx["show_contact"] = ctx["contact_info"] is not None
+        # It was here for them, and two weeks after the match was done it closed (key 682). The same words
+        # whatever either of them shared.
+        ctx["contact_closed"] = (
+            match.status == "fulfilled"
+            and not match.contact_open
+            and bool(ctx["is_participant"] or ctx["is_coordinator"])
+        )
         # Only ever for the one who made the block. The other person is not told, so their page keeps the
         # words any two neighbors who share no phone or email would read.
         ctx["blocked_by_me"] = bool(
@@ -377,7 +387,7 @@ class MatchDetailView(LoginRequiredMixin, DetailView):
 
         # Federation (Stage C2): on a federated match the proxy member carries
         # no channels — the counterpart's exchanged §8.2 dict lives on the
-        # sidecar. Same audience, same accepted/fulfilled gate as above.
+        # sidecar. Same audience, and the same two weeks, as above.
         if ctx["show_contact"] and (ctx["is_requester"] or ctx["is_coordinator"]):
             from apps.federation.matching import remote_contact_for
 
@@ -755,6 +765,29 @@ class MatchToldView(LoginRequiredMixin, View):
                 if first:
                     emit("match.told", match, user=request.user, request=request, details={"who": who})
         return redirect(f"{reverse('community-dashboard', args=[slug])}#waiting")
+
+
+class MatchNotYetView(LoginRequiredMixin, View):
+    """POST: one of the two says a match they agreed on a month ago isn't done yet (still_on.py, key 699)."""
+
+    def post(self, request, slug, pk):
+        community = get_object_or_404(Community, slug=slug, is_active=True)
+        member = get_object_or_404(Member, user=request.user, community=community, is_active=True)
+        match = get_object_or_404(
+            Match.objects.select_related("need__requester", "offer__offerer", "proposed_by"),
+            pk=pk,
+            need__community=community,
+        )
+        if match.counterpart_member_for(member) is None:
+            return _reject(request, slug, pk, "Only the two people in a match can answer for it.", 403, back=None)
+        if match.status != "accepted":
+            closed = "This match has already closed, so nothing was changed."
+            return _reject(request, slug, pk, closed, 409, back="match-detail")
+        with transaction.atomic():
+            if not_yet(match):
+                emit("match.not_yet", match, user=member.user, request=request)
+        messages.info(request, "Okay. We'll ask again in a month.")
+        return redirect("match-detail", slug=slug, pk=pk)
 
 
 class MatchShareView(LoginRequiredMixin, View):

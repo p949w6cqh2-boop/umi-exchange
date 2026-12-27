@@ -34,14 +34,23 @@
       <p class="text-sm text-parish-ink/70 mt-1">{% if promise.mine == "details" %}You shared yours, so {{ other_party.display_name }} may reach out to you. {% endif %}If you hear nothing in a few days, you can cancel this match below, and the ask goes back on the board.</p>
       {% endif %}
     {% endif %}
+    {% if match.status == "fulfilled" %}
+    {# Also for someone who sees only a name and shares their own: it is theirs that is showing. #}
+    {% if contact_info.parties or contact_info.email or contact_info.phone or promise.mine == "details" %}
+    <p class="text-sm text-parish-ink/80 mt-3">This match is done, so contact details close here on {{ match.contact_closes_at|date:"F j" }}.{% if contact_info.email or contact_info.phone %}{% if is_participant %} If you'd both like to stay in touch, ask each other before then.{% endif %}{% endif %}</p>
+    {% endif %}
     {# Only beside something to reach out with. With a name alone, a coordinator is the way. #}
-    {% if contact_info.parties or contact_info.email or contact_info.phone %}
+    {% elif contact_info.parties or contact_info.email or contact_info.phone %}
     <p class="text-xs text-emerald-800 mt-3">Reach out kindly and arrange the rest together.</p>
     {% endif %}
     {# Gate item 5: the board states its own limits at the moment of connection. #}
     <p class="text-xs text-parish-ink/70 mt-2">This board brokers introductions. It does not vet
       people, run background checks, supervise meetings, or guarantee anyone's safety.
       <a href="{% url 'terms' %}" class="underline decoration-1 underline-offset-2 hover:text-parish-ink">What this is</a>.</p>
+  </div>
+{% elif contact_closed %}
+  <div class="bg-parish-soft border border-parish-border rounded-lg p-4 mt-4">
+    <p class="text-sm text-parish-ink/80">Contact details for this match have closed. That happens two weeks after it's done.</p>
   </div>
 {% elif not match or match.status == "proposed" %}
   {# Only while the answer is still to come. A match that was cancelled said it too, and so did an ask, #}
