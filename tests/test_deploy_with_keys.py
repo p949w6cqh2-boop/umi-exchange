@@ -555,6 +555,7 @@ def test_deploy_plan_says_it_copies_the_ciphertext_never_the_plaintext(age_home)
     assert r.returncode == 0, r.stderr
     banner = r.stdout.splitlines()[0]
     assert "/var/backups/umi/keys.env.age" in banner
+    assert "/var/backups/umi/age-recipients.txt" in banner
     assert "ciphertext" in banner.lower()
     assert "k1-abc" not in r.stdout
 
@@ -568,7 +569,7 @@ def test_copy_ciphertext_refuses_a_file_that_is_not_age_ciphertext(age_home):
     assert "not age ciphertext" in (r.stderr + r.stdout)
 
 
-def test_copy_ciphertext_lands_the_file_with_owner_only_permissions(age_home, tmp_path):
+def _copy_ciphertext(age_home, tmp_path, **env):
     """Run the real copy through a fake ssh that executes the remote command locally."""
     out = age_home["dir"] / "keys.env.age"
     run(
@@ -576,7 +577,7 @@ def test_copy_ciphertext_lands_the_file_with_owner_only_permissions(age_home, tm
         env={"UMI_AGE_RECIPIENTS": str(age_home["recipients"]), "UMI_KEYS_AGE": str(out)},
     )
     bindir = _fake_ssh(tmp_path, RUN_IT_HERE)
-    target = tmp_path / "droplet" / "backups" / "keys.env.age"
+    backups = tmp_path / "droplet" / "backups"
     r = subprocess.run(
         ["bash", str(SCRIPT), "copy-ciphertext"],
         capture_output=True,
@@ -585,14 +586,61 @@ def test_copy_ciphertext_lands_the_file_with_owner_only_permissions(age_home, tm
         env={
             "PATH": f"{bindir}:/usr/bin:/bin:/usr/local/bin:" + str(Path.home() / ".local/bin"),
             "UMI_KEYS_AGE": str(out),
+            "UMI_AGE_IDENTITY": str(age_home["identity"]),
+            "UMI_AGE_RECIPIENTS": str(age_home["recipients"]),
             "UMI_DROPLET": "root@198.51.100.7",
-            "UMI_REMOTE_KEYS_COPY": str(target),
+            "UMI_REMOTE_KEYS_COPY": str(backups / "keys.env.age"),
+            **env,
         },
     )
+    return r, backups, out
+
+
+def test_copy_ciphertext_lands_the_file_with_owner_only_permissions(age_home, tmp_path):
+    r, backups, out = _copy_ciphertext(age_home, tmp_path)
+    target = backups / "keys.env.age"
     assert r.returncode == 0, r.stderr
     assert target.read_bytes() == out.read_bytes()
     assert (target.stat().st_mode & 0o777) == 0o600
     assert not target.with_name("keys.env.age.tmp").exists()
+
+
+# ── The nightly copy is locked to the key in the steward's hand, 2026-12-27 ───
+#
+# backup.sh locks every copy to the public half it finds beside the others. That half comes from here,
+# on every deploy, so a new identity is what the next night locks to without anyone remembering. The
+# worst that could happen quietly is a year of copies locked to a key nobody has.
+
+
+def test_every_deploy_brings_the_public_half_the_nightly_copy_is_locked_to(age_home, tmp_path):
+    r, backups, _ = _copy_ciphertext(age_home, tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert (backups / "age-recipients.txt").read_text() == age_home["recipients"].read_text()
+    assert sorted(p.name for p in backups.iterdir()) == ["age-recipients.txt", "keys.env.age"]
+
+
+def test_a_second_key_beside_the_first_goes_along(age_home, tmp_path):
+    both = tmp_path / "both.txt"
+    first, second = age_home["recipients"].read_text(), _other_recipient(age_home).read_text()
+    both.write_text("# the steward\n" + first + "# the parish\n" + second)
+    r, backups, _ = _copy_ciphertext(age_home, tmp_path, UMI_AGE_RECIPIENTS=str(both))
+    assert r.returncode == 0, r.stderr
+    assert (backups / "age-recipients.txt").read_text() == both.read_text()
+
+
+@pytest.mark.parametrize("wrong", ["the-private-half", "somebody-elses-key", "nothing"])
+def test_a_public_half_that_would_lock_the_steward_out_never_leaves_the_laptop(age_home, tmp_path, wrong):
+    recipients = tmp_path / "wrong.txt"
+    if wrong == "the-private-half":
+        recipients.write_text(age_home["recipients"].read_text() + age_home["identity"].read_text())
+    elif wrong == "somebody-elses-key":
+        recipients = _other_recipient(age_home)
+    r, backups, _ = _copy_ciphertext(age_home, tmp_path, UMI_AGE_RECIPIENTS=str(recipients))
+    assert r.returncode != 0
+    assert not (backups / "age-recipients.txt").exists()
+    assert "AGE-SECRET-KEY-1" not in r.stdout + r.stderr
+    says = {"the-private-half": "PRIVATE", "somebody-elses-key": "can't open", "nothing": "age-keygen -y"}
+    assert says[wrong] in r.stderr
 
 
 # ── check over ssh must prove something or fail (2026-10-13) ─────────────────

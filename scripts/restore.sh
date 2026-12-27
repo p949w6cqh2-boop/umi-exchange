@@ -1,21 +1,40 @@
 #!/bin/bash
 # UMI Exchange — Database Restore Script
 # Usage: bash scripts/restore.sh /var/backups/umi/umi-20260325-030000.sql.gz
+#
+# The copies made since 2026-12-27 are locked (.sql.gz.age), and the key that opens them is never on the
+# server. Given one of those, this script stops nothing and restores nothing: it says how to do it from
+# the computer that holds the key.
 set -euo pipefail
 
 BACKUP_FILE="${1:-}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/umi}"
 DB_CONTAINER="${DB_CONTAINER:-docker-db-1}"
 
 if [ -z "$BACKUP_FILE" ]; then
-    echo "Usage: $0 <backup-file.sql.gz>"
+    echo "Usage: $0 <backup-file>"
     echo ""
     echo "Available backups:"
-    ls -lh /var/backups/umi/umi-*.sql.gz 2>/dev/null || echo "  No backups found in /var/backups/umi/"
+    shopt -s nullglob
+    FOUND=("$BACKUP_DIR"/umi-*.sql.gz "$BACKUP_DIR"/umi-*.sql.gz.age)
+    if [ "${#FOUND[@]}" -gt 0 ]; then ls -lh "${FOUND[@]}"; else echo "  No backups found in $BACKUP_DIR/"; fi
     exit 1
 fi
 
 if [ ! -f "$BACKUP_FILE" ]; then
     echo "ERROR: File not found: $BACKUP_FILE"
+    exit 1
+fi
+
+if [[ "$BACKUP_FILE" == *.age ]]; then
+    cat <<EOF
+This copy is locked, and the key that opens it is not on this server, on purpose. Nothing was changed.
+It goes back in from the computer that holds the key. Read "Rollback" in docs/deploy-runbook.md first:
+the site has to be stopped and the database emptied before a copy goes in. Then, on that computer:
+
+  scp root@<this server>:$(realpath "$BACKUP_FILE") .
+  age -d -i ~/.config/umi/age-identity.txt $(basename "$BACKUP_FILE") | gunzip | ssh root@<this server> "docker exec -i $DB_CONTAINER psql -U umi -d umi_exchange -v ON_ERROR_STOP=1 -q"
+EOF
     exit 1
 fi
 

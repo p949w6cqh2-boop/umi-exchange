@@ -35,12 +35,21 @@
 #   therefore never echoed to the log, https is required, and it belongs in .env
 #   with the B2 keys, not in the crontab line.
 #
+# THE LOCK — every copy is locked with age before it is written anywhere. The dump
+#   goes from the database through gzip into age as one stream, so only the locked
+#   file ever touches a disk, here or off-site. This machine holds the PUBLIC half
+#   of the key (AGE_RECIPIENTS below), which locks and cannot open. The other half
+#   lives with the steward and in the sealed envelope, never here
+#   (docs/key-custody-design.md, Tenth entry; setting it up: vps-runbook.md §9).
+#   No age, or no public half to lock to: no copy at all, an ERROR line and no
+#   heartbeat. There is deliberately no setting that asks for an open copy.
+#
 # SECURITY — keys are NEVER in the dump. pg_dump captures the DATABASE only;
-#   ENCRYPTION_KEYS / SECRET_KEY live in the app's env, so a backup holds only
-#   KEK-wrapped DEKs + ciphertext — opaque without the env key (this IS crypto-
-#   shred). So: store backups on infrastructure that does NOT also hold the keys.
-#   A backup + the keys together = full PII. (A defensive guard below refuses to
-#   keep a dump that somehow contains a key value.)
+#   ENCRYPTION_KEYS / SECRET_KEY live in the app's env, so inside the lock the
+#   designated sensitive fields are locked a second time: KEK-wrapped DEKs +
+#   ciphertext, opaque without the env key (this IS crypto-shred). A copy opened
+#   AND the keys together = full PII, so keep the two apart. (A defensive guard
+#   below refuses to keep a dump that somehow contains a key value.)
 #
 # RETENTION & §5.8 ERASURE — crypto-shred deletes a record's DEK in the LIVE db.
 #   A backup taken BEFORE the shred still contains that wrapped DEK + ciphertext,
@@ -49,6 +58,7 @@
 #   has aged out: locally after RETENTION_DAYS (below), and remotely via a B2
 #   lifecycle rule on the bucket prefix (set the B2 rule's age == RETENTION_DAYS).
 set -euo pipefail
+umask 077  # whatever this script writes is for its own user only
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 # Cron gives this script an almost-empty environment, so the B2 settings in .env
@@ -79,7 +89,8 @@ BACKUP_DIR="${BACKUP_DIR:-/var/backups/umi}"
 DB_CONTAINER="${DB_CONTAINER:-docker-db-1}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
-FILENAME="umi-${TIMESTAMP}.sql.gz"
+FILENAME="umi-${TIMESTAMP}.sql.gz.age"
+AGE_RECIPIENTS="${AGE_RECIPIENTS:-$BACKUP_DIR/age-recipients.txt}"
 
 # ── Preflight: the B2 credential trio must be all-set or all-empty ─────────────
 #   all empty → remote upload not configured (a fresh install); noticed below.
@@ -123,34 +134,81 @@ else
     echo "NOTICE: BACKUP_HEARTBEAT_URL not set — a failed or skipped backup will alert NOBODY. Set it in .env."
 fi
 
+# Lock preflight. Whether tonight's copy CAN be locked is settled before the database is read.
+if ! command -v age &> /dev/null; then
+    echo "ERROR: age is not installed, so the copy cannot be locked, and an open one is never made (Ubuntu and Debian: sudo apt-get install -y age)."
+    exit 1
+fi
+if [ ! -s "$AGE_RECIPIENTS" ]; then
+    echo "ERROR: no public key at $AGE_RECIPIENTS, so there is nothing to lock the copy to, and an open one is never made. Put the PUBLIC half of the key there, one line starting age1 (docs/deploy/vps-runbook.md §9)."
+    exit 1
+fi
+if grep -q 'AGE-SECRET-KEY-' "$AGE_RECIPIENTS"; then
+    echo "ERROR: $AGE_RECIPIENTS holds the PRIVATE half of a key. That half opens every copy and must never be on this machine. Take it off, make a new key on your own computer, and put only its public half here (docs/deploy/vps-runbook.md §9)."
+    exit 1
+fi
+if ! age -R "$AGE_RECIPIENTS" < /dev/null > /dev/null; then
+    echo "ERROR: age cannot lock to $AGE_RECIPIENTS; its own words are just above. No copy was made."
+    exit 1
+fi
+
 mkdir -p "$BACKUP_DIR"
 
 echo "[$(date)] Starting backup..."
 
 # Dump database (works both inside and outside Docker)
 if command -v docker &> /dev/null && docker ps -q --filter "name=$DB_CONTAINER" | grep -q .; then
-    docker exec "$DB_CONTAINER" pg_dump -U umi umi_exchange | gzip > "$BACKUP_DIR/$FILENAME"
+    DUMP=(docker exec "$DB_CONTAINER" pg_dump -U umi umi_exchange)
 elif command -v pg_dump &> /dev/null; then
-    pg_dump "${DATABASE_URL:-umi_exchange}" | gzip > "$BACKUP_DIR/$FILENAME"
+    DUMP=(pg_dump "${DATABASE_URL:-umi_exchange}")
 else
     echo "ERROR: Neither docker nor pg_dump available."
     exit 1
 fi
 
-SIZE=$(du -h "$BACKUP_DIR/$FILENAME" | cut -f1)
-echo "[$(date)] Local backup: $BACKUP_DIR/$FILENAME ($SIZE)"
+# Once the copy is locked, this machine cannot look inside it any more. So the two questions about what
+# is in it are asked while the dump goes past, and the dump comes out as it went in:
+#   3: does it hold a key value? The keys are env, never db; a copy that carried one would defeat
+#      crypto-shred. awk reads them from its environment, never from argv, where `ps` would show them.
+#   4: does it stop before pg_dump's own last words? Then it is not whole, whatever the exit code said.
+look_through() {
+    LC_ALL=C awk '
+        BEGIN { keys = split("ENCRYPTION_KEY ENCRYPTION_KEYS SECRET_KEY", key, " ") }
+        {
+            print
+            for (i = 1; i <= keys; i++)
+                if (ENVIRON[key[i]] != "" && index($0, ENVIRON[key[i]])) found = key[i]
+            if ($0 == "-- PostgreSQL database dump complete") last_words = NR
+        }
+        END {
+            if (found) { print "ERROR: the value of " found " is inside the dump." > "/dev/stderr"; exit 3 }
+            if (!last_words || NR - last_words > 10) exit 4
+        }'
+}
 
-# Defensive: the dump must never contain the crypto keys (they're env, not db).
-# If this host happens to expose them, fail loudly rather than ship a key-bearing
-# backup that would defeat crypto-shred.
-for _k in ENCRYPTION_KEY ENCRYPTION_KEYS SECRET_KEY; do
-    _v="${!_k:-}"
-    if [ -n "$_v" ] && zgrep -qaF -- "$_v" "$BACKUP_DIR/$FILENAME"; then
-        echo "ERROR: $_k value found inside the dump — refusing to keep a key-bearing backup."
-        rm -f "$BACKUP_DIR/$FILENAME"
-        exit 1
-    fi
-done
+PART="$BACKUP_DIR/$FILENAME.part"
+trap 'rm -f "$PART"' EXIT
+set +e
+"${DUMP[@]}" | look_through | gzip | age -R "$AGE_RECIPIENTS" > "$PART"
+WENT=("${PIPESTATUS[@]}")
+set -e
+
+# Read from the far end: a step that breaks takes the ones before it down with it.
+WRONG=""
+if [ "${WENT[3]}" -ne 0 ] || [ "${WENT[2]}" -ne 0 ]; then WRONG="it could not be locked or written (is the disk full?)"
+elif [ "${WENT[1]}" -eq 3 ]; then WRONG="refusing to keep a key-bearing backup"
+elif [ "${WENT[0]}" -ne 0 ]; then WRONG="the database dump failed (exit ${WENT[0]})"
+elif [ "${WENT[1]}" -ne 0 ]; then WRONG="the dump is not whole: it stops before its own last line"
+elif [ "$(LC_ALL=C head -c 21 "$PART" | tr -d '\0')" != "age-encryption.org/v1" ]; then WRONG="what came out is not locked"
+fi
+if [ -n "$WRONG" ]; then
+    echo "ERROR: no copy was kept tonight: $WRONG."
+    exit 1
+fi
+mv "$PART" "$BACKUP_DIR/$FILENAME"
+
+SIZE=$(du -h "$BACKUP_DIR/$FILENAME" | cut -f1)
+echo "[$(date)] Local backup, locked: $BACKUP_DIR/$FILENAME ($SIZE)"
 
 # The key file travels with the dump (docs/key-custody-design.md, Fifth entry). A dump's
 # sensitive columns are wrapped under the keys that were current when it was taken, so
@@ -232,8 +290,9 @@ else
     echo "NOTICE: remote (B2) upload NOT configured — this backup exists on this machine ONLY. Set BACKUP_BUCKET/BACKUP_ACCESS_KEY/BACKUP_SECRET_KEY in .env for off-site copies."
 fi
 
-# Rotate old backups
-DELETED=$(find "$BACKUP_DIR" \( -name "umi-*.sql.gz" -o -name "umi-*.keys.env.age" \) -mtime +"$RETENTION_DAYS" -delete -print | wc -l)
+# Rotate old backups. Copies made before the lock (2026-12-27) end in .sql.gz and go the same way, and
+# so does what a killed run may have left half made.
+DELETED=$(find "$BACKUP_DIR" \( -name "umi-*.sql.gz" -o -name "umi-*.sql.gz.age" -o -name "umi-*.keys.env.age" -o -name "umi-*.part" \) -mtime +"$RETENTION_DAYS" -delete -print | wc -l)
 echo "[$(date)] Cleaned $DELETED backups older than $RETENTION_DAYS days."
 echo "[$(date)] Backup complete."
 
