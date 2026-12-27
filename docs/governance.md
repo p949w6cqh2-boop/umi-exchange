@@ -60,8 +60,7 @@ exists for cannot honestly tick.
   and affected neighbors are told. Neither the steward alone nor the pastor alone hands
   over data.
 - **Freeze.** A coordinator or the steward can freeze an account that is scamming or
-  harming someone (incident-response covers the in-person-harm path). Freezes are audited
-  and reviewed by the pastor at the next board meeting.
+  harming someone (incident-response covers the in-person-harm path). Freezes are audited.
 - **Complain past the steward.** A parishioner who has a problem WITH the steward or the
   software goes to the parish office first — the named trustee (e.g. the Sister) is the
   first receiver, a path that does not route through the person being complained about
