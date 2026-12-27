@@ -172,16 +172,21 @@ ARMORED = "-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCg==\
 
 
 def _full_run(tmp_path, keys_content=None, prepare=None):
-    """The whole script, end to end, against a fake docker (one dump) and a fake aws
-    (records every call). Nothing leaves tmp."""
+    """The whole script, end to end, against a fake docker (one dump), a fake age (marks what it is
+    given; the lock itself: test_the_nightly_copy_is_locked.py) and a fake aws (records every call).
+    Nothing leaves tmp."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    (bindir / "docker").write_text('#!/bin/sh\ncase "$1" in ps) echo abc123;; exec) echo "-- dump";; esac\nexit 0\n')
+    (bindir / "docker").write_text(
+        '#!/bin/sh\ncase "$1" in ps) echo abc123;; exec) echo "-- PostgreSQL database dump complete";; esac\nexit 0\n'
+    )
+    (bindir / "age").write_text("#!/bin/sh\necho age-encryption.org/v1\nbase64\n")
     (bindir / "aws").write_text('#!/bin/sh\necho "$*" >> "$AWS_LOG"\nexit 0\n')
-    for name in ("docker", "aws"):
+    for name in ("docker", "age", "aws"):
         (bindir / name).chmod(0o755)
     backups = tmp_path / "backups"
     backups.mkdir()
+    (backups / "age-recipients.txt").write_text("age1public\n")
     if keys_content is not None:
         (backups / "keys.env.age").write_text(keys_content)
     if prepare:

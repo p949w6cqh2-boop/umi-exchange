@@ -80,7 +80,7 @@ git rev-parse --short HEAD   # CHECK IT. Must equal the sha you are deploying.
 #   everything downstream then rebuilds and reports healthy from the OLD tree.
 
 # 3. Back up the DB FIRST — this is your rollback point
-bash scripts/backup.sh          # -> /var/backups/umi/umi-<timestamp>.sql.gz
+bash scripts/backup.sh          # -> /var/backups/umi/umi-<timestamp>.sql.gz.age (locked)
 #    expect "Remote upload verified" and the key ciphertext beside the dump
 
 # 3b. Keep the version that is running now, under a name. scripts/go-back.sh goes to the newest of
@@ -209,8 +209,9 @@ is one of these. While the previous code runs, do not press "Reinstate" for some
 community before they were removed: it would put them back in, which the newer code does not do.
 
 In every other case, put the database back to the step 3 dump and run the previous commit.
-Anything written since that dump is lost, so decide that first. The restore runs in the `db`
-container, which needs no app keys; the app comes back up from the laptop, as in step 5.
+Anything written since that dump is lost, so decide that first. The dump is locked
+(`docs/deploy/vps-runbook.md` §9) and the droplet cannot open it, so it goes in from the laptop, and
+the app comes back up from there too, as in step 5.
 
 The dump has no `--clean` and no `--create` (`docs/deploy/vps-runbook.md` §9.3), so it goes into an
 **emptied** database. Rehearsed on Postgres 16 on 2026-10-13 against the pre-deploy schema: the
@@ -218,7 +219,21 @@ restore line this section carried until then stopped at `role "root" does not ex
 has no `$POSTGRES_USER`); with the user fixed, poured over the live tables, it threw 349 "already
 exists" errors, **exited 0 and rolled back nothing**. The lines below exited 0 with no errors, the
 row counts matched the dump, the audit table's grants survived, and the previous commit's
-`migrate --check` passed.
+`migrate --check` passed. The lines for a locked copy were run on 2026-12-27 in two halves: opening
+one on the laptop, into a Postgres 16 there, and the `ssh` half with a plain `select`.
+
+**First, on the laptop: does the copy open?** Nothing on the droplet is touched until it does.
+
+```bash
+scp root@157.230.185.124:/var/backups/umi/umi-<timestamp>.sql.gz.age ~/
+# the last lines must say "PostgreSQL database dump complete"
+age -d -i ~/.config/umi/age-identity.txt ~/umi-<timestamp>.sql.gz.age | gunzip | tail -n 8
+```
+
+(A dump from before 2026-12-27 ends in `.sql.gz` and is not locked. For one of those, `gunzip -c` takes
+the place of `age -d -i … | gunzip` here and below.)
+
+Then empty the database and build the previous version. Connect:
 
 ```bash
 ssh root@157.230.185.124         # on the laptop, as its own paste
@@ -235,24 +250,23 @@ docker compose --env-file .env -f docker/docker-compose.prod.yml stop app worker
 docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T db \
   psql -U umi -d postgres -v ON_ERROR_STOP=1 \
   -c 'DROP DATABASE umi_exchange WITH (FORCE)' -c 'CREATE DATABASE umi_exchange OWNER umi'
-# restore. ON_ERROR_STOP=1 is not optional: without it a failed restore still exits 0
-gunzip -c /var/backups/umi/umi-<timestamp>.sql.gz | \
-  docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T db \
-  psql -U umi -d umi_exchange -v ON_ERROR_STOP=1
-# zeroes mean the restore did not land: stop and read the psql output
-docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T db \
-  psql -U umi -d umi_exchange -c "select (select count(*) from communities_community) communities,
-  (select count(*) from accounts_user) users;"
 # build the previous commit, then leave for the laptop
 git checkout <previous-sha> && docker build --build-arg GIT_SHA="$(git rev-parse HEAD)" -t umi-exchange:local -f docker/Dockerfile .
 exit
 ```
 
-Then on the laptop. The rig brings the app and the worker back with their keys; its migrate is a
-no-op, because the dump's schema is the previous commit's. A previous commit from before the worker
-(2026-10-18) has no worker service: the rig says so and deploys the app alone.
+Then on the laptop: the copy goes in, and the site comes back. The rig brings the app and the worker
+back with their keys; its migrate is a no-op, because the dump's schema is the previous commit's. A
+previous commit from before the worker (2026-10-18) has no worker service: the rig says so and deploys
+the app alone.
 
 ```bash
+# restore. ON_ERROR_STOP=1 is not optional: without it a failed restore still exits 0
+age -d -i ~/.config/umi/age-identity.txt ~/umi-<timestamp>.sql.gz.age | gunzip | \
+  ssh root@157.230.185.124 'docker exec -i docker-db-1 psql -U umi -d umi_exchange -v ON_ERROR_STOP=1 -q'
+# zeroes mean the restore did not land: stop and read what psql said
+ssh root@157.230.185.124 'docker exec docker-db-1 psql -U umi -d umi_exchange -c \
+  "select (select count(*) from communities_community) communities, (select count(*) from accounts_user) users"'
 cd ~/umi-exchange
 UMI_DROPLET=root@157.230.185.124 scripts/deploy-with-keys.sh deploy
 ```

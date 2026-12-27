@@ -12,7 +12,7 @@
 #   PROD_DB_HOST=<prod host>              (optional blocklist; abort if it matches)
 #
 # WHICH BACKUP (first match wins):
-#   DR_BACKUP_FILE=/path/to/umi-….sql.gz   an explicit file — what you use after a
+#   DR_BACKUP_FILE=/path/to/umi-….sql.gz.age   an explicit file — what you use after a
 #                                          real incident, when "latest" is the one
 #                                          you do NOT want
 #   DR_BUCKET + DR_ACCESS_KEY + DR_SECRET_KEY (+ DR_ENDPOINT)   newest in B2; the
@@ -22,10 +22,18 @@
 #                                          but a rehearsed local backup beats an
 #                                          unrehearsed one
 #
+# LOCKED COPIES (.sql.gz.age, every copy made since 2026-12-27) open only where the key is, which is
+# the steward's computer and never the server. So rehearse there. The key is read from
+# UMI_AGE_IDENTITY (default ~/.config/umi/age-identity.txt, the same one the release rig uses), and
+# what was opened goes straight into the scratch database without touching the disk. It goes in as data:
+# psql is told to obey nothing in it (needs a psql from August 2025 or later, as the dumps themselves do).
+# Keep the scratch database in a container of its own, with none of your folders in it.
+#
 # OPTIONAL:
 #   DR_EXPECT_SLUG=st-brigids   assert a known community survived the restore
 #
-# DOCKER MODE (this is what the droplet needs):
+# DOCKER MODE (for a machine whose database runs in a container; on the droplet, only for copies made
+# before the lock):
 #   The default path is HOST mode: host psql, host python3, a reachable db port. The droplet has
 #   none of those — the stack is dockerized and the db container publishes no ports — so the
 #   2026-07-29 rehearsal had to run this script's documented steps through the containers by hand.
@@ -53,9 +61,9 @@
 #   DR_DATABASE_URL="postgres://umi:$(grep '^DB_PASSWORD=' .env | cut -d= -f2-)@localhost:5432/umi_scratch" \
 #   DR_EXPECT_SLUG=st-brigids bash scripts/dr_sim.sh
 #
-# Usage (local, no B2 needed):
+# Usage (on the computer that holds the key, with a copy fetched from the server):
 #   DR_CONFIRM=yes-restore-into-scratch DR_DATABASE_URL=postgres://umi:pw@localhost:5433/umi_scratch \
-#   DR_EXPECT_SLUG=st-brigids bash scripts/dr_sim.sh
+#   DR_BACKUP_FILE=umi-20261228-030001.sql.gz.age bash scripts/dr_sim.sh
 #
 # Usage (from B2 — the real rehearsal):
 #   DR_CONFIRM=yes-restore-into-scratch DR_DATABASE_URL=postgres://umi:pw@localhost:5433/umi_scratch \
@@ -172,7 +180,7 @@ elif [ -n "${DR_BUCKET:-}" ] && [ -n "${DR_ACCESS_KEY:-}" ] && [ -n "${DR_SECRET
     export AWS_ACCESS_KEY_ID="$DR_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$DR_SECRET_KEY"
     log "finding latest backup in s3://$DR_BUCKET/umi-backups/ …"
     LATEST=$(aws s3 ls "s3://$DR_BUCKET/umi-backups/" --endpoint-url "$ENDPOINT" \
-        | awk '{print $4}' | { grep -E '^umi-.*\.sql\.gz$' || true; } | sort | tail -1)
+        | awk '{print $4}' | { grep -E '^umi-.*\.sql\.gz(\.age)?$' || true; } | sort | tail -1)
     [ -n "$LATEST" ] || fail "no backups found in the bucket."
     log "source: B2 s3://$DR_BUCKET/umi-backups/$LATEST"
     aws s3 cp "s3://$DR_BUCKET/umi-backups/$LATEST" "$WORK/$LATEST" --endpoint-url "$ENDPOINT" --only-show-errors \
@@ -182,18 +190,41 @@ else
     #    the off-box copy exists — but a rehearsed local backup beats an
     #    unrehearsed one, and this is the path that works on a fresh droplet.
     BACKUP_DIR="${BACKUP_DIR:-/var/backups/umi}"
-    LOCAL=$(ls -1t "$BACKUP_DIR"/umi-*.sql.gz 2> /dev/null | head -1 || true)
+    LOCAL=$(ls -1t "$BACKUP_DIR"/umi-*.sql.gz "$BACKUP_DIR"/umi-*.sql.gz.age 2> /dev/null | head -1 || true)
     [ -n "$LOCAL" ] || fail "no B2 creds and no local backups in $BACKUP_DIR — nothing to rehearse."
     LATEST="$(basename "$LOCAL")"
     cp "$LOCAL" "$WORK/$LATEST" || fail "could not read $LOCAL"
     log "source: local $LOCAL (NOTE: this does not prove the off-box B2 copy works)"
 fi
 
+# ---- A locked copy opens only where its key is ------------------------------
+# Asked before anything is wiped, so "the wrong key" never reads as "the restore failed".
+IDENTITY="${UMI_AGE_IDENTITY:-${HOME:-/nonexistent}/.config/umi/age-identity.txt}"
+open_copy() { case "$1" in *.age) age -d -i "$IDENTITY" "$1" | gunzip -c ;; *) gunzip -c "$1" ;; esac; }
+if [[ "$LATEST" == *.age ]]; then
+    [ -r "$IDENTITY" ] || fail "$LATEST is locked, and the key that opens it is not on this machine ($IDENTITY). On a server that is on purpose: rehearse on the computer that holds the key (docs/deploy/vps-runbook.md §9.1)."
+    command -v age > /dev/null 2>&1 || fail "$LATEST is locked and age is not installed here."
+    age -d -i "$IDENTITY" "$WORK/$LATEST" > /dev/null || fail "$LATEST does not open with the key in $IDENTITY; age's own words are just above."
+    log "locked copy: it opens with the key on this machine."
+fi
+
+# ---- A copy goes in as data --------------------------------------------------
+# psql obeys lines that begin with a backslash, and a copy was written on another computer. So psql is
+# told first, with a word made up here, to take no such line until it hears that word again.
+# pg_dump puts a pair of its own around its file, and only one can be in force: its two lines step aside.
+as_data() {
+    printf '\\restrict %s\n' "$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    LC_ALL=C awk '
+        NR <= 20 && pair == "" && /^\\restrict [A-Za-z0-9]+$/ { pair = $2; next }
+        pair != "" && $0 == "\\unrestrict " pair { next }
+        { print }'
+}
+
 # ---- Wipe the scratch DB and restore ----------------------------------------
 log "wiping scratch schema + restoring (this is the scratch DB only)…"
 run_psql "$DR_DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" \
     || fail "could not reset scratch schema."
-gunzip -c "$WORK/$LATEST" | run_psql "$DR_DATABASE_URL" -v ON_ERROR_STOP=1 -q \
+open_copy "$WORK/$LATEST" | as_data | run_psql "$DR_DATABASE_URL" -v ON_ERROR_STOP=1 -q \
     || fail "restore failed."
 
 # ---- Verify: row counts + schema/health -------------------------------------

@@ -120,7 +120,8 @@ from apps.casework.tasks import register_schedule as _c; _c()"
       is deleted, nobody is notified, matches in progress are left as they are, and a member who rejoins
       chooses what comes back. A second run finds nothing, so the line can stay.
 - [ ] **Create test community**: Register, create community, post need, propose match, accept, verify contact revelation
-- [ ] **Backup test**: Run `bash scripts/backup.sh`, then rehearse the restore into a scratch database with `bash scripts/dr_sim.sh` (see vps-runbook §9.1 — it refuses to touch prod, asserts the restore is not empty, and checks a known record). `scripts/restore.sh` is the *production* restore, not the rehearsal.
+- [ ] **Backup test**: Run `bash scripts/backup.sh`, then rehearse the restore into a scratch database with `bash scripts/dr_sim.sh`, on the computer that holds the key (see vps-runbook §9.1 — it refuses to touch prod, asserts the restore is not empty, and checks a known record). `scripts/restore.sh` is the *production* restore, not the rehearsal.
+- [ ] **The copies are locked**: last night's file in `/var/backups/umi/` ends in `.sql.gz.age`, and the private half of the key is on your own computer and on paper, never on the server (vps-runbook §9). Without `age` or a public half to lock to, `backup.sh` makes no copy and says `ERROR`
 - [ ] **Retention check**: Confirm nothing in `/var/backups/umi/` is older than `RETENTION_DAYS`, **and** that the B2 bucket lifecycle rule exists — `backup.sh` never deletes remote copies (vps-runbook §9.2)
 - [ ] **Backup cron installed**: `( crontab -l 2>/dev/null; echo "0 3 * * * /opt/umi-exchange/scripts/backup.sh >> /var/log/umi-backup.log 2>&1" ) | crontab -` — then confirm `crontab -l` shows the line (the append form matters: a bare `echo … | crontab -` replaces the whole crontab)
 - [ ] **Root lingers**: `loginctl show-user root -p Linger` prints `Linger=yes`. Without it, an ssh logout during the nightly run kills the upload (vps-runbook §9 step 4; it cost the 2026-11-10 backup its heartbeat)
@@ -144,6 +145,6 @@ from apps.casework.tasks import register_schedule as _c; _c()"
 | Database backup | Daily (cron) | `scripts/backup.sh` |
 | Review logs | Weekly | `cat /var/log/logwatch-daily.txt` |
 | Update Docker images | Monthly | `docker compose pull && docker compose up -d` |
-| Test backup restore | Quarterly | `scripts/restore.sh` on test DB |
+| Test backup restore | Quarterly | `scripts/dr_sim.sh`, on the computer that holds the key (vps-runbook §9.1) |
 | Rotate secrets | Annually | `SECRET_KEY`: regenerate + restart. Encryption keys: **never simply regenerate** — that orphans every encrypted field. Prepend the new key to `ENCRYPTION_KEYS`, run `manage.py rotate_keks`, verify, then drop the old key (`docs/envelope-rollout-runbook.md`). `BLIND_INDEX_KEY` needs a re-index after it changes (`manage.py backfill_person_bidx --reindex --apply`, `docs/runbooks/key-rotation.md`) — leave it |
 | SSL certificate | Automatic (Caddy + Let's Encrypt) | — |

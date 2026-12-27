@@ -67,7 +67,8 @@ If nobody can get to the laptop, the sealed envelope is the other way to the key
 - **Don't tidy up** with `docker image prune -a` or `docker system prune -a`. They throw away the saved
   versions.
 - **Don't begin with the runbook's "Rollback".** It replaces the database, and what people did since the
-  backup is lost. It's for the one case where part 1 says the database no longer fits.
+  backup is lost. It's for the one case where part 1 says the database no longer fits, and it needs the
+  computer that holds the key, because the backups are locked.
 
 ## Afterwards
 

@@ -56,7 +56,7 @@ The short version of week one:
 2. Clone the repository, copy the example environment file, set real secrets
    (the app **refuses to boot** on placeholder keys — that's deliberate).
 3. `docker compose up`, run migrations, create your admin account.
-4. Confirm the health check is green and backups run.
+4. Confirm the health check is green, and that a locked copy is made each night.
 5. Create your community (Door 1, steps 3–5, on your own site).
 
 ## Which door?

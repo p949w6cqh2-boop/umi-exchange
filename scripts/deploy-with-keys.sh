@@ -26,7 +26,8 @@
 #                                  last one ended, and finish as it does. For when the line dropped.
 #                                  It shows scripts/go-back.sh too: that takes the same lock and log
 #   copy-ciphertext                copy the CIPHERTEXT (never plaintext) to the droplet's backup
-#                                  dir, so backup.sh carries it beside every dump
+#                                  dir, so backup.sh carries it beside every dump, and with it the
+#                                  PUBLIC half of the key, which backup.sh locks every dump to
 #   check                          prove the droplet .env holds no plaintext keys
 #   check --local-file <file>      same proof against a local file (used by tests)
 #
@@ -53,6 +54,7 @@ REMOTE_DIR="${UMI_REMOTE_DIR:-/opt/umi-exchange}"
 # Outside the repo on purpose: the image is built with `COPY . .`, and .dockerignore does
 # not exclude secrets/, so a copy inside the checkout would be baked into every image.
 REMOTE_KEYS_COPY="${UMI_REMOTE_KEYS_COPY:-/var/backups/umi/keys.env.age}"
+REMOTE_RECIPIENTS="$(dirname "$REMOTE_KEYS_COPY")/age-recipients.txt"  # where backup.sh looks for it
 COMPOSE="docker compose --env-file /run/umi-keys/full.env -f docker/docker-compose.prod.yml"
 
 # The names that must never sit in plaintext on the droplet (key-custody design).
@@ -100,7 +102,7 @@ after_release() {
     0)
       # Every deploy refreshes the droplet's ciphertext copy, so after a key rotation the
       # next nightly backup carries the new key file without anyone remembering to.
-      cmd_copy_ciphertext || die "deploy done, but the ciphertext copy failed: backups will not carry the key file until 'copy-ciphertext' succeeds" ;;
+      cmd_copy_ciphertext || die "deploy done, but the ciphertext copy failed: until 'copy-ciphertext' succeeds, backups will not carry the key file, or have no key to lock themselves with" ;;
     5) die "nothing was started: the site is already being changed" ;;
     6) die "nothing to follow" ;;
     255) die "the line to $DROPLET closed, or never opened. If a release had started: $(on_its_own)" ;;
@@ -332,7 +334,7 @@ REMOTE
 
   if [ "${DRY_RUN:-0}" = "1" ]; then
     # One banner line (the tests run everything below it as the remote script).
-    echo "== DRY RUN: would decrypt $KEYS_AGE with $IDENTITY and pipe it to the STDIN of: ssh $DROPLET bash -c <the script below>, then copy the ciphertext (never plaintext) to $DROPLET:$REMOTE_KEYS_COPY =="
+    echo "== DRY RUN: would decrypt $KEYS_AGE with $IDENTITY and pipe it to the STDIN of: ssh $DROPLET bash -c <the script below>, then copy the ciphertext (never plaintext) to $DROPLET:$REMOTE_KEYS_COPY and the public half of the key to $DROPLET:$REMOTE_RECIPIENTS =="
     echo "$remote_script"
     return 0
   fi
@@ -358,21 +360,38 @@ is_age_ciphertext() {
   [ "$head" = "age-encryption.org/v1" ] || [ "$head" = "-----BEGIN AGE ENCRYP" ]
 }
 
+# backup.sh locks every nightly copy to this file, and only the other half opens them again. So before it
+# leaves: it holds nothing private, and the key in the steward's hand is one of those it locks to. Copies
+# locked to a key nobody has would look exactly like good ones until the night they are needed.
+check_public_half() {
+  [ -s "$RECIPIENTS" ] || die "no public half at $RECIPIENTS, so the droplet keeps the one it has. Make it from the key you hold, then run copy-ciphertext again: age-keygen -y $IDENTITY > $RECIPIENTS"
+  ! grep -q 'AGE-SECRET-KEY-' "$RECIPIENTS" || die "$RECIPIENTS holds the PRIVATE half of a key — refusing to copy it anywhere"
+  [ ! -r "$IDENTITY" ] || grep -qxF "$(age-keygen -y "$IDENTITY")" "$RECIPIENTS" \
+    || die "the key in $IDENTITY can't open what $RECIPIENTS locks — refusing to lock the backups with it. If the key is the right one, make its public half again: age-keygen -y $IDENTITY > $RECIPIENTS"
+}
+
+# Written beside the target, then renamed: a dropped connection never leaves a half file
+# where backup.sh would pick it up.
+copy_to_droplet() {
+  local to
+  to=$(printf '%q' "$2")
+  ssh "${LINE[@]}" "$DROPLET" "umask 077 && mkdir -p $(printf '%q' "$(dirname "$2")") && cat > $to.tmp && mv $to.tmp $to" < "$1" \
+    || die "could not copy $1 to $DROPLET:$2"
+}
+
 cmd_copy_ciphertext() {
   need_droplet
   [ -f "$KEYS_AGE" ] || die "ciphertext not found: $KEYS_AGE"
   is_age_ciphertext "$KEYS_AGE" || die "$KEYS_AGE is not age ciphertext — refusing to copy it anywhere"
-  local dir
-  dir=$(dirname "$REMOTE_KEYS_COPY")
   if [ "${DRY_RUN:-0}" = "1" ]; then
-    echo "== DRY RUN: would copy the ciphertext (never plaintext) $KEYS_AGE to $DROPLET:$REMOTE_KEYS_COPY, mode 600 =="
+    echo "== DRY RUN: would copy the ciphertext (never plaintext) $KEYS_AGE to $DROPLET:$REMOTE_KEYS_COPY, and the public half $RECIPIENTS to $DROPLET:$REMOTE_RECIPIENTS, mode 600 =="
     return 0
   fi
-  # Written beside the target, then renamed: a dropped connection never leaves a half file
-  # where backup.sh would pick it up.
-  ssh "${LINE[@]}" "$DROPLET" "umask 077 && mkdir -p $(printf '%q' "$dir") && cat > $(printf '%q' "$REMOTE_KEYS_COPY.tmp") && mv $(printf '%q' "$REMOTE_KEYS_COPY.tmp") $(printf '%q' "$REMOTE_KEYS_COPY")" < "$KEYS_AGE" \
-    || die "could not copy the ciphertext to $DROPLET:$REMOTE_KEYS_COPY"
+  copy_to_droplet "$KEYS_AGE" "$REMOTE_KEYS_COPY"
   echo "ciphertext copied -> $DROPLET:$REMOTE_KEYS_COPY (backup.sh now carries it beside every dump)"
+  check_public_half
+  copy_to_droplet "$RECIPIENTS" "$REMOTE_RECIPIENTS"
+  echo "public half copied -> $DROPLET:$REMOTE_RECIPIENTS (backup.sh locks every dump to it)"
 }
 
 cmd_check() {
