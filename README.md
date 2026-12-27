@@ -182,7 +182,7 @@ bash scripts/restore.sh /var/backups/umi/umi-20261228-030000.sql.gz.age
 
 GitHub Actions workflows are provided:
 - `.github/workflows/ci.yml`: Lint, security scan, tests, Docker build on every push
-- `.github/workflows/deploy.yml`: Build, push to GHCR, deploy via SSH on merge to `main`
+- `.github/workflows/deploy.yml`: Build, push to GHCR, deploy via SSH on merge to `main`. Off until you set the repo variables `PUBLISH_IMAGE` and `DEPLOY_ENABLED`
 
 ### Scaling
 

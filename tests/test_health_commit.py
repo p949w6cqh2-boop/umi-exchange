@@ -12,6 +12,7 @@ anyone noticing: CI's image push passed GIT_SHA while neither Dockerfile declare
 drops an undeclared build argument without a word.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -81,6 +82,15 @@ def test_both_dockerfiles_declare_the_build_argument(dockerfile):
 
 def test_ci_image_push_passes_the_commit():
     assert "GIT_SHA=${{ github.sha }}" in (REPO / ".github/workflows/deploy.yml").read_text()
+
+
+def test_a_merge_uploads_and_deploys_nothing_by_itself():
+    """Each job waits for its own switch. A step that can't work turns every merge red, and then nobody reads red."""
+    jobs = (REPO / ".github/workflows/deploy.yml").read_text().split("\njobs:\n")[1]
+    jobs = [job for job in re.split(r"(?m)^  (?=[a-z-]+:$)", jobs) if job.strip()]
+    assert len(jobs) == 2
+    for job in jobs:
+        assert re.search(r"(?m)^    if: .*vars\.[A-Z_]+ == 'true'$", job), job.split(":")[0]
 
 
 def test_every_hand_build_of_the_production_image_passes_the_commit():
