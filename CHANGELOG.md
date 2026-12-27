@@ -5,6 +5,22 @@
 
 ## Unreleased
 
+- **When a match is over, your number isn't left lying around.** Two weeks after a match is marked done,
+  its page stops showing how to reach each other, to you, to your neighbor and to coordinators. Until
+  then it says which day that is. If you change your number after it's done, the new one isn't shown
+  there at all. What a neighbor already wrote down stays with them.
+- **"Is this one done?"** A month after you and a neighbor both say yes, the match page and your home page
+  ask. Say it's done, or tap "Not yet" and we'll ask again in a month. If you don't answer, nothing
+  changes.
+- **With very large text, the top of the page holds together.** The name at the top used to break into
+  single letters and cover what was under it. Now its words stay whole, the bar moves out of the way when
+  the screen is small, and "Sign out" is big enough for a finger. Coordinators can also open Settings from
+  the home page.
+- **"Still there?" only asks.** When you've been quiet for a while, a box asks if you're still there.
+  Tapping it answers it and nothing else, and you're back where you were.
+- **The privacy page says how long we keep each thing.** It said everything you share has an expiry date.
+  Some of it does. Your name, your email, your number and the words in your posts stay until you change
+  them or ask us to erase you, and now the page says so.
 - **With large text on your phone, you can reach every button.** Before you say yes to a match, block
   someone, or sign out, a box asks if you're sure. With your phone's text turned up, that box grew taller
   than the screen and didn't scroll, so "Yes, Accept" could be out of reach. Now it scrolls, and it opens
