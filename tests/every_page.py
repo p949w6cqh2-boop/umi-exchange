@@ -105,9 +105,10 @@ def more_of_everything(w, how_many):
         Flag.objects.create(community=c, reporter=member, target_type="need", target_id=need.pk, reason="spam")
         MemberTag.objects.create(member=member, tag=cook, status="pending")
         Resource.objects.create(community=c, title=f"Place {i}", url="https://example.org", added_by=w.admin)
-        CommunityPage.objects.create(
+        page = CommunityPage.objects.create(
             community=c, title=f"Page {i}", slug=f"page-{i}", content_md="x", created_by=w.admin, status="published"
         )
+        Flag.objects.create(community=c, reporter=member, target_type="page", target_id=page.pk, reason="spam")
         person = Person(created_in_community=c, created_by=w.admin)
         person.display_name = f"Person {i}"
         person.save()
@@ -167,9 +168,14 @@ def browser(user, last_number=1):
 
 class Page(HTMLParser):
     """`forms`: what each form on the page would send, by address. `nameless`: the boxes without a name.
+    `plain`: the boxes nobody gave a look.
 
     A name is what a screen reader says when somebody lands on the box: a label tied to it, a label around
-    it, or an aria-label. A placeholder isn't one, because it is gone once you type."""
+    it, or an aria-label. A placeholder isn't one, because it is gone once you type.
+
+    A plain box has no edge here (the site's styles take the browser's away): white on a white card, and as
+    wide as it likes on a phone. The little squares and circles are the browser's own and always show, and
+    nobody is meant to find the box that catches robots."""
 
     NOT_BOXES = {"hidden", "submit", "button", "image", "reset"}
 
@@ -182,6 +188,10 @@ class Page(HTMLParser):
     @property
     def nameless(self):
         return [box["what"] for box in self._boxes if not box["named"] and box["id"] not in self._tied]
+
+    @property
+    def plain(self):
+        return [box["what"] for box in self._boxes if not box["dressed"]]
 
     def handle_starttag(self, tag, attrs):
         at = {name: value or "" for name, value in attrs}
@@ -214,6 +224,8 @@ class Page(HTMLParser):
         if kind not in self.NOT_BOXES:
             said = any(at.get(word, "").strip() for word in ("aria-label", "aria-labelledby", "title"))
             box = {"what": f"{kind} {name or at.get('id') or '?'}", "id": at.get("id"), "named": said}
+            shows_anyway = kind in ("checkbox", "radio") or at.get("tabindex") == "-1"
+            box["dressed"] = shows_anyway or bool(at.get("class", "").strip())
             self._boxes.append(box)
             if self._label:
                 self._label["around"].append(box)

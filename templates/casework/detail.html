@@ -86,15 +86,15 @@
           hx-target="#notes-list" hx-swap="afterbegin"
           class="bg-white border border-[var(--umi-border)] rounded-lg p-4 mb-3 space-y-3">
       {% csrf_token %}
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-        <div>{% include "casework/_box.html" with box=note_form.kind small=1 %}</div>
-        <div>{% include "casework/_box.html" with box=note_form.occurred_at small=1 %}</div>
+      <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+        <div class="min-[360px]:col-span-2 sm:col-span-1">{% include "casework/_box.html" with box=note_form.kind small=1 %}</div>
+        <div class="min-[360px]:col-span-2 sm:col-span-1">{% include "casework/_box.html" with box=note_form.occurred_at small=1 %}</div>
         <div>{% include "casework/_box.html" with box=note_form.duration_minutes small=1 %}</div>
         <div>{% include "casework/_box.html" with box=note_form.location_kind small=1 %}</div>
       </div>
       <fieldset><legend class="block text-xs font-medium text-parish-ink/70 mb-1">Quick actions</legend>
         <div class="flex flex-wrap gap-2 text-sm">{{ note_form.actions }}</div></fieldset>
-      <div class="grid grid-cols-2 gap-3 text-sm">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>{% include "casework/_box.html" with box=note_form.aid_amount small=1 %}</div>
         <div>{% include "casework/_box.html" with box=note_form.co_visitor small=1 %}</div>
       </div>
@@ -130,7 +130,7 @@
     <form method="post" action="{% url 'casework:followup-create' slug=community.slug pk=case.pk %}"
           hx-post="{% url 'casework:followup-create' slug=community.slug pk=case.pk %}"
           hx-target="#followups-list" hx-swap="beforeend"
-          class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-2 text-sm">
+          class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-3">
       {% csrf_token %}
       <div>
         <label for="{{ followup_form.title.id_for_label }}" class="block text-xs font-medium text-parish-ink/70 mb-1">Title (no names)</label>
@@ -141,7 +141,7 @@
         </div>
         <span id="err-fu-title"></span>
       </div>
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>{% include "casework/_box.html" with box=followup_form.due_date small=1 %}</div>
         <div>{% include "casework/_box.html" with box=followup_form.assigned_to name="Assign to" small=1 %}</div>
       </div>
@@ -161,14 +161,14 @@
     <form method="post" action="{% url 'casework:grant-create' slug=community.slug pk=case.pk %}"
           hx-post="{% url 'casework:grant-create' slug=community.slug pk=case.pk %}"
           hx-target="#grants-list" hx-swap="beforeend"
-          class="bg-white border border-[var(--umi-border)] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 text-sm items-end">
+          class="bg-white border border-[var(--umi-border)] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       {% csrf_token %}
       <div>{% include "casework/_box.html" with box=grant_form.member small=1 %}</div>
       <div>{% include "casework/_box.html" with box=grant_form.role small=1 %}</div>
       <div>{% include "casework/_box.html" with box=grant_form.reason small=1 %}</div>
       <div>{% include "casework/_box.html" with box=grant_form.expires_at small=1 %}</div>
-      <p class="sm:col-span-4 text-xs text-parish-ink/70">Keep the reason short, with no names or circumstances. Unlike the case notes, it is not encrypted. Your community's admins and whoever this case is assigned to can read it.</p>
-      <button class="px-4 py-2 bg-parish-ink text-white rounded-lg font-semibold sm:col-span-4 sm:w-auto sm:justify-self-start">Grant access</button>
+      <p class="sm:col-span-2 text-xs text-parish-ink/70">Keep the reason short, with no names or circumstances. Unlike the case notes, it is not encrypted. Your community's admins and whoever this case is assigned to can read it.</p>
+      <button class="px-4 py-2 bg-parish-ink text-white rounded-lg text-sm font-semibold sm:col-span-2 sm:w-auto sm:justify-self-start">Grant access</button>
     </form>
   </section>
   {% endif %}

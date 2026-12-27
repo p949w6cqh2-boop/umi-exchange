@@ -57,7 +57,17 @@ class PersonField(forms.ModelChoiceField):
         return member.display_name  # str() adds the community, the same one for all, and looks it up each time
 
 
-class CaseCreateForm(forms.Form):
+class CaseworkForm(forms.Form):
+    """Its boxes get the site's own look. Drawn plain they have no edge at all, white on a white card."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if not isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect, forms.HiddenInput)):
+                field.widget.attrs.setdefault("class", "umi-input")
+
+
+class CaseCreateForm(CaseworkForm):
     """Open a case: pick/create the person + the consent gate (§3.6)."""
 
     person = forms.ModelChoiceField(
@@ -159,7 +169,7 @@ def check_consent_choice(form, data, person):
             form.add_error("record_method", "How was consent given?")
 
 
-class RecordConsentForm(forms.Form):
+class RecordConsentForm(CaseworkForm):
     """Record consent on a case opened in an emergency (spec §3.7-3.8; the founder's call,
     2026-10-13, bug hunt L26): the choices opening a case offers, without the emergency one."""
 
@@ -196,7 +206,7 @@ def people_to_name(community, member):
     return people if access.is_coordinator(member) else people.exclude(pk__in=blocked_member_ids(member))
 
 
-class NoteForm(forms.Form):
+class NoteForm(CaseworkForm):
     """The 3-minute note/visit form (design §3.6). Plain POST works without JS."""
 
     kind = forms.ChoiceField(choices=CaseNote.KIND_CHOICES[:4], initial="visit")
@@ -231,7 +241,7 @@ class VisitForm(NoteForm):
 
     def __init__(self, community, member, case_qs, *args, **kwargs):
         super().__init__(community, member, *args, **kwargs)
-        self.fields["case"].queryset = case_qs.select_related("subject_person")  # each choice shows initials
+        self.fields["case"].queryset = case_qs
         if not case_qs.exists():
             # Nothing here for them to write about, so nobody to name. The page itself stays open to any
             # member: notes saved on their phone with no signal wait there to be sent.
@@ -241,7 +251,7 @@ class VisitForm(NoteForm):
         self.order_fields(["case", *[n for n in self.fields if n != "case"]])
 
 
-class FollowUpForm(forms.Form):
+class FollowUpForm(CaseworkForm):
     title = forms.CharField(
         max_length=200, help_text="Keep it non-sensitive — no names (e.g. “Check in re: utility bill”)."
     )
@@ -261,7 +271,7 @@ class FollowUpForm(forms.Form):
         self.fields["due_date"].initial = timezone.localdate() + timedelta(days=7)
 
 
-class AssignForm(forms.Form):
+class AssignForm(CaseworkForm):
     to_member = PersonField(queryset=Member.objects.none(), label="Hand off to")
     summary = forms.CharField(
         min_length=10,
@@ -278,7 +288,7 @@ class AssignForm(forms.Form):
         self.fields["to_member"].queryset = qs
 
 
-class GrantForm(forms.Form):
+class GrantForm(CaseworkForm):
     member = PersonField(queryset=Member.objects.none())
     role = forms.ChoiceField(choices=[("viewer", "Viewer (read only)"), ("contributor", "Contributor (can add notes)")])
     # Plain text, unlike the notes: it asks for no names or circumstances (2026-10 bug hunt, L17).
@@ -294,7 +304,7 @@ class GrantForm(forms.Form):
         self.fields["member"].queryset = Member.objects.filter(community=community, is_active=True)
 
 
-class ReauthForm(forms.Form):
+class ReauthForm(CaseworkForm):
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"autofocus": True, "autocomplete": "current-password"})
     )

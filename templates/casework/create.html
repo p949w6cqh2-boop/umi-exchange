@@ -40,8 +40,8 @@
       <h2 class="font-semibold text-parish-ink">Case details</h2>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>{% include "casework/_box.html" with box=form.assigned_to %}</div>
-        <div>{% include "casework/_box.html" with box=form.sensitivity %}</div>
         <div>{% include "casework/_box.html" with box=form.intake_date %}</div>
+        <div class="sm:col-span-2">{% include "casework/_box.html" with box=form.sensitivity %}</div>
         <div>{% include "casework/_box.html" with box=form.physical_ref name="Paper file ref" %}</div>
       </div>
       <fieldset><legend class="umi-label">Primary needs</legend>

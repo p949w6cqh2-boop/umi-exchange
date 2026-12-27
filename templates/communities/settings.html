@@ -76,7 +76,7 @@
         {{ form.listed }}
         <span class="umi-label !mb-0">{{ form.listed.label }}</span>
       </label>
-      <p class="text-sm text-parish-ink/70 mt-1">{{ form.listed.help_text }} <a href="{% url 'community-directory' %}" class="text-umi-primary hover:underline">See the communities page</a>.</p>
+      <p class="text-sm text-parish-ink/70 mt-1">{{ form.listed.help_text }} <a href="{% url 'community-directory' %}" class="text-umi-primary underline">See the communities page</a>.</p>
     </div>
 
     <div class="pt-2">
@@ -312,7 +312,7 @@
       <h3 class="text-sm font-semibold text-parish-ink">Sign up neighbors in person</h3>
       <p class="text-xs text-parish-ink/70 mt-1 mb-3">
         Helping several people make accounts, one after another?
-        <a href="{% url 'intake-register' community.slug %}" class="text-umi-primary hover:text-umi-primary-hover">Use the sign-up helper</a>,
+        <a href="{% url 'intake-register' community.slug %}" class="text-umi-primary underline hover:text-umi-primary-hover">Use the sign-up helper</a>,
         so nobody's account is dropped for being made too quickly.
       </p>
     </div>

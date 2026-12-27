@@ -17,6 +17,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.casework.tests.conftest import _encryption_key, auth, world  # noqa: F401
 from apps.needs.models import Need
 from apps.tags.models import MemberTag, Tag
 from tests.conftest import CategoryFactory, CommunityFactory, MemberFactory, NeedFactory
@@ -140,7 +141,7 @@ def test_a_table_never_breaks_an_ordinary_word(name, whose):
         need = NeedFactory(community=coordinator.community, requester=MemberFactory(community=coordinator.community))
         Need.objects.filter(pk=need.pk).update(created_at=timezone.now() - timedelta(days=9))
         html = _page(coordinator, name, coordinator.community.slug)
-    box, table = re.search(r'<div class="([^"]+)">\s*<table class="([^"]+)"', html).groups()
+    box, table = re.search(r'<div class="([^"]+)"[^>]*>\s*<table class="([^"]+)"', html).groups()
     assert "break-words" in table.split(), "a column is at least as wide as its longest word"
     assert "overflow-x-auto" in box.split(), "and if they don't all fit, the table moves sideways, not the page"
 
@@ -155,3 +156,45 @@ def test_every_screen_size_class_a_page_uses_is_in_the_stylesheet():
                 if not re.search(re.escape(in_css) + r"(?![\w-])", OUTPUT_CSS):
                     missing.setdefault(name, page.name)
     assert missing == {}
+
+
+# ── The case pages: every box fits, and the day and the hour are never cut off ──
+
+WIDE_AS_ITS_ROW = {"min-[360px]:col-span-2", "sm:col-span-1"}
+
+
+def _around(html, name):
+    """The classes on the box's own space, and on the row it stands in."""
+    before = html[: re.search(rf'<(?:input|select|textarea)[^>]* name="{name}"', html).start()]
+    spaces = re.findall(r'<div(?: class="([^"]*)")?>', before)
+    rows = re.findall(r'<div class="(grid [^"]*)"', before)
+    return set(spaces[-1].split()), set(rows[-1].split())
+
+
+def test_a_box_is_as_wide_as_its_space_and_never_wider():
+    assert re.search(r"\.umi-input\{[^}]*width:100%", OUTPUT_CSS)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("which", ["visit", "case"])
+def test_when_it_happened_has_a_row_to_itself_on_a_phone(world, auth, which):  # noqa: F811
+    client = auth(world.coord_u)
+    page = {
+        "visit": reverse("casework:visit", args=[world.community.slug]),
+        "case": reverse("casework:detail", args=[world.community.slug, world.case.pk]),
+    }[which]
+    html = client.get(page).content.decode()
+    for name in ("kind", "occurred_at"):
+        space, row = _around(html, name)
+        assert WIDE_AS_ITS_ROW <= space, name
+        assert {"grid-cols-1", "min-[360px]:grid-cols-2"} <= row, name
+    space, row = _around(html, "duration_minutes")
+    assert not space and "min-[360px]:grid-cols-2" in row, "these two still share a row"
+    assert {"grid-cols-1", "sm:grid-cols-2"} <= _around(html, "co_visitor")[1], "a name is never cut short"
+
+
+@pytest.mark.django_db
+def test_who_can_open_a_new_case_is_said_in_full(world, auth):  # noqa: F811
+    page = auth(world.coord_u).get(reverse("casework:create", args=[world.community.slug])).content.decode()
+    space, row = _around(page, "sensitivity")
+    assert "sm:col-span-2" in space and "sm:grid-cols-2" in row

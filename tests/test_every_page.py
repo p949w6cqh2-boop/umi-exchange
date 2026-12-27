@@ -1,8 +1,8 @@
 """A tireless neighbor: opens every page as everybody, and puts something odd in every box (752, 2026-12-27).
 
 It finds the addresses by itself, so a new page is looked after from its first day. When it stops you:
-a page that doesn't open, a box nobody named, a page that asks the database once for every row, or a box
-where something odd ends in "Something went wrong".
+a page that doesn't open, a box nobody named or nobody can see, a page that asks the database once for every
+row, or a box where something odd ends in "Something went wrong".
 """
 
 import inspect
@@ -49,16 +49,19 @@ def pages(town, people):
             yield who, route, answer
 
 
-def test_every_page_opens_and_every_box_on_it_has_a_name(town, people):
-    broken, nameless, opened = [], set(), 0
+def test_every_page_opens_and_every_box_on_it_has_a_name_and_a_look(town, people):
+    broken, nameless, plain, opened = [], set(), set(), 0
     for who, route, answer in pages(town, people):
         if answer.status_code >= 500:
             broken.append(f"{who} {route}")
         if answer.status_code == 200 and "html" in answer.get("Content-Type", ""):
             opened += 1
-            nameless |= {f"{route}: {box}" for box in Page(answer.content.decode()).nameless}
+            page = Page(answer.content.decode())
+            nameless |= {f"{route}: {box}" for box in page.nameless}
+            plain |= {f"{route}: {box}" for box in page.plain}
     assert broken == []
     assert sorted(nameless) == []
+    assert sorted(plain) == [], "a box with no class has no edge: give it umi-input"
     assert opened > 130, "each of the four should get well over 30 pages"
 
 
@@ -183,12 +186,14 @@ def test_it_would_notice(town, people, monkeypatch):
     assert "stranger " in {f"{who} {route}" for who, route, answer in pages(town, people) if answer.status_code == 500}
 
     page = Page(
-        '<form method="post"><label>Town</label><input name="town"><label for="b">Street</label><input id="b" name="s">'
+        '<form method="post"><label>Town</label><input name="town"><label for="b">Street</label>'
+        '<input id="b" name="s" class="umi-input">'
         '<label>Mine <input type="checkbox" name="mine"></label><input name="q" placeholder="Look for">'
         '<select name="c" aria-label="Color"><option value="red">Red</option></select><label for="t"> </label>'
         '<textarea id="t" name="words"></textarea><input type="hidden" name="next" value="/x/"></form>'
     )
     assert page.nameless == ["text town", "text q", "textarea words"]
+    assert page.plain == ["text town", "text q", "select c", "textarea words"]
     assert page.forms == {
         ("post", ""): {"town": "", "s": "", "mine": "on", "q": "", "c": "red", "words": "words", "next": "/x/"}
     }
