@@ -29,6 +29,7 @@ from django_otp import match_token, user_has_device
 from django_ratelimit.decorators import ratelimit
 
 from apps.audit.services import emit
+from apps.common.way_back import way_back
 
 from . import phone
 from .credentials import issue as issue_credential
@@ -209,8 +210,7 @@ class OTPVerifyView(View):
                 login(request, user)
                 otp_login(request, device)  # stamps the session verified
                 request.session.pop(OTP_PENDING_SESSION_KEY, None)
-                next_url = pending.get("next")
-                return redirect(next_url or self.get_default_redirect_url())
+                return way_back(request, pending.get("next")) or redirect(self.get_default_redirect_url())
             form.add_error("token", "That code didn't match. Check your app and try again.")
         return render(request, self.template_name, {"form": form})
 

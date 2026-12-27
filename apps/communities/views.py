@@ -20,7 +20,6 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone as dj_timezone
 from django.utils.decorators import method_decorator
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import CreateView, FormView, ListView, TemplateView
 from django_ratelimit.decorators import ratelimit
@@ -31,6 +30,7 @@ from apps.accounts.ratelimit import rate_limit
 from apps.accounts.verification import PENDING_JOIN_CODE_KEY, VerifiedRequiredMixin, keep_join_code
 from apps.audit.services import emit
 from apps.common.ids import parse_uuid, uuid_or_404
+from apps.common.way_back import way_back
 from apps.communities.identity import SCENE_LABELS, SCENE_SLUGS, SCENE_SURFACES, parse_identity_post
 from apps.hub.selectors import home_community
 from apps.moderation.services import (
@@ -655,13 +655,8 @@ class CommunitySettingsView(LoginRequiredMixin, TemplateView):
                 details={"theme": settings["theme"]},
             )
             messages.success(request, "Theme updated.")
-            nxt = request.POST.get("next", "")
-            # url_has_allowed_host_and_scheme rejects the bypasses the manual
-            # startswith check missed (e.g. "/\evil.com" and "/%2f%2fevil.com",
-            # which browsers normalize to a protocol-relative //evil.com).
-            if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
-                return redirect(nxt)
-            return redirect("community-settings", slug=self.community.slug)
+            back = way_back(request, request.POST.get("next"))
+            return back or redirect("community-settings", slug=self.community.slug)
 
         if action == "set_identity":
             updates, errors = parse_identity_post(request.POST)

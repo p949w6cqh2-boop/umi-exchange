@@ -15,13 +15,13 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import ListView
 
 from apps.accounts.ratelimit import rate_limit
 from apps.audit.services import emit
 from apps.common.ids import uuid_or_404 as _uuid_or_404
+from apps.common.way_back import way_back
 from apps.communities.models import Community, Member
 from apps.holds.services import report_is_held
 from apps.matches.models import Match
@@ -285,12 +285,7 @@ class FlagResolveView(LoginRequiredMixin, View):
 
 def _safe_redirect(request, community):
     """Back to where they were if it's a safe local URL, else the feed."""
-    nxt = request.POST.get("next", "")
-    if nxt and url_has_allowed_host_and_scheme(
-        nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        return redirect(nxt)
-    return redirect("community-feed", slug=community.slug)
+    return way_back(request, request.POST.get("next")) or redirect("community-feed", slug=community.slug)
 
 
 @method_decorator(rate_limit("block", 20, 3600, by="user"), name="post")

@@ -19,11 +19,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.decorators import method_decorator
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import TemplateView
 
 from apps.accounts.ratelimit import rate_limit
+from apps.common.way_back import way_back
 from apps.communities.models import Community
 from apps.consent.models import Consent
 from apps.people.models import Person
@@ -1177,12 +1177,8 @@ class ReauthView(CommunityMixin, View):
         form = ReauthForm(request.POST)
         if form.is_valid() and request.user.check_password(form.cleaned_data["password"]):
             mark_authenticated(request)
-            nxt = request.POST.get("next") or request.GET.get("next") or ""
-            if nxt and url_has_allowed_host_and_scheme(
-                nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-            ):
-                return redirect(nxt)
-            return redirect("casework:list", slug=slug)
+            back = way_back(request, request.POST.get("next") or request.GET.get("next"))
+            return back or redirect("casework:list", slug=slug)
         form.add_error("password", "That password didn't match.")
         return render(
             request,
