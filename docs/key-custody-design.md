@@ -99,6 +99,40 @@ Three changes, in order:
   ⚖️ **2026-12-26:** and a *recreate* has not needed the laptop since that same Sixth entry. Only a
   restart of the server does (Ninth entry).
 
+## Tenth entry, 2026-12-27: the nightly copies are locked with the same key
+
+**What changed.** `scripts/backup.sh` locks each copy of the database, whole, before it is written
+anywhere. It uses the pair this design already had: the droplet gets the **public** half, which locks and
+cannot open, and the identity opens. So the identity now opens two things, the key file and every copy
+made from this night on. The dated key file kept beside each copy (`umi-<stamp>.keys.env.age`, Fifth
+entry) is unchanged.
+
+**How it is kept true, each with a test:**
+
+- No `age`, no public half, or a file that holds the private one: no copy, an `ERROR` line, and no
+  heartbeat, so the monitor speaks up. No setting asks for an open copy.
+- The droplet cannot look inside a copy afterwards. So the script asks while the dump goes past: does it
+  hold a key, and does it end with `pg_dump`'s own last line? A night that goes wrong keeps nothing.
+- `deploy-with-keys.sh` brings the public half on every deploy, and refuses one that the identity in the
+  steward's hand does not open. Copies locked to a key nobody has would look like good ones.
+- **Nothing on the droplet can tell whether a copy opens.** Only the rehearsal can, on the computer that
+  holds the identity (`docs/deploy/vps-runbook.md` §9.1).
+
+**What it costs, said plainly:**
+
+- Putting the database back needs the steward's laptop, or the envelope. Going back to an earlier version
+  does not: that leaves the database alone (`docs/going-back.md`).
+- If the laptop and the envelope were both lost, no copy would open again. A second key is one more line
+  in `age-recipients.txt`; whether to have one, and who would hold it, is still open.
+- The sheet in the envelope opens more than it did, so the page that goes with it says so now
+  (`docs/envelope-instructions.md`). Who may open it, and when, has not changed.
+- After a new identity is made, the copies from before still need the old one until they age out
+  (`docs/runbooks/key-rotation.md`).
+
+**What the lock does not do.** It keeps a copy from being read. It does not say who made it, because
+anybody who has the public half can lock a file to it. So the rehearsal treats what it opens as data: the
+scratch database runs in a container of its own, in memory, and `psql` is told to obey nothing in the copy.
+
 ## Ninth entry, 2026-12-26: a release no longer hangs on the line, and the last version can come back without the laptop
 
 **Two things this record had not followed through.** The Sixth entry made the keys a file in the

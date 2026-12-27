@@ -257,7 +257,7 @@ Set a calendar reminder for the first Saturday of every quarter to spend 30 minu
 
 - [ ] **Review Firewall Logs:** Check pfSense/UFW logs for excessive blocks from unexpected countries.
 - [ ] **Audit VPN Access:** Remove WireGuard/Tailscale access for volunteers who have stepped down.
-- [ ] **Test Restores:** Run `scripts/restore.sh` on a test machine to ensure your backups actually work.
+- [ ] **Test Restores:** Run `scripts/dr_sim.sh` on the computer that holds the key, to ensure your backups open and actually work (`docs/deploy/vps-runbook.md` §9.1).
 - [ ] **Update OS:** Verify `unattended-upgrades` is running successfully (`grep unattended-upgrades /var/log/dpkg.log`).
 - [ ] **Update GeoIP Data:** Ensure your `geoipupdate` cron job is fetching the latest country database.
 

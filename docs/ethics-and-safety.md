@@ -327,6 +327,9 @@ because they are not yet true. Each item names how you know it is done.
   reported the failure as "pending migrations", sending the operator to inspect production's
   migration state rather than the script. Fixed in #137. Nothing short of running it would have
   found either. **A backup verified by reasoning is not a verified backup.**
+  **Since 2026-12-27 each copy is locked before it is written**, to a key the droplet does not hold
+  (`docs/key-custody-design.md`, Tenth entry). So the rehearsal moved to the computer that holds the key,
+  and it now proves one thing more: that the key opens the copy.
 
 - [x] **Key custody is separated from root and is not all held by one person.** Done when the
   key-encryption key no longer sits in a plaintext file beside the database under the same root

@@ -12,10 +12,12 @@ the spare. It lets the parish get back in if the steward cannot: illness, an acc
 ## What is inside (the steward fills this in before sealing)
 
 - [ ] This page.
-- [ ] **The identity sheet:** one line of text starting `AGE-SECRET-KEY-1`. It unlocks the key file.
+- [ ] **The identity sheet:** one line of text starting `AGE-SECRET-KEY-1`. It unlocks the key file,
+      and since December 27, 2026 it also opens the copy of the board that is saved every night. If the
+      steward's laptop is gone, this sheet is the only thing that does.
 - [ ] **The key file** (`keys.env.age`), on a USB drive and printed as text. It is replaced after
-      every key change, because the identity alone unlocks nothing. Other locked copies sit on the
-      steward's laptop and beside every nightly backup; none of them opens without the identity.
+      every key change. Other locked copies of it sit on the steward's laptop and beside every nightly
+      backup. None of them opens without the identity.
 - [ ] The succession note from `docs/governance.md` (§Succession and removal).
 - Sealed on ____________ by ____________ and ____________ (both sign across the seal).
 

@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+- **The copy we save each night is locked.** Every night the site saves a copy of itself, in case the
+  server ever breaks. Now each copy is locked before it's saved anywhere, and the key that opens it isn't
+  on the server. Someone who got hold of one couldn't read it.
 - **When a match is over, your number isn't left lying around.** Two weeks after a match is marked done,
   its page stops showing how to reach each other, to you, to your neighbor and to coordinators. Until
   then it says which day that is. If you change your number after it's done, the new one isn't shown

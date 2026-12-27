@@ -70,6 +70,12 @@ The sequence:
    has not changed, but the key file has, and a stale envelope is only discovered on the night it
    is needed.
 
+**When the identity itself changes** (the envelope was opened, or the laptop is gone), the nightly
+copies move with it: the next `deploy` brings the new public half to the droplet, and that night's copy
+is locked to the new one. The copies already made still open only with the **old** identity. Keep it,
+as carefully as the new one, until the last of them has aged out (`RETENTION_DAYS`, 30), and longer
+under a legal hold.
+
 A power cut on the laptop at any point is recoverable. The ciphertext is replaced atomically, so
 after a reboot `deploy` runs again from whichever step the ciphertext has reached, and the staging
 file can be rebuilt from it.

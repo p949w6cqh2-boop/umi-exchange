@@ -171,15 +171,24 @@ curl https://app.yourparish.org/health/
 # → {"status": "ok", "db": "ok", "cache": "ok"}
 ```
 
-**9. Schedule a daily backup** (3 AM) — and give it somewhere **off the server** to go.
+**9. Schedule a daily backup** (3 AM), locked, and give it somewhere **off the server** to go.
+The copy holds everyone's names and addresses, so it is locked before it is saved, to a key that
+stays with you. On **your own computer**, `age-keygen -o backup-key.txt` makes the key. That file
+opens every copy: keep it off the server, print it, and put the paper somewhere safe. On the
+server, with the `age1…` line it printed:
+```bash
+sudo apt-get install -y age && sudo mkdir -p /var/backups/umi
+echo "age1…" | sudo tee /var/backups/umi/age-recipients.txt
+```
 Fill the `BACKUP_*` variables in `.env` (any S3-compatible bucket works) and set
 `BACKUP_REQUIRE_REMOTE=1`, so a night the off-site copy fails is a loud error instead
 of a silent local-only backup. Then:
 ```bash
 echo "0 3 * * * cd /opt/umi-exchange && bash scripts/backup.sh" | crontab -
 ```
-A backup is only real once you have restored from it — rehearse with
-`scripts/restore.sh` before launch (we run the same rehearsal on our own instance).
+A backup is only real once you have restored from it — rehearse with `scripts/dr_sim.sh`, on
+the computer that holds the key, before launch (`docs/deploy/vps-runbook.md` §9.1; we run the same
+rehearsal on our own instance).
 
 You're live. Log in at `https://app.yourparish.org/` with the coordinator account
 and create the parish's community (this also generates the join code).

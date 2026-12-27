@@ -649,34 +649,58 @@ goes down or the cert nears expiry.
 
 ## §9 — Daily backups
 
-`scripts/backup.sh` dumps the Postgres DB (gzip) to `/var/backups/umi/`. It expects the DB
-container to be named **`docker-db-1`**, which is exactly what this compose project produces (the
-compose project name defaults to the `docker/` directory), so it works as-is. Note: the dump
-contains only KEK-wrapped ciphertext for the **designated sensitive fields** — casework narratives,
-Person identity, on-behalf-of names, federation payloads — so store backups somewhere that does
-**not** also hold `ENCRYPTION_KEY` from `.env`.
+`scripts/backup.sh` copies the Postgres DB to `/var/backups/umi/`, zipped and **locked**. It expects
+the DB container to be named **`docker-db-1`**, which is exactly what this compose project produces
+(the compose project name defaults to the `docker/` directory), so it works as-is.
 
-🔴 **Do not read that as "the dump is encrypted."** Everything outside those designated fields is
-**plaintext in the dump by design** — community names, member display names, account emails, need
-titles and descriptions (`docs/ethics-and-safety.md`). And when the encrypted tables happen to be
-empty, the dump contains **no ciphertext at all**: measured on 2026-09-11, `grep -c gAAAAA` over
-the live backup returned **0**. A backup is only as protected as the rows that happen to be in it.
-**Check, don't assume:**
+**The lock (since 2026-12-27).** The whole copy is locked with [age](https://github.com/FiloSottile/age)
+before it is written anywhere: the dump goes through `gzip` into `age` as one stream, so only the
+locked file touches a disk. An age key has two halves. The **public** half locks and is all the server
+has. The other half opens, and it stays on your own computer and on paper in a safe place, never on
+the server. No `age`, or no public half: the script makes no copy, says `ERROR`, and sends no
+heartbeat. Setting it up, once:
+
+On **your own computer**:
 
 ```bash
-gunzip -c <dump>.sql.gz | grep -c gAAAAA     # 0 means nothing in it is encrypted
+age-keygen -o backup-key.txt      # prints "Public key: age1…". This file opens every copy: print it too
 ```
+
+On the **server**, with that `age1…` line:
+
+```bash
+sudo apt-get install -y age
+sudo mkdir -p /var/backups/umi
+echo "age1…" | sudo tee /var/backups/umi/age-recipients.txt
+```
+
+Under the key-custody rig you do not type that last line. `scripts/deploy-with-keys.sh` brings the
+public half along on every deploy, and refuses one that the key on your computer could not open
+(`docs/key-custody-design.md`, Tenth entry). A second line in the file is a second key, and either one
+opens every copy made from then on.
+
+**A lost key is a lost copy.** If the file and the paper are both gone, nothing opens these. So keep
+both, and rehearse (§9.1): only opening one proves that the key fits.
+
+**What is inside, once it is open.** The **designated sensitive fields** (casework narratives, Person
+identity, on-behalf-of names, federation payloads) are locked a second time, with `ENCRYPTION_KEYS`.
+Everything else is as it is in the database: community names, member names, account emails, the words
+in an ask (`docs/ethics-and-safety.md`). So an opened copy never lands on a disk: the lines below pour
+it from `age` straight into the database.
+
+A copy whose name ends in `.sql.gz` is from before the lock and opens with `gunzip` alone. The last of
+them ages out 30 days after the change.
 
 The script reads `BACKUP_BUCKET` / `BACKUP_ACCESS_KEY` / `BACKUP_SECRET_KEY` / `BACKUP_ENDPOINT`
 (plus `RETENTION_DAYS` and `BACKUP_REQUIRE_REMOTE`) from `/opt/umi-exchange/.env` itself whenever
 they are not already in its environment — cron runs it with a bare environment, so this fallback
 is what makes the nightly B2 upload actually happen.
 
-1. **Run it once by hand** and confirm a dump appears:
+1. **Run it once by hand** and confirm a locked copy appears:
 
    ```bash
    bash /opt/umi-exchange/scripts/backup.sh
-   ls -la /var/backups/umi/                      # you should see a umi-<timestamp>.sql.gz
+   ls -la /var/backups/umi/                      # you should see a umi-<timestamp>.sql.gz.age
    ```
 
 2. **Install the cron job** — `crontab -e` and add this line (daily at 03:00, logged):
@@ -738,6 +762,34 @@ afford to find out. `scripts/dr_sim.sh` restores into a **scratch** database and
 It refuses to run without an explicit scratch target, and refuses outright if that target is the
 live database.
 
+**On the computer that holds the key.** The server cannot open its own copies, so this is where a
+rehearsal happens now. It needs Docker, `psql` (from August 2025 or later), `age` and this repository
+with its Python packages. The scratch database gets a container of its own, with none of your folders in
+it, and lives in memory (`--tmpfs`), so what was opened never lands on this computer's disk either. The
+script tells `psql` to take the copy as data and obey nothing in it: the copy was written on another
+computer, and this is the one with the key.
+
+```bash
+cd ~/umi-exchange
+# a database of its own, in memory, thrown away afterwards
+docker run -d --name umi-scratch-pg --tmpfs /var/lib/postgresql/data -p 127.0.0.1:5439:5432 \
+  -e POSTGRES_USER=umi -e POSTGRES_PASSWORD=scratch -e POSTGRES_DB=umi_scratch postgres:16-alpine
+until docker exec umi-scratch-pg pg_isready -h 127.0.0.1 -U umi -q; do sleep 1; done
+# last night's copy, still locked
+scp root@<server>:/var/backups/umi/umi-<timestamp>.sql.gz.age ~/
+# open it into the scratch database and check what is in it, asserting a known community survived
+PATH="$PWD/.venv/bin:$PATH" \
+DR_CONFIRM=yes-restore-into-scratch \
+DR_DATABASE_URL=postgres://umi:scratch@127.0.0.1:5439/umi_scratch \
+DR_BACKUP_FILE=~/umi-<timestamp>.sql.gz.age \
+DR_EXPECT_SLUG=<a community's slug> \
+  bash scripts/dr_sim.sh
+# the scratch database holds real names now: remove it the same hour, volumes and all
+docker rm -f -v umi-scratch-pg
+```
+
+**On the server**, only for a copy from before the lock, and only while there still is one:
+
 ```bash
 # a scratch database to restore into — NOT the app's
 # (-d postgres is required: psql defaults the dbname to the user name, and no
@@ -745,14 +797,13 @@ live database.
 docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T db \
   psql -U umi -d postgres -c "CREATE DATABASE umi_scratch;"
 
-# rehearse from the newest LOCAL backup, asserting a known community survives.
 # DR_DOCKER=1 is REQUIRED on this droplet: the stack is dockerized and the db container
 # publishes no port, so without it the script looks for a host psql that isn't there.
 cd /opt/umi-exchange
 DR_DOCKER=1 \
 DR_CONFIRM=yes-restore-into-scratch \
 DR_DATABASE_URL=postgres://umi:$DB_PASSWORD@localhost:5432/umi_scratch \
-DR_EXPECT_SLUG=st-brigids \
+DR_BACKUP_FILE=/var/backups/umi/umi-<timestamp>.sql.gz \
   bash scripts/dr_sim.sh
 ```
 
@@ -766,10 +817,10 @@ scratch database. Defaults it assumes, all overridable: `DR_COMPOSE_FILE=docker/
 It prints row counts, asserts the database is not empty, asserts your known community is present,
 and runs `migrate --check` so a restore onto a stale schema cannot report success. **A rehearsal
 from B2 is the stronger one** — it proves the off-box copy is real, not just that the dump parses.
-Add `DR_BUCKET` / `DR_ACCESS_KEY` / `DR_SECRET_KEY` to do that.
+Add `DR_BUCKET` / `DR_ACCESS_KEY` / `DR_SECRET_KEY` instead of `DR_BACKUP_FILE` to do that.
 
-Drop the scratch database afterwards: `psql -U umi -d postgres -c "DROP DATABASE umi_scratch;"`
-(same `-d postgres` reason as above).
+On the server, drop the scratch database afterwards: `psql -U umi -d postgres -c "DROP DATABASE
+umi_scratch;"` (same `-d postgres` reason as above).
 
 ### §9.2 — Confirm old backups actually disappear
 
@@ -832,13 +883,16 @@ cd /opt/umi-exchange
 docker compose --env-file .env -f docker/docker-compose.prod.yml up -d db
 ```
 
-Copy the chosen dump to the droplet, then:
+The copy is locked, and the key is on your own computer, not here. So pour it in **from there**. The
+copy comes from the old server if it still answers, or from the bucket (the aws CLI in §9):
 
 ```bash
-gunzip -c ~/umi-20260903-030001.sql.gz \
-  | docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T db \
-      psql -U umi -d umi_exchange -v ON_ERROR_STOP=1
+age -d -i ~/.config/umi/age-identity.txt ~/umi-<timestamp>.sql.gz.age | gunzip \
+  | ssh root@<server> 'docker exec -i docker-db-1 psql -U umi -d umi_exchange -v ON_ERROR_STOP=1 -q'
 ```
+
+`-i` names your key file: this instance keeps it at that path. On a day without that computer, the
+identity sheet in the sealed envelope is the same key, typed into a file.
 
 ⚠️ **`ON_ERROR_STOP=1` is not optional.** Without it `psql` reports success after a partial restore,
 which is the worst possible outcome: a board that looks fine and is missing rows.
@@ -875,7 +929,8 @@ A rebuild generates a **new** `SECRET_KEY`, `ENCRYPTION_KEY` and `DB_PASSWORD` (
 only when the dump carries no ciphertext written under the *old* key. **Check before you trust it:**
 
 ```bash
-gunzip -c <dump>.sql.gz | grep -c gAAAAA        # Fernet tokens; expect 0
+# on the computer that holds the key
+age -d -i ~/.config/umi/age-identity.txt <copy>.sql.gz.age | gunzip | grep -c gAAAAA   # Fernet tokens; expect 0
 ```
 
 - **`0`** — nothing in the dump is encrypted; a fresh key orphans nothing. Proceed.

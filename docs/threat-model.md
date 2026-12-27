@@ -35,7 +35,7 @@
 
 | Control | Holds? | Note / gap |
 |---|---|---|
-| Envelope crypto + crypto-shred + KEK in env only | ✅ | DB/backups are opaque without the env KEK; `backup.sh` excludes keys + has a key-guard. **Residual:** host-with-KEK = full PII (unavoidable for a working app — minimise host blast radius). |
+| Envelope crypto + crypto-shred + KEK in env only | ✅ | The designated fields are opaque without the env KEK, in the DB and inside a backup; `backup.sh` excludes keys + has a key-guard. Since 2026-12-27 it also locks each copy **whole**, to a key the host does not hold (`docs/key-custody-design.md`, Tenth entry). **Residual:** host-with-KEK = full PII (unavoidable for a working app — minimise host blast radius). |
 | `case_access()` authz matrix + cross-community isolation | ✅ | Single source of truth; NONE if `member.community_id != case.community_id`. Coordinators get **standard** only; restricted = admin, or the coordinator who opened it or holds it (only while they still coordinate: losing the role ends that, 2026-10-13, L13). |
 | Per-view community/queryset filters (IDOR) | ⚠️ mostly | matches/needs/offers/casework/tags/dashboard all scope `<pk>` to community + membership; consent scopes to `participant=user`. **Gap: no systematic test** asserting cross-community 404 for *every* object view (PR #9 fixed one — its siblings are guarded by convention, not a test). |
 | `SensitiveSessionMiddleware` 4-hr re-auth | ✅ | Gates the `casework` namespace; sync returns 403 JSON; reauth/sw/manifest exempt. |

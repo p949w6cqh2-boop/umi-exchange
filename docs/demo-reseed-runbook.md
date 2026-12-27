@@ -179,5 +179,5 @@ for Marco.
 ## Notes
 
 - Re-running step 3 afterward is safe (idempotent); it only duplicates if step 2 is skipped.
-- If anything looks wrong, the step-0 dump restores via
-  `docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T db psql -U umi umi_exchange < <dumpfile>`.
+- If anything looks wrong, the step-0 dump goes back in from the laptop, which holds the key it is locked
+  to: `docs/deploy-runbook.md`, "Rollback".

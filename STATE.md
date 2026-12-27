@@ -2,7 +2,7 @@
 
 > Authoritative project snapshot. Paste this into a fresh chat (or share the
 > file) so an assistant compares against ground truth instead of guessing.
-> Reflects `main` @ `b0ff2d4b` (merged 2026-12-26 EST).
+> Reflects `main` @ `162f6cd8` (merged 2026-12-26 EST).
 >
 > ⚠️ **Honest scope of this stamp.** The body is kept current **merge-by-merge by the PRs that
 > touch it**, and **a full line-by-line sweep against `main` was run on 2026-10-08**, the first
@@ -365,7 +365,9 @@
   Deploy is **hand-run** (image built on the box, no ghcr push); secrets in a git-ignored `.env`.
   Serves the **fictional St. Brigid's** demo (`seed_demo_parish`). Deploy scaffolding: `Dockerfile` +
   compose (+ prod compose, Caddy, logrotate); scripts `harden.sh`, `backup.sh` (30-day `RETENTION_DAYS`
-  + B2), `restore.sh` (**production** restore), **`dr_sim.sh`** (the DR *rehearsal*: restores into a
+  + B2; **since 2026-12-27 each copy is locked with age before it is written**, and only the steward's key
+  or the envelope opens it), `restore.sh` (**production** restore; for a locked copy it says how, from the
+  laptop), **`dr_sim.sh`** (the DR *rehearsal*, on the computer that holds the key: restores into a
   scratch DB, refuses to touch prod, fails an empty restore, checks a known record + `migrate --check`;
   runbook §9.1), `security_check.sh`; `docs/deployment-checklist.md` incl. **DB-role separation step 0**.
 - **Deploy runbook** `docs/deploy-runbook.md` (added #104): the hand-run droplet sequence. After the

@@ -159,15 +159,23 @@ See `docs/deployment-checklist.md` for the full checklist.
 
 ### Backups
 
+Every copy is locked before it is saved, to a key that stays on your own computer. Make it once,
+there, with `age-keygen -o backup-key.txt`. That file opens every copy: keep it off the server and
+print it.
+
 ```bash
+# On the server: the program that locks, and the PUBLIC half of your key (the age1… line it printed)
+sudo apt-get install -y age && sudo mkdir -p /var/backups/umi
+echo "age1…" | sudo tee /var/backups/umi/age-recipients.txt
+
 # Manual backup
 bash scripts/backup.sh
 
 # Schedule daily (cron)
 ( crontab -l 2>/dev/null; echo "0 3 * * * /opt/umi-exchange/scripts/backup.sh >> /var/log/umi-backup.log 2>&1" ) | crontab -
 
-# Restore
-bash scripts/restore.sh /var/backups/umi/umi-20260325-030000.sql.gz
+# Restore: it says how, from the computer that holds the key
+bash scripts/restore.sh /var/backups/umi/umi-20261228-030000.sql.gz.age
 ```
 
 ### CI/CD

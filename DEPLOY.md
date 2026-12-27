@@ -97,9 +97,17 @@ docker compose -f docker/docker-compose.prod.yml exec app python manage.py creat
 6. Go to Settings → copy the **Join Code** or download the **QR Code**
 7. Share the QR code with your first 10 members
 
-### Step 7: Set Up Daily Backups (2 minutes)
+### Step 7: Set Up Daily Backups (5 minutes)
+
+The copy holds everyone's names and addresses, so it is locked before it is saved, to a key that
+stays with you. On **your own computer**, install [age](https://github.com/FiloSottile/age) and run
+`age-keygen -o backup-key.txt`. That file opens every copy: keep it off the server, and print it.
+Then on the server, with the `age1…` line it printed:
 
 ```bash
+sudo apt-get install -y age && sudo mkdir -p /var/backups/umi
+echo "age1…" | sudo tee /var/backups/umi/age-recipients.txt
+
 # Schedule daily backup at 3 AM
 echo "0 3 * * * /opt/umi-exchange/scripts/backup.sh >> /var/log/umi-backup.log 2>&1" | crontab -
 ```
@@ -166,6 +174,6 @@ docker compose -f docker/docker-compose.prod.yml up -d --build
 | Task | Command |
 |------|---------|
 | Update the app | `cd /opt/umi-exchange && git pull && docker compose -f docker/docker-compose.prod.yml up -d --build` |
-| Check backups | `ls -la /var/backups/umi/` |
+| Check backups | `ls -la /var/backups/umi/` (last night's ends in `.sql.gz.age`) |
 | View server security | `sudo ufw status && sudo fail2ban-client status sshd` |
 | Check disk space | `df -h` |
