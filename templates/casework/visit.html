@@ -30,28 +30,22 @@
         data-user-id="{{ request.user.pk }}"
         class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-4">
     {% csrf_token %}
-    <div>
-      <label class="umi-label">Case</label>
-      {{ form.case }} {{ form.case.errors }}
-    </div>
+    <div>{% include "casework/_box.html" with box=form.case %}</div>
     <div class="grid grid-cols-2 gap-3 text-sm">
-      <div><label class="block text-xs font-medium text-parish-ink/70 mb-1">Kind</label>{{ form.kind }}</div>
-      <div><label class="block text-xs font-medium text-parish-ink/70 mb-1">When</label>{{ form.occurred_at }}</div>
-      <div><label class="block text-xs font-medium text-parish-ink/70 mb-1">Minutes</label>{{ form.duration_minutes }}</div>
-      <div><label class="block text-xs font-medium text-parish-ink/70 mb-1">Where</label>{{ form.location_kind }}</div>
+      <div>{% include "casework/_box.html" with box=form.kind small=1 %}</div>
+      <div>{% include "casework/_box.html" with box=form.occurred_at small=1 %}</div>
+      <div>{% include "casework/_box.html" with box=form.duration_minutes small=1 %}</div>
+      <div>{% include "casework/_box.html" with box=form.location_kind small=1 %}</div>
     </div>
-    <div>
-      <span class="umi-label">Quick actions: tap what you did</span>
+    <fieldset>
+      <legend class="umi-label">Quick actions: tap what you did</legend>
       <div class="flex flex-wrap gap-2 text-sm">{{ form.actions }}</div>
-    </div>
+    </fieldset>
     <div class="grid grid-cols-2 gap-3 text-sm">
-      <div><label class="block text-xs font-medium text-parish-ink/70 mb-1">Aid value ($)</label>{{ form.aid_amount }}</div>
-      <div><label class="block text-xs font-medium text-parish-ink/70 mb-1">Co-visitor</label>{{ form.co_visitor }}</div>
+      <div>{% include "casework/_box.html" with box=form.aid_amount small=1 %}</div>
+      <div>{% include "casework/_box.html" with box=form.co_visitor small=1 %}</div>
     </div>
-    <div>
-      <label class="umi-label">Notes (encrypted at rest)</label>
-      {{ form.body }} {{ form.body.errors }}
-    </div>
+    <div>{% include "casework/_box.html" with box=form.body name="Notes (encrypted at rest)" %}</div>
     {{ form.client_uuid }}
     <div class="flex gap-2">
       <button type="submit" class="flex-1 px-4 py-3 border border-parish-border rounded-lg font-medium text-parish-ink/80 hover:bg-parish-soft">Save draft</button>

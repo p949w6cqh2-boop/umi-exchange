@@ -15,7 +15,7 @@
   <form method="get" class="flex flex-wrap items-center gap-2 mb-4"
         hx-get="{% url 'casework:list' slug=community.slug %}"
         hx-target="#case-rows" hx-trigger="change, submit" hx-push-url="true">
-    <select name="status" class="border border-parish-border rounded-lg px-3 py-2 text-sm">
+    <select name="status" aria-label="Status" class="border border-parish-border rounded-lg px-3 py-2 text-sm">
       <option value="">All statuses</option>
       <option value="open" {% if status_filter == "open" %}selected{% endif %}>Open</option>
       <option value="monitoring" {% if status_filter == "monitoring" %}selected{% endif %}>Monitoring</option>
@@ -24,7 +24,7 @@
     <label class="flex items-center gap-2 text-sm text-parish-ink/80 border border-parish-border rounded-lg px-3 py-2">
       <input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %}> Mine
     </label>
-    <input type="search" name="q" value="{{ q }}" placeholder="Code or paper ref…"
+    <input type="search" name="q" value="{{ q }}" aria-label="Search by case code or paper reference" placeholder="Code or paper ref…"
            class="border border-parish-border rounded-lg px-3 py-2 text-sm flex-1 min-w-40">
     <button type="submit" class="px-3 py-2 text-sm font-medium text-parish-ink/80 border border-parish-border rounded-lg hover:bg-parish-soft">Filter</button>
   </form>
