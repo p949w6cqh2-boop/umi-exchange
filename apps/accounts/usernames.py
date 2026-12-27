@@ -5,7 +5,12 @@ stored as "Martha" and type "martha" the next week. Signing in and both ways bac
 exact capitals, and the paper code was refused with nothing on the page to say why (2026-12-23).
 """
 
+import re
+import unicodedata
+
 from django.contrib.auth import get_user_model
+
+NOT_IN_A_USERNAME = re.compile(r"[^\w.@+-]+")
 
 
 def accounts_named(typed, accounts=None):
@@ -29,7 +34,44 @@ def accounts_named(typed, accounts=None):
     return [account for account in alike if account.get_username().lower() == typed.lower()][:2]
 
 
+def fit(typed):
+    """A typed name the way an account can hold it: "Maria Garcia" is MariaGarcia, "O'Shea" is OShea.
+
+    Django's own check allows letters and numbers of any language and . @ + - _, and refuses the rest,
+    a space too. Sign-up leaves the rest out instead of turning the person away (2026-12-27). An accent
+    can arrive as a letter and a mark, so the two are joined first. Look-alike letters are not: a long
+    s is no s here, as above.
+    """
+    return NOT_IN_A_USERNAME.sub("", unicodedata.normalize("NFC", typed or ""))
+
+
+def counted_as(typed):
+    """The one name under which tries at this username are counted (AuthRateLimitMiddleware).
+
+    Every spelling account_named takes for an account has to come out the same here, or each would
+    get a count of its own. Small letters can bring back a mark (a capital I with a dot does), so the
+    fitting is done again after them.
+    """
+    return fit(fit(typed).lower())
+
+
 def account_named(typed):
-    """The one account a typed username means, or None: nobody has it, or it could be two people."""
+    """The one account a typed username means, or None: nobody has it, or it could be two people.
+
+    A space or a mark doesn't count here, so the name typed at sign-up signs in as it was typed. Only
+    for boxes where a password, a paper code or a phone code is asked as well, and where tries are
+    counted by counted_as. A vouch asks for nothing else, so it goes by accounts_named, to the letter.
+    """
     found = accounts_named(typed)
+    bare = fit(typed)
+    if not found and bare:
+        found = accounts_named(bare)
     return found[0] if len(found) == 1 else None
+
+
+def looks_like_contact(name):
+    """An email address or a phone number, where a name for the board belongs."""
+    name = (name or "").strip()
+    if re.search(r"\S@\S", name):
+        return True
+    return bool(re.fullmatch(r"[\d\s().+-]+", name)) and len(re.sub(r"\D", "", name)) >= 7

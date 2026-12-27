@@ -115,6 +115,8 @@ class RegisterView(CreateView):
             response = super().form_valid(form)
             code = None if email else issue_recovery_code(self.request, self.object)
         login(self.request, self.object, backend="django.contrib.auth.backends.ModelBackend")
+        if note := form.username_note():
+            messages.info(self.request, note)
         if code:
             return render_recovery_code(self.request, code, self.object, continue_url=self.success_url, first_time=True)
         if email:

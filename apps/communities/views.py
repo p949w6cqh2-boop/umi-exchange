@@ -75,6 +75,9 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
         keep_join_code(request, request.GET.get("code", ""))
         return super().dispatch(request, *args, **kwargs)
 
+    def get_form_kwargs(self):
+        return super().get_form_kwargs() | {"username": self.request.user.username}
+
     def get_initial(self):
         initial = super().get_initial()
         code_from_url = self.request.GET.get("code", "")
@@ -134,7 +137,7 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
                 messages.info(self.request, "You are already a member of this community.")
             return redirect("community-feed", slug=community.slug)
 
-        display_name = form.cleaned_data.get("display_name") or self.request.user.username
+        display_name = form.board_name()
         try:
             with transaction.atomic():
                 member = Member.objects.create(
@@ -262,6 +265,9 @@ class CommunityCreateView(LoginRequiredMixin, CreateView):
     form_class = CommunityCreateForm
     template_name = "communities/create.html"
 
+    def get_form_kwargs(self):
+        return super().get_form_kwargs() | {"username": self.request.user.username}
+
     def form_valid(self, form):
         form.instance.created_by = self.request.user
         response = super().form_valid(form)
@@ -276,7 +282,7 @@ class CommunityCreateView(LoginRequiredMixin, CreateView):
         creator = Member.objects.create(
             user=self.request.user,
             community=self.object,
-            display_name=self.request.user.username,
+            display_name=form.board_name(),
             role="admin",
         )
         emit("member.joined", creator, user=self.request.user, request=self.request, details={"role": creator.role})
@@ -1140,7 +1146,7 @@ class VouchMemberView(LoginRequiredMixin, View):
         username = (request.POST.get("username") or "").strip()
         from django.contrib.auth import get_user_model
 
-        from apps.accounts.usernames import accounts_named
+        from apps.accounts.usernames import accounts_named, fit
 
         # The exact username first. Ignoring case only when that finds one account: with "Maria"
         # and "maria" both registered, a case-blind .first() vouched for whichever sorted first
@@ -1155,7 +1161,14 @@ class VouchMemberView(LoginRequiredMixin, View):
             return redirect(back, slug=slug)
         target = found[0] if found else None
         if target is None:
-            messages.error(request, "No account with that username. Check the spelling with your neighbor.")
+            if fit(username) != username:
+                # Never matched for them (accounts_named says why): a vouch lands on who it names.
+                messages.error(
+                    request,
+                    "No account with that username. A username has no spaces. Ask your neighbor to show you theirs.",
+                )
+            else:
+                messages.error(request, "No account with that username. Check the spelling with your neighbor.")
             return redirect(back, slug=slug)
         from django.db import transaction
         from django.utils import timezone as dj_timezone
@@ -1325,6 +1338,8 @@ class IntakeRegisterView(LoginRequiredMixin, TemplateView):
                 request=request,
                 details={"community": self.community.slug},
             )
+        if note := form.username_note("Their"):
+            messages.info(request, note)
         if email and letter_went(send_registration_email, request, user, email):
             messages.success(request, f"Account {user.username} made. A confirmation link went to their email.")
             return redirect(here)

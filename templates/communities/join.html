@@ -47,6 +47,7 @@
           <div>
             <label for="{{ form.display_name.id_for_label }}" class="umi-label">Your name on the board</label>
             {{ form.display_name }}
+            <p id="{{ form.display_name.auto_id }}_helptext" class="text-sm text-parish-ink/70 mt-1.5">{{ form.display_name.help_text }}</p>
             {% if form.display_name.errors %}<p class="text-sm text-red-600 mt-1.5">{{ form.display_name.errors.0 }}</p>{% endif %}
           </div>
           <button type="submit" class="w-full btn-primary">Join</button>
