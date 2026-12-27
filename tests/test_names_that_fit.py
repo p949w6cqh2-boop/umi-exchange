@@ -17,7 +17,7 @@ from django.urls import reverse
 from apps.accounts.credentials import issue
 from apps.accounts.models import RecoveryCredential, User
 from apps.accounts.ratelimit import AUTH_ACCT_LIMIT
-from apps.accounts.usernames import account_named, counted_as, looks_like_contact
+from apps.accounts.usernames import account_named, counted_as, fit, looks_like_contact
 from apps.communities.models import Community, Member, Vouch
 from tests.conftest import CommunityFactory, MemberFactory, UserFactory, register_payload
 
@@ -130,6 +130,15 @@ def test_the_name_as_first_typed_signs_in(typed):
     assert get_user(client) == user
 
 
+def test_an_accent_typed_as_two_marks_is_the_same_name():
+    user = UserFactory(username="JoséLuis")
+    user.set_password(PASSWORD)
+    user.save()
+    client = somewhere()
+    client.post(reverse("login"), {"username": unicodedata.normalize("NFD", "José Luis"), "password": PASSWORD})
+    assert get_user(client) == user
+
+
 def test_a_wrong_password_still_stays_out():
     user = UserFactory(username="MariaGarcia")
     user.set_password(PASSWORD)
@@ -179,9 +188,11 @@ def test_no_spelling_that_opens_an_account_has_a_count_of_its_own(stored):
     user = UserFactory(username=stored)
     ways = [stored, stored.lower(), stored.upper(), stored.title(), f" {stored} ", stored[:2] + " " + stored[2:]]
     ways += [unicodedata.normalize(form, way) for form in ("NFC", "NFD", "NFKC", "NFKD") for way in ways]
-    opens = [way for way in ways if account_named(way) == user]
-    assert opens
-    assert {counted_as(way) for way in opens} == {counted_as(stored)}
+    assert account_named(stored) == user
+    # Same small letters, as typed or fitted. The database finds no more than these, and may find fewer.
+    alike = [way for way in ways if stored.lower() in (way.lower(), fit(way).lower())]
+    assert len(alike) > 5 and all(way in alike for way in ways if account_named(way) == user)
+    assert {counted_as(way) for way in alike} == {counted_as(stored)}
 
 
 def test_a_phone_the_owner_used_before_still_gets_in_when_a_stranger_used_up_the_tries():

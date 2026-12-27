@@ -13,17 +13,22 @@ from django.contrib.auth import get_user_model
 NOT_IN_A_USERNAME = re.compile(r"[^\w.@+-]+")
 
 
+def same_but_for_capitals(one, other):
+    """The same name, or the same email address, letter for letter. Whatever iexact finds goes past this.
+
+    Postgres compares in capitals, which also folds look-alikes: a dotless i is an I to it, a long s
+    an S. AuthRateLimitMiddleware counts tries by what was typed, in small letters, so every spelling
+    that reaches an account must have the same ones.
+    """
+    return one.lower() == other.lower()
+
+
 def accounts_named(typed, accounts=None):
     """The accounts a typed username could mean: the exact one alone, else those that differ only by
     capitals (at most two, which is enough to know it is not one person).
 
     Sign-up has refused a name that differs only by capitals since the 2026-10 bug hunt (L31).
     Accounts made before that can still sit side by side, and each keeps its own exact name.
-
-    Postgres compares in capitals, which also folds look-alikes: a dotless i is an I to it, a long s
-    an S. AuthRateLimitMiddleware counts guesses by the name as typed, in small letters, so each of
-    those would have been a fresh count against one account. Only a name with the same small letters
-    is a match here: every spelling that reaches an account spends from the same count.
     """
     accounts = get_user_model().objects.all() if accounts is None else accounts
     typed = (typed or "").strip()
@@ -31,7 +36,7 @@ def accounts_named(typed, accounts=None):
     if exact is not None:
         return [exact]
     alike = accounts.filter(username__iexact=typed)
-    return [account for account in alike if account.get_username().lower() == typed.lower()][:2]
+    return [account for account in alike if same_but_for_capitals(account.get_username(), typed)][:2]
 
 
 def fit(typed):

@@ -2,6 +2,7 @@
 profile settings."""
 
 import time
+from collections import defaultdict
 
 from csp.decorators import csp_update
 from django.conf import settings as django_settings
@@ -48,7 +49,7 @@ from .forms import (
 from .idle import SESSION_KEY as IDLE_SESSION_KEY
 from .models import RecoveryCredential
 from .ratelimit import check as rate_check
-from .usernames import account_named
+from .usernames import account_named, same_but_for_capitals
 from .verification import (
     EMAIL_DID_NOT_GO_KEY,
     PENDING_EMAIL_KEY,
@@ -419,13 +420,12 @@ class UsernameRecoveryView(FormView):
         # Confirmed addresses only (#172). An unproven address may be a stranger's
         # typo'd-into inbox; mailing it the username hands over half of a takeover.
         # The response below is identical either way, so nothing is enumerable.
-        usernames = list(
-            get_user_model()
-            .objects.filter(email__iexact=email, is_active=True, email_confirmed_at__isnull=False)
-            .order_by("username")
-            .values_list("username", flat=True)
-        )
-        if usernames:
+        proven = get_user_model().objects.filter(is_active=True, email_confirmed_at__isnull=False)
+        names_at = defaultdict(list)
+        for user in proven.filter(email__iexact=email).order_by("username"):
+            if same_but_for_capitals(user.email, email):
+                names_at[user.deliverable_email].append(user.username)
+        for address, usernames in names_at.items():  # the address each account holds, never the one typed in
             body = render_to_string(
                 "emails/username_recovery_email.txt",
                 {"usernames": usernames},
@@ -436,7 +436,7 @@ class UsernameRecoveryView(FormView):
                 "Your Reciprocal Aid Network username",
                 body,
                 None,  # DEFAULT_FROM_EMAIL
-                [email],
+                [address],
                 fail_silently=False,
             )
         return super().form_valid(form)

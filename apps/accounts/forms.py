@@ -6,7 +6,7 @@ from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 
-from .usernames import account_named, fit
+from .usernames import account_named, fit, same_but_for_capitals
 
 User = get_user_model()
 
@@ -28,7 +28,8 @@ class ConfirmedEmailPasswordResetForm(PasswordResetForm):
     """
 
     def get_users(self, email):
-        return (u for u in super().get_users(email) if u.email_confirmed_at is not None)
+        found = super().get_users(email)
+        return (u for u in found if u.email_confirmed_at is not None and same_but_for_capitals(u.email, email))
 
 
 class RegistrationForm(forms.ModelForm):
