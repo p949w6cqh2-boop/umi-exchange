@@ -125,7 +125,7 @@
   {% elif match.status == "accepted" and is_participant %}
   <div class="mt-6">
   {% if not is_it_done %}{% include "matches/_when_contact_closes.html" %}{% endif %}
-  <div class="flex gap-3 mt-3">
+  <div class="flex flex-wrap gap-3 mt-3">
     {# While they're being asked (above), that card has the button for it. #}
     {% if not is_it_done %}
     <form method="post" action="{% url 'match-update' community.slug match.id %}" data-once>

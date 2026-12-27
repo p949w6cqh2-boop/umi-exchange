@@ -54,7 +54,7 @@
   {% include "hub/_your_answer.html" %}
 
   {% if member.is_coordinator %}
-  {# Who is waiting to hear, and a standing door to two pages that no other page linked to (option 586). #}
+  {# Who is waiting to hear, and a standing door to pages that only the top bar, or nothing, leads to (586, 693). #}
   <section class="umi-card umi-rise" aria-labelledby="hub-coordinating-h">
     <p class="umi-kicker" id="hub-coordinating-h">For coordinators</p>
     {% if neighbors_waiting %}
@@ -63,6 +63,7 @@
     <p class="mt-3 flex flex-wrap gap-2">
       <a href="{% url 'community-dashboard' community.slug %}" class="btn-secondary text-sm">Dashboard</a>
       <a href="{% url 'moderation:queue' community.slug %}" class="btn-secondary text-sm">Reports from neighbors</a>
+      <a href="{% url 'community-settings' community.slug %}" class="btn-secondary text-sm">Settings</a>
     </p>
   </section>
   {% endif %}

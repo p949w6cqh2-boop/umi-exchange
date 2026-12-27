@@ -318,6 +318,21 @@
   .umi-timeline-active { background-color: var(--umi-primary); border-color: var(--umi-primary); color: #fff; }
 
   /* Floating chrome — detached, blurred, hairline. */
+  /* ── The bar at the top, and the board's strip of filters ──
+     They stay in view while the page scrolls only where the screen has room for them. A phone with very large text shows
+     the page in a small window, and there they took most of it (key 693). `relative` and not `static`, because the alerts
+     hang from the bar. The name keeps its words whole: when its longest one can't fit beside the buttons, they go under. */
+  .umi-topbar { position: relative; z-index: 10; }
+  .umi-filterbar { position: relative; z-index: 10; }
+  @media (min-height: 480px) {
+    .umi-topbar { position: sticky; top: 0; }
+  }
+  @media (min-width: 360px) and (min-height: 480px) {
+    .umi-filterbar { position: sticky; top: 57px; }
+  }
+  .umi-topbar__row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; }
+  .umi-topbar__name { flex: 1 1 0%; min-width: min-content; overflow-wrap: break-word; }
+
   .umi-header {
     background-color: rgba(255, 255, 255, 0.82);
     -webkit-backdrop-filter: blur(14px) saturate(1.4);
@@ -586,3 +601,16 @@
 .page-prose pre { background: var(--umi-bg-soft); border: 1px solid var(--umi-border); border-radius: 12px; padding: 1em; overflow-x: auto; }
 .page-prose pre code { background: none; padding: 0; }
 .page-prose hr { border: 0; border-top: 1px solid var(--umi-border); margin: 2em auto; width: 60%; }
+
+/* ── A phone with very large text (key 693) ──
+   At 200% it shows the page in half its width, 160 to 215 of these pixels, and the space around the words is given back
+   to them. Last in the file, so it wins over the padding a page gives a card of its own. */
+@media (max-width: 319.98px) {
+  .umi-container { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .umi-container .umi-container { padding-left: 0; padding-right: 0; } /* the home page has one inside the other */
+  .umi-shell { padding: 0.25rem; }
+  .umi-card { padding: 0.875rem !important; }
+  .btn-primary, .btn-secondary, .btn-accent { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+  .umi-bottomnav__tab span { font-size: 0.625rem; white-space: nowrap; }
+  .umi-bottomnav__fab { width: 48px; height: 48px; }
+}

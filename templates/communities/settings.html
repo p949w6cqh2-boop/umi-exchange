@@ -17,7 +17,7 @@
        x-data="copyCode" data-code="{{ community.join_code }}">
     <h2 class="font-serif text-lg font-semibold text-parish-ink">Join Code</h2>
     <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-      <code class="text-2xl font-mono tracking-[0.3em] whitespace-nowrap bg-parish-soft px-4 py-2 rounded-lg select-all"
+      <code class="text-2xl font-mono tracking-[0.3em] whitespace-nowrap max-[319.98px]:text-base max-[319.98px]:tracking-normal bg-parish-soft px-4 max-[319.98px]:px-2 py-2 rounded-lg select-all"
             x-text="code"></code>
       <button @click="copy"
               class="text-sm text-umi-primary hover:text-umi-primary-hover min-h-[44px]"
@@ -270,10 +270,10 @@
     <h2 class="font-serif text-lg font-semibold text-parish-ink">Members ({{ members.count }})</h2>
     <div class="mt-4 space-y-2">
       {% for m in members %}
-      <div class="flex items-center justify-between py-2 border-b border-[var(--umi-border)] last:border-0">
+      <div class="flex flex-wrap items-center justify-between gap-x-3 py-2 border-b border-[var(--umi-border)] last:border-0">
         <span class="text-sm text-parish-ink">{{ m.display_name }}</span>
         {% if is_admin %}
-        <form method="post" class="flex items-center gap-2">
+        <form method="post" class="flex flex-wrap items-center gap-x-2">
           {% csrf_token %}
           <input type="hidden" name="action" value="change_role">
           <input type="hidden" name="member_id" value="{{ m.id }}">
@@ -355,7 +355,7 @@
 
   {# Your pages (§E) — the community in its own words #}
   <div class="umi-card">
-    <div class="flex items-center justify-between gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h2 class="font-serif text-lg font-semibold text-parish-ink">Your pages</h2>
         <p class="text-sm text-parish-ink/70 mt-1">Your community in its own words — the story, the times, the ministries.</p>

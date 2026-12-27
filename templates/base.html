@@ -108,47 +108,49 @@
   <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 bg-[var(--umi-primary)] text-white px-4 py-2 rounded z-50">Skip to content</a>
 
   {% block header %}
-  <header class="umi-header sticky top-0 z-10">
-    <div class="umi-container py-3 flex items-center justify-between">
-      <div class="flex items-center gap-3 min-w-0">
+  {% comment %}Very large text (key 693): under 320 pixels wide this holds the name and "Sign out", and what it leaves
+     out is in the bar at the bottom or on the home page. How it wraps and when it stays in view: input.css.{% endcomment %}
+  <header class="umi-topbar umi-header">
+    <div class="umi-container umi-topbar__row py-3">
+      <div class="umi-topbar__name">
         {% if community %}
           <a href="{% url 'community-feed' community.slug %}"
              class="group inline-flex items-baseline gap-2.5 focus-ring rounded-lg">
-            <span class="shrink-0 w-2 h-2 rounded-[3px] bg-[var(--umi-primary)] self-center transition-transform duration-300 ease-physical group-hover:rotate-45" aria-hidden="true"></span>
+            <span class="shrink-0 w-2 h-2 rounded-[3px] bg-[var(--umi-primary)] self-center transition-transform duration-300 ease-physical group-hover:rotate-45 max-[319.98px]:hidden" aria-hidden="true"></span>
             <span class="font-serif text-lg leading-tight line-clamp-2 sm:text-[1.35rem] font-semibold tracking-tight text-parish-ink">{{ community.name }}</span>
           </a>
         {% else %}
           <a href="{{ home_url }}" class="group inline-flex items-baseline gap-2.5 focus-ring rounded-lg">
-            <span class="shrink-0 w-2 h-2 rounded-[3px] bg-[var(--umi-primary)] self-center transition-transform duration-300 ease-physical group-hover:rotate-45" aria-hidden="true"></span>
+            <span class="shrink-0 w-2 h-2 rounded-[3px] bg-[var(--umi-primary)] self-center transition-transform duration-300 ease-physical group-hover:rotate-45 max-[319.98px]:hidden" aria-hidden="true"></span>
             <span class="font-serif text-base leading-tight sm:text-[1.35rem] font-semibold tracking-tight text-parish-ink">Reciprocal Aid Network</span>
           </a>
         {% endif %}
       </div>
-      <div class="flex items-center gap-3 sm:gap-4">
+      <div class="ml-auto flex items-center {% if not user.is_authenticated %}gap-2 {% endif %}sm:gap-4">
         {% if user.is_authenticated %}
-          {% include "components/_notification_badge.html" %}
+          <div{% if nav_slug %} class="max-[319.98px]:hidden"{% endif %}>{% include "components/_notification_badge.html" %}</div>
           {% comment %}A phone has room for one of these links, in a word. The home page leads to "My tags" too.{% endcomment %}
           {% if community and member %}
-            <a href="{% url 'tags:my-tags' community.slug %}" class="text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] {% if member.is_coordinator or member.role == 'intake' %}hidden sm:flex{% else %}flex{% endif %} items-center whitespace-nowrap">
+            <a href="{% url 'tags:my-tags' community.slug %}" class="ml-1 sm:ml-0 text-sm font-medium text-parish-ink/70 hover:text-parish-ink min-h-[44px] {% if member.is_coordinator or member.role == 'intake' %}hidden sm:flex{% else %}flex max-[319.98px]:hidden{% endif %} items-center whitespace-nowrap">
               My tags
             </a>
           {% endif %}
           {% if community and member and member.role in 'admin coordinator' %}
-            <a href="{% url 'community-settings' community.slug %}" class="text-sm font-medium text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex items-center whitespace-nowrap sm:mr-2" aria-label="Community Settings">
+            <a href="{% url 'community-settings' community.slug %}" class="ml-1 sm:ml-0 text-sm font-medium text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex max-[319.98px]:hidden items-center whitespace-nowrap sm:mr-2" aria-label="Community Settings">
               <span class="sm:hidden">Settings</span><span class="hidden sm:inline">Community Settings</span>
             </a>
           {% elif community and member and member.role == 'intake' %}
-            <a href="{% url 'member-vouch-page' community.slug %}" class="text-sm font-medium text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex items-center whitespace-nowrap sm:mr-2" aria-label="Vouch for a neighbor">
+            <a href="{% url 'member-vouch-page' community.slug %}" class="ml-1 sm:ml-0 text-sm font-medium text-umi-primary hover:text-umi-primary-hover min-h-[44px] flex items-center whitespace-nowrap sm:mr-2" aria-label="Vouch for a neighbor">
               <span class="sm:hidden">Vouch</span><span class="hidden sm:inline">Vouch for a neighbor</span>
             </a>
           {% endif %}
-          <a href="{% url 'account-settings' %}" class="text-parish-ink/70 hover:text-parish-ink min-h-[44px] flex items-center" aria-label="Account settings">
+          <a href="{% url 'account-settings' %}" class="text-parish-ink/70 hover:text-parish-ink min-h-[44px] min-w-[44px] sm:min-w-0 flex {% if nav_slug %}max-[319.98px]:hidden {% endif %}items-center justify-center" aria-label="Account settings">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
           </a>
           <form method="post" action="{% url 'logout' %}" x-data="confirmDialog" class="flex items-center">
             {% csrf_token %}
             <button type="button" @click="show"
-                    class="text-parish-ink/70 hover:text-red-600 min-h-[44px] flex items-center transition-colors"
+                    class="text-parish-ink/70 hover:text-red-600 min-h-[44px] min-w-[44px] sm:min-w-0 flex items-center justify-center transition-colors"
                     aria-label="Sign out" title="Sign out">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
