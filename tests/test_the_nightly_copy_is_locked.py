@@ -14,13 +14,16 @@ somebody takes the lock off, or it stops locking, a test says so.
 
 import gzip
 import os
+import re
 import shutil
 import subprocess
 import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import psycopg
 import pytest
+from django.conf import settings
 
 REPO = Path(__file__).resolve().parent.parent
 BACKUP = REPO / "scripts" / "backup.sh"
@@ -321,17 +324,18 @@ def test_restore_on_the_server_says_where_a_locked_copy_can_be_opened_and_touche
     assert "ON_ERROR_STOP=1" in result.stdout
 
 
-def _rehearse(tmp_path, env, identity="AGE-SECRET-KEY-1NOTAREALONE\n"):
+def _rehearse(tmp_path, env, identity="AGE-SECRET-KEY-1NOTAREALONE\n", pretend_database=True):
     """The rehearsal in its simplest form, with a pretend database that writes down what it is told."""
     tools = tmp_path / "rehearsal-tools"
-    tools.mkdir()
+    tools.mkdir(parents=True)
     told, poured = tmp_path / "told.log", tmp_path / "poured.sql"
     _tool(tools, "age", STAND_IN)
-    _tool(
-        tools,
-        "psql",
-        f'#!/bin/sh\necho "$*" >> {told}\ncase "$*" in *DROP*) ;; *count*) echo 3 ;; *) cat > {poured} ;; esac\n',
-    )
+    if pretend_database:
+        _tool(
+            tools,
+            "psql",
+            f'#!/bin/sh\necho "$*" >> {told}\ncase "$*" in *DROP*) ;; *count*) echo 3 ;; *) cat > {poured} ;; esac\n',
+        )
     _tool(tools, "python3", "#!/bin/sh\nexit 0\n")
     if identity:
         (tmp_path / "identity.txt").write_text(identity)
@@ -358,6 +362,18 @@ def _rehearse(tmp_path, env, identity="AGE-SECRET-KEY-1NOTAREALONE\n"):
     )
 
 
+def _word_and_copy(poured):
+    """The word the rehearsal says to psql first, and then what it poured."""
+    first, _, copy = poured.partition(b"\n")
+    said = re.fullmatch(rb"\\restrict ([0-9a-f]{32})", first)
+    assert said, f"psql was not told to take the copy as data: {first[:80]!r}"
+    return said[1], copy
+
+
+# pg_dump begins and ends its file with a pair of its own. Those two lines are not part of the data.
+WITHOUT_ITS_PAIR = DUMP.replace(b"\\restrict Zm9v\n", b"").replace(b"\\unrestrict Zm9v\n", b"")
+
+
 @pytest.fixture
 def two_nights(tmp_path):
     """An older open copy and a newer locked one, the way a server looks in the first month."""
@@ -374,7 +390,7 @@ def test_the_rehearsal_takes_the_newest_copy_also_when_that_one_is_locked(tmp_pa
 
     assert done.code == 0, done.said
     assert two_nights.newest.name in done.said
-    assert done.poured == DUMP
+    assert _word_and_copy(done.poured)[1] == WITHOUT_ITS_PAIR
 
 
 def test_the_rehearsal_takes_the_newest_copy_from_the_bucket_too(tmp_path, two_nights):
@@ -402,14 +418,14 @@ else cp "{two_nights.backups}/$(basename "$3")" "$4"; fi
 
     assert done.code == 0, done.said
     assert f"B2 s3://bkt/umi-backups/{two_nights.newest.name}" in done.said
-    assert done.poured == DUMP
+    assert _word_and_copy(done.poured)[1] == WITHOUT_ITS_PAIR
 
 
 def test_an_open_copy_can_still_be_rehearsed(tmp_path, two_nights):
     done = _rehearse(tmp_path, {"DR_BACKUP_FILE": str(two_nights.older)}, identity=None)
 
     assert done.code == 0, done.said
-    assert done.poured == b"-- the old one\n"
+    assert _word_and_copy(done.poured)[1] == b"-- the old one\n"
 
 
 @pytest.mark.parametrize(
@@ -423,6 +439,111 @@ def test_a_locked_copy_that_cannot_be_opened_here_stops_before_anything_is_wiped
     assert done.code != 0
     assert says in done.said
     assert done.told == "", "the scratch database was emptied for a copy that could not go in"
+
+
+# ── A copy goes in as data ───────────────────────────────────────────────────
+# A locked copy can only be opened on the computer that holds the key, and what is opened there was
+# written somewhere else. So psql takes it in as data, and obeys nothing in it.
+
+
+def test_the_word_is_a_new_one_each_time(tmp_path, two_nights):
+    words = {
+        _word_and_copy(_rehearse(tmp_path / each, {"DR_BACKUP_FILE": str(two_nights.newest)}).poured)[0]
+        for each in ("once", "again")
+    }
+
+    assert len(words) == 2
+    assert b"Zm9v" not in words
+
+
+FAR = b"--\n" * 30
+
+
+@pytest.mark.parametrize(
+    ("copy", "arrives"),
+    [
+        (
+            b"--\n\\restrict Ab1\n" + FAR + b"\\restrict Ab1\n\\unrestrict Cd2\n" + FAR + b"\\unrestrict Ab1\n",
+            b"--\n" + FAR + b"\\restrict Ab1\n\\unrestrict Cd2\n" + FAR,
+        ),
+        (FAR + b"\\restrict Ab1\n\\unrestrict Ab1\n", FAR + b"\\restrict Ab1\n\\unrestrict Ab1\n"),
+    ],
+    ids=["a-pair-at-the-top", "no-pair-at-the-top"],
+)
+def test_only_the_dumps_own_pair_steps_aside(tmp_path, copy, arrives):
+    """A line that looks like one of the two, further down, is somebody's data and arrives as it was."""
+    (tmp_path / "umi-20261228-030000.sql.gz").write_bytes(gzip.compress(copy))
+    done = _rehearse(tmp_path, {"DR_BACKUP_FILE": str(tmp_path / "umi-20261228-030000.sql.gz")})
+
+    assert _word_and_copy(done.poured)[1] == arrives
+
+
+@pytest.fixture
+def real_scratch_database():
+    """An empty database of its own beside the test one, on a real Postgres, for the real psql."""
+    at = settings.DATABASES["default"]
+    if "postgresql" not in at["ENGINE"] or shutil.which("psql") is None:
+        pytest.skip("needs Postgres and psql")
+    server = f"postgres://{at['USER']}:{at['PASSWORD']}@{at['HOST']}:{at['PORT'] or 5432}"
+    name = f"umi_scratch_{os.getpid()}"
+    with psycopg.connect(f"{server}/postgres", autocommit=True) as steward:
+        steward.execute(f"CREATE DATABASE {name}")
+        try:
+            knows = subprocess.run(  # noqa: S603
+                ["psql", f"{server}/{name}", "-q", "-v", "ON_ERROR_STOP=1"],
+                input="\\restrict a\n\\unrestrict a\n",
+                text=True,
+                capture_output=True,
+            )
+            if knows.returncode:
+                pytest.skip("this psql is from before August 2025 and can't take a copy as data only")
+            yield f"{server}/{name}"
+        finally:
+            steward.execute(f"DROP DATABASE {name} WITH (FORCE)")
+
+
+def test_with_a_real_database_nothing_in_a_copy_is_obeyed(tmp_path, real_scratch_database):
+    obeyed = tmp_path / "obeyed"
+    order = f"\\! touch {obeyed}\n"
+    tables = "".join(
+        f"CREATE TABLE public.{table} (id integer, words text);\n"
+        f"COPY public.{table} (id, words) FROM stdin;\n1\ttwo\\nlines\n\\.\n"
+        for table in (
+            "communities_community",
+            "communities_member",
+            "needs_need",
+            "offers_offer",
+            "audit_auditlog",
+        )
+    )
+
+    whole = f"--\n\\restrict Ab1\n{tables}\\unrestrict Ab1\n"
+
+    def rehearse(folder, dump):
+        folder.mkdir()
+        copy = folder / "umi-20261228-030000.sql.gz"
+        copy.write_bytes(gzip.compress(dump.encode()))
+        return _rehearse(
+            folder,
+            {"DR_BACKUP_FILE": str(copy), "DR_DATABASE_URL": real_scratch_database},
+            pretend_database=False,
+        )
+
+    good = rehearse(tmp_path / "good", whole)
+    assert good.code == 0, good.said
+    with psycopg.connect(real_scratch_database) as look:
+        assert look.execute("SELECT id, words FROM needs_need").fetchall() == [(1, "two\nlines")]
+
+    # Outside the dump's own pair, or with no such pair at all: the word it can't know still holds.
+    for folder, dump in (("after", whole + order), ("without", tables + order)):
+        bad = rehearse(tmp_path / folder, dump)
+        assert not obeyed.exists(), folder
+        assert bad.code != 0, bad.said
+        assert "restore failed" in bad.said
+
+    # The same line does work where psql wasn't told, or the lines above would prove nothing.
+    subprocess.run(["psql", real_scratch_database, "-q"], input=order, text=True, check=True)  # noqa: S603, S607
+    assert obeyed.exists()
 
 
 # ── With the real age ────────────────────────────────────────────────────────

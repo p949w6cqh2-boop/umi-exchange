@@ -25,7 +25,9 @@
 # LOCKED COPIES (.sql.gz.age, every copy made since 2026-12-27) open only where the key is, which is
 # the steward's computer and never the server. So rehearse there. The key is read from
 # UMI_AGE_IDENTITY (default ~/.config/umi/age-identity.txt, the same one the release rig uses), and
-# what was opened goes straight into the scratch database without touching the disk.
+# what was opened goes straight into the scratch database without touching the disk. It goes in as data:
+# psql is told to obey nothing in it (needs a psql from August 2025 or later, as the dumps themselves do).
+# Keep the scratch database in a container of its own, with none of your folders in it.
 #
 # OPTIONAL:
 #   DR_EXPECT_SLUG=st-brigids   assert a known community survived the restore
@@ -206,11 +208,23 @@ if [[ "$LATEST" == *.age ]]; then
     log "locked copy: it opens with the key on this machine."
 fi
 
+# ---- A copy goes in as data --------------------------------------------------
+# psql obeys lines that begin with a backslash, and a copy was written on another computer. So psql is
+# told first, with a word made up here, to take no such line until it hears that word again.
+# pg_dump puts a pair of its own around its file, and only one can be in force: its two lines step aside.
+as_data() {
+    printf '\\restrict %s\n' "$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    LC_ALL=C awk '
+        NR <= 20 && pair == "" && /^\\restrict [A-Za-z0-9]+$/ { pair = $2; next }
+        pair != "" && $0 == "\\unrestrict " pair { next }
+        { print }'
+}
+
 # ---- Wipe the scratch DB and restore ----------------------------------------
 log "wiping scratch schema + restoring (this is the scratch DB only)…"
 run_psql "$DR_DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" \
     || fail "could not reset scratch schema."
-open_copy "$WORK/$LATEST" | run_psql "$DR_DATABASE_URL" -v ON_ERROR_STOP=1 -q \
+open_copy "$WORK/$LATEST" | as_data | run_psql "$DR_DATABASE_URL" -v ON_ERROR_STOP=1 -q \
     || fail "restore failed."
 
 # ---- Verify: row counts + schema/health -------------------------------------
