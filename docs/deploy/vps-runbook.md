@@ -767,7 +767,9 @@ rehearsal happens now. It needs Docker, `psql` (from August 2025 or later), `age
 with its Python packages. The scratch database gets a container of its own, with none of your folders in
 it, and lives in memory (`--tmpfs`), so what was opened never lands on this computer's disk either. The
 script tells `psql` to take the copy as data and obey nothing in it: the copy was written on another
-computer, and this is the one with the key.
+computer, and this is the one with the key. A new Postgres knows only the user it was made with, and a
+copy also names the site's own (`umi_app`), so the script makes the ones the copy names: names only,
+with no password and no way to sign in.
 
 ```bash
 cd ~/umi-exchange
@@ -864,24 +866,40 @@ existing objects and does **not** create the database.
 **So it must go into an EMPTY `umi_exchange`.** §7 step 1 is `migrate`, which creates every table —
 run it first and the restore dies on *"relation already exists."*
 
-⭐ **The restore REPLACES `migrate`; it does not follow it.**
+**And it names a database user that a new server doesn't have.** Its last lines say what `umi_app`,
+the user the site itself signs in as, may do. Without that user every row goes in, and then the restore
+stops: *`role "umi_app" does not exist`*. So that user is made first.
+
+⭐ **The restore makes the tables, so `migrate` comes after it, and the release script runs it.**
 
 | | fresh install (§7) | restoring (this section) |
 |---|---|---|
 | 1 | `up -d` (whole stack) | `up -d db` **only** |
-| 2 | `migrate` | **restore the dump** |
-| 3 | `collectstatic` | `migrate` — applies anything newer than the dump |
-| 4 | `createsuperuser` | `collectstatic` |
-| 5 | — | `up -d app` |
+| 2 | `migrate` | make the site's own database user |
+| 3 | `collectstatic` | **restore the dump** |
+| 4 | `createsuperuser` | the release script: the keys, `migrate`, the site and its timed jobs |
+| 5 | — | `collectstatic`, then the front door (`up -d caddy`) |
 
 #### Restore
 
-Bring up only the database, so the app never sees a half-restored schema:
+It starts from a server with the code, the image and `.env` (§0 to §4), with one difference: leave
+`SECRET_KEY`, `ENCRYPTION_KEY`, `ENCRYPTION_KEYS` and `BLIND_INDEX_KEY` out of `.env`, name and all. The
+release script brings the old server's keys at the end, and it refuses a server whose `.env` has its own.
+
+Bring up only the database, so the app never sees a half-restored schema, and make the site's user in it:
 
 ```bash
 cd /opt/umi-exchange
 docker compose --env-file .env -f docker/docker-compose.prod.yml up -d db
+until docker exec docker-db-1 pg_isready -h 127.0.0.1 -U umi -q; do sleep 1; done
+# a new password for it, kept in .env, where the site looks for it
+grep -q '^APP_DB_PASSWORD=.' .env || printf 'APP_DB_USER=umi_app\nAPP_DB_PASSWORD=%s\n' \
+  "$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> .env
+echo "CREATE ROLE umi_app LOGIN PASSWORD '$(grep '^APP_DB_PASSWORD=' .env | cut -d= -f2-)' NOSUPERUSER NOCREATEDB NOCREATEROLE;" \
+  | docker exec -i docker-db-1 psql -U umi -d umi_exchange -v ON_ERROR_STOP=1 -q
 ```
+
+What that user may do comes with the copy.
 
 The copy is locked, and the key is on your own computer, not here. So pour it in **from there**. The
 copy comes from the old server if it still answers, or from the bucket (the aws CLI in §9):
@@ -910,27 +928,42 @@ docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T db \
 Compare against what you expect from that dump's date. Zeroes mean the restore did not land — stop
 and read the psql output rather than continuing.
 
-#### Then finish as §7 does, minus `migrate`'s table creation
+#### Then start the site, from the computer that holds the keys
+
+Started by hand on the server, it refuses: its keys aren't there, and they aren't in the copy either. The
+release script brings them, applies any migration newer than the dump as the owner of the tables (the
+site's own user may not change them), and starts the site and its timed jobs:
 
 ```bash
-docker compose --env-file .env -f docker/docker-compose.prod.yml run --rm app python manage.py migrate
-docker compose --env-file .env -f docker/docker-compose.prod.yml run --rm app python manage.py collectstatic --noinput
-docker compose --env-file .env -f docker/docker-compose.prod.yml up -d
+UMI_DROPLET=root@<server> scripts/deploy-with-keys.sh deploy
 ```
 
-`migrate` here applies only migrations newer than the dump. **A no-op is the expected result** when
-the backup came from the same release; anything else is real and worth reading.
+**`No migrations to apply` is the expected result** when the backup came from the same release; anything
+else is real and worth reading.
 
-Do **not** run `createsuperuser` — the restored dump already contains the accounts.
+Then the static files, and the front door, which the script leaves alone. Back on the server:
+
+```bash
+cd /opt/umi-exchange
+docker exec docker-app-1 python manage.py collectstatic --noinput
+docker compose --env-file .env -f docker/docker-compose.prod.yml up -d caddy
+```
+
+Do **not** run `createsuperuser` — the restored dump already contains the accounts. The nightly copy's cron
+line is not in it: add that again (§9), or the new server saves nothing.
+
+Pasted from this page on 2026-12-27 onto a throwaway Ubuntu machine, with practice people and practice
+keys: 26 seconds from the empty database to the front page over TLS.
 
 #### About the encryption key on a rebuilt host
 
-A rebuild generates a **new** `SECRET_KEY`, `ENCRYPTION_KEY` and `DB_PASSWORD` (§4). That is safe
-only when the dump carries no ciphertext written under the *old* key. **Check before you trust it:**
+Done as above, the new server has the **old** keys, and only the database passwords are new. One set up
+with the new keys §4 makes is safe only when the dump carries no ciphertext written under the *old* ones.
+**Check before you trust it:**
 
 ```bash
 # on the computer that holds the key
-age -d -i ~/.config/umi/age-identity.txt <copy>.sql.gz.age | gunzip | grep -c gAAAAA   # Fernet tokens; expect 0
+age -d -i ~/.config/umi/age-identity.txt <copy>.sql.gz.age | gunzip | grep -c gAAAAA   # lines with a Fernet token
 ```
 
 - **`0`** — nothing in the dump is encrypted; a fresh key orphans nothing. Proceed.

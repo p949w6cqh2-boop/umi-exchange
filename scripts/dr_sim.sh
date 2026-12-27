@@ -220,6 +220,37 @@ as_data() {
         { print }'
 }
 
+# ---- The database users a copy names -----------------------------------------
+# A copy ends by saying which database user owns each table and what the others may do. A new Postgres
+# knows none of them, and psql stops at the first one it can't find, after every row is already in. So the
+# names are read out of the copy first (never out of what people wrote), and the missing ones are made
+# here: a name only, with no password and no way to sign in. In docker mode "here" is the live server,
+# and a database user belongs to the whole server: there it stops, before anything is wiped.
+users_named() {
+    LC_ALL=C awk '
+        function once(name) { if (!(name in told)) { told[name]; print name } }
+        written { if ($0 == "\\.") written = 0; next }
+        /^COPY .* FROM stdin;$/ { written = 1; next }
+        !/^(ALTER|GRANT|REVOKE) / { next }
+        match($0, / FOR ROLE ("([^"]|"")+"|[a-z_][a-z0-9_$]*) /) { once(substr($0, RSTART + 10, RLENGTH - 11)) }
+        { sub(/( WITH GRANT OPTION)?;$/, "") }
+        match($0, / (TO|FROM) ("([^"]|"")+"|[a-z_][a-z0-9_$]*)$/) {
+            name = substr($0, RSTART + 1); sub(/^(TO|FROM) /, "", name); once(name)
+        }'
+}
+NAMED="$(open_copy "$WORK/$LATEST" | users_named)" || fail "could not read $LATEST to its end. Nothing was wiped."
+# Each name stays as pg_dump wrote it, in quote marks when it needs them, so it goes into SQL as it is.
+while IFS= read -r user <&3; do
+    [ -n "$user" ] || continue
+    THERE="$(run_psql "$DR_DATABASE_URL" -tAc "SELECT count(to_regrole('${user//\'/\'\'}'));")" \
+        || fail "could not ask the scratch database whether it has the database user $user."
+    [ "$THERE" = "0" ] || continue
+    [ "$DR_DOCKER" != "1" ] || fail "$LATEST names the database user $user, and this server has none. In docker mode this is the live server, so none is made and nothing was wiped: rehearse on the computer that holds the key (docs/deploy/vps-runbook.md §9.1)."
+    run_psql "$DR_DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE $user NOLOGIN;" \
+        || fail "could not make the database user $user, which the copy names. Nothing was wiped."
+    log "made the database user $user, which the copy names and this server didn't have. Nobody can sign in with it."
+done 3<<< "$NAMED"
+
 # ---- Wipe the scratch DB and restore ----------------------------------------
 log "wiping scratch schema + restoring (this is the scratch DB only)…"
 run_psql "$DR_DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" \

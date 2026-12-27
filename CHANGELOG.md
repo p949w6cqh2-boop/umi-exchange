@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **If the server ever has to be built again, the saved copy goes all the way back in.** Everything in
+  it went back, and then it stopped at the very last step. We found that by trying one out, and fixed it.
+  Then we rebuilt the whole site from a saved copy on a practice machine, with made-up people, and it
+  answered.
 - **The copy we save each night is locked.** Every night the site saves a copy of itself, in case the
   server ever breaks. Now each copy is locked before it's saved anywhere, and the key that opens it isn't
   on the server. Someone who got hold of one couldn't read it.
