@@ -146,6 +146,7 @@ def names_due():
 
     from django.db.models import DateTimeField, ExpressionWrapper, F, Q
 
+    from apps.holds.late import Due
     from apps.holds.services import held_needs_q
 
     kept_for = timedelta(days=NEED_PII_RETENTION_DAYS)
@@ -155,7 +156,7 @@ def names_due():
         .exclude(held_needs_q())
         .annotate(due=ExpressionWrapper(F("updated_at") + kept_for, output_field=DateTimeField()))
     )
-    return [("ask that names somebody", "asks that name somebody", rows)]
+    return [Due("ask that names somebody", "asks that name somebody", rows, held_needs_q)]
 
 
 def shred_aged_need_pii(looked=False):
@@ -180,11 +181,11 @@ def shred_aged_need_pii(looked=False):
     if everything_held():  # legal hold on everything (docs/specs/legal-hold.md)
         return "Legal hold in force on everything: no need was shredded"
     forget_closed_copies()  # a deleted post's copy that a hold kept past its report, once the hold ends
-    [(_, _, aged)] = due = names_due()
+    due = names_due()
     if not looked and (why_not := stop(*due)):
         return why_not
     count = 0
-    for need in aged:
+    for need in due[0].rows:
         Need.objects.filter(pk=need.pk).update(on_behalf_of=None, on_behalf_of_dek=None)
         emit("need.pii_shredded", need, details={"policy": f"retention_{NEED_PII_RETENTION_DAYS}d"})
         count += 1

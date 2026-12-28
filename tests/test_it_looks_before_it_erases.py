@@ -15,6 +15,7 @@ from apps.audit.models import AuditLog
 from apps.casework.models import CaseFile
 from apps.casework.tasks import CASE_RETENTION_DAYS, shred_aged_cases, shred_case_content
 from apps.casework.tests.conftest import _encryption_key, make_user, world  # noqa: F401
+from apps.holds.models import LegalHold
 from apps.needs.models import Need
 from apps.needs.tasks import NEED_PII_RETENTION_DAYS, shred_aged_need_pii
 from apps.people.models import Person
@@ -195,3 +196,51 @@ def test_what_a_hold_keeps_is_not_late(steward):
     shred_aged_need_pii()
     assert says(held) == "Maria Garcia" and says(on_time) is None
     assert mail.outbox == []
+
+
+@pytest.mark.parametrize("scope", ["need", "community", "all"])
+def test_a_hold_that_just_ended_stops_nobody_elses_erasing(scope):
+    """What it kept is late because of the hold. Everybody else's day never moved."""
+    kept = an_ask(35)
+    about = {"need": {"need": kept}, "community": {"community": kept.community}, "all": {}}[scope]
+    ended = timezone.now() - dt.timedelta(days=2)
+    LegalHold.objects.create(scope=scope, reference="M-1", released_at=ended, **about)
+    on_time = an_ask(1)
+    shred_aged_need_pii()
+    assert says(on_time) is None and says(kept) is None
+    assert mail.outbox == []
+
+
+@pytest.mark.parametrize("scope", ["case", "person"])
+def test_the_same_goes_for_a_case(world, scope):  # noqa: F811
+    case = a_case(world, 35)
+    ended = timezone.now() - dt.timedelta(days=2)
+    LegalHold.objects.create(
+        scope=scope, reference="M-1", released_at=ended, **{scope: case if scope == "case" else world.person}
+    )
+    shred_aged_cases()
+    assert not says(case) and not says(world.person)
+    assert mail.outbox == []
+
+
+def test_a_hold_that_ended_long_ago_explains_nothing(steward):
+    kept = an_ask(35)
+    ended = timezone.now() - dt.timedelta(days=8)
+    LegalHold.objects.create(scope="need", need=kept, reference="M-1", released_at=ended)
+    shred_aged_need_pii()
+    assert says(kept) == "Maria Garcia" and len(mail.outbox) == 1
+
+
+def test_the_letter_says_what_to_look_at_and_what_each_answer_means(steward):
+    an_ask(35)
+    shred_aged_need_pii()
+    letter = mail.outbox[0]
+    assert letter.subject == "The board stopped before erasing, and needs you to look"
+    for words in (
+        "Nothing was erased",
+        "Is that right?",
+        "No: then its clock is wrong",
+        "There is no undo",
+        "this week",
+    ):
+        assert words in letter.body, words

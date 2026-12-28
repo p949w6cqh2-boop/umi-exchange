@@ -4,12 +4,15 @@ When something has, the server's clock or a setting may be wrong, or the job sto
 comes back. So a sweep asks here first. With anything more than a week late it erases nothing, and whoever runs the
 server hears of it once a week, until they have looked (`manage.py retention`).
 
-A sweep hands over (one, many, rows): what to call one of them and several, and the rows, each with the moment it was
-`due` to go.
+What a legal hold kept is late because of the hold. So for the week after one ended, that is no reason to stop: it
+would keep everybody else's details past their day.
 """
 
+from collections.abc import Callable
 from datetime import timedelta
+from typing import NamedTuple
 
+from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.formats import date_format
 
@@ -17,8 +20,20 @@ from apps.accounts.superusers import tell_superusers
 from apps.audit.models import AuditLog
 from apps.audit.services import emit
 
+from .models import LegalHold
+
 LATE = timedelta(days=7)
 PAUSED = "retention.paused"
+
+
+class Due(NamedTuple):
+    """What a sweep hands over: what to call one of them and several, the rows, each with the moment it was `due` to
+    go, and the question which of them some holds keep (apps/holds/services.py)."""
+
+    one: str
+    many: str
+    rows: QuerySet
+    held: Callable
 
 
 def _day(moment):
@@ -27,7 +42,7 @@ def _day(moment):
 
 def waiting(*kinds, longer_than=timedelta(0)):
     """What is due, for longer than this: of each kind the first row, how many, and both in words."""
-    for one, many, rows in kinds:
+    for one, many, rows, _ in kinds:
         rows = rows.filter(due__lt=timezone.now() - longer_than).order_by("due")
         first, count = rows.first(), rows.count()
         if first:
@@ -36,6 +51,10 @@ def waiting(*kinds, longer_than=timedelta(0)):
 
 def stop(*kinds):
     """What a sweep answers instead of erasing, or nothing when it may go on."""
+    ended = LegalHold.objects.filter(released_at__gt=timezone.now() - LATE)
+    if ended.filter(scope=LegalHold.SCOPE_ALL).exists():
+        return ""  # until then nothing could go
+    kinds = [kind._replace(rows=kind.rows.exclude(kind.held(ended))) for kind in kinds]
     late = list(waiting(*kinds, longer_than=LATE))
     if not late:
         return ""
@@ -52,12 +71,16 @@ def _tell(late):
         emit(PAUSED, first, details={"late": count, "since": timezone.localtime(first.due).date().isoformat()})
     found = "\n".join(f"  {words}" for _, _, words in late)
     tell_superusers(
-        "Erasing is paused on the Reciprocal Aid Network",
+        "The board stopped before erasing, and needs you to look",
+        "Nothing was erased, and nothing will be until you've looked. This can wait until after breakfast.\n\n"
         "The board erases old details by itself: a name in an ask a year after it's over, and what a case says seven "
-        "years after it closes. It looks every day, so nothing should wait long.\n\n"
-        f"Today it found something that was due more than a week ago, so it stopped and erased nothing:\n\n{found}\n\n"
-        f"The server's clock may be wrong (it says {_day(timezone.now())}), or the board stood still for a while, or a "
-        "legal hold just ended.\n\n"
+        "years after it closes. It looks every day, so nothing should wait long. Today it found something that was due "
+        f"more than a week ago:\n\n{found}\n\n"
+        f"The server thinks today is {_day(timezone.now())}. Is that right?\n\n"
+        "No: then its clock is wrong. Don't erase anything until that is fixed.\n"
+        "Yes: then the board probably stood still for a while, or somebody changed how long things are kept.\n\n"
         "To see what is waiting: python manage.py retention\n"
-        "To erase it, once you've looked: python manage.py retention --apply\n\nReciprocal Aid Network",
+        "To erase it, once you've looked: python manage.py retention --apply\n"
+        "There is no undo. But these people were promised an end date, so please look this week.\n\n"
+        "Reciprocal Aid Network",
     )

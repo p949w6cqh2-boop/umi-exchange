@@ -83,6 +83,9 @@ def followup_overdue_digest():
     return sent
 
 
+DRAFT_DAYS = 3  # the case page says it to whoever saves a draft
+
+
 def discard_stale_drafts():
     """Discard case-note drafts untouched for >72h (design §3.11). Per-row via the
     state machine (draft -> discarded) so each is audited and the model's delete()
@@ -95,7 +98,7 @@ def discard_stale_drafts():
 
     if everything_held():
         return "Legal hold in force on everything: no draft was discarded"
-    cutoff = timezone.now() - timezone.timedelta(hours=72)
+    cutoff = timezone.now() - timezone.timedelta(days=DRAFT_DAYS)
     stale = CaseNote.objects.filter(status=CaseNote.STATUS_DRAFT, updated_at__lt=cutoff).exclude(
         case__in=CaseFile.objects.filter(held_cases_q())
     )
@@ -224,7 +227,8 @@ def cases_due():
 
     from django.db.models import DateTimeField, ExpressionWrapper, F, Max
 
-    from apps.holds.services import held_cases_q
+    from apps.holds.late import Due
+    from apps.holds.services import held_cases_q, held_persons_q
 
     from .models import CaseFile
 
@@ -239,7 +243,10 @@ def cases_due():
     people = _aged_subjects(cutoff).annotate(
         due=ExpressionWrapper(Max("case_files__closed_at") + kept_for, output_field=DateTimeField())
     )
-    return [("closed case", "closed cases", cases), ("person", "people", people)]
+    return [
+        Due("closed case", "closed cases", cases, held_cases_q),
+        Due("person", "people", people, held_persons_q),
+    ]
 
 
 def shred_aged_cases(looked=False):
@@ -256,7 +263,8 @@ def shred_aged_cases(looked=False):
 
     if everything_held():  # legal hold on everything (docs/specs/legal-hold.md)
         return "Legal hold in force on everything: no case was shredded"
-    [(_, _, aged), _] = due = cases_due()
+    due = cases_due()
+    aged = due[0].rows
     if not looked and (why_not := stop(*due)):
         return why_not
     count = 0

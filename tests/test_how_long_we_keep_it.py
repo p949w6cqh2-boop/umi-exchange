@@ -6,6 +6,7 @@ each line of it is held to the code here.
 import re
 from datetime import timedelta
 from html import unescape
+from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -122,3 +123,29 @@ def test_the_pages_name_the_lengths_of_time_the_code_keeps():
         if words is None or words not in " ".join((REPO / path).read_text().split())
     ]
     assert not wrong, "\n".join(wrong)
+
+
+@pytest.mark.parametrize(
+    "what, said, module, name, length",
+    [
+        (
+            '"On behalf of" names on fulfilled or expired requests',
+            "12 months",
+            "apps.needs.tasks",
+            "NEED_PII_RETENTION_DAYS",
+            365,
+        ),
+        ("Casework notes (closed cases)", "seven years", "apps.casework.tasks", "CASE_RETENTION_DAYS", 2555),
+        (
+            "Contact details exchanged across communities",
+            "until fulfilled + 72 hours",
+            "apps.federation.outbox",
+            "CONTACT_GRACE_HOURS",
+            72,
+        ),
+    ],
+)
+def test_a_number_that_erases_is_the_one_the_page_promises(what, said, module, name, length):
+    """The number itself, not a word about it: what a slip here erases never comes back."""
+    assert _schedule()[what][0] == said, "the page changed: change the number here and in the code with it"
+    assert getattr(import_module(module), name) == length
