@@ -12,6 +12,8 @@
 - **Coordinators still see an ask after it runs out.** It used to leave their page the same day, as if somebody
   had helped. Now it stays on a list of its own for 30 days, or until it's posted again. And a red number of
   days means two weeks or more. It used to be red for everybody.
+- **Two parts the site is built from are newer.** One of them is the filter that keeps the pages coordinators
+  write to plain words, lists and links.
 - **Our emails keep your words to themselves.** An email from the board used to say what you asked for and
   who answered. Now it says that something happened, like "Someone offered to help with your ask," and the
   rest is waiting for you on the board. Coordinators' reminders work the same way: how many are late, and
