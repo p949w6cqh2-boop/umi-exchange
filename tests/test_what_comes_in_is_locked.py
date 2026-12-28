@@ -27,12 +27,12 @@ COMPUTERS = {
 def unlocked(text):
     """What a list holds that is not one version with a fingerprint."""
     entries = re.split(r"\n(?=\S)", text.strip())
-    exact = re.compile(r"[A-Za-z0-9._-]+==[^\s\\;*]+(\s*;[^\\]+)?\s*\\\n")
+    exact = re.compile(r"[A-Za-z0-9._-]+(\[[a-z0-9,_-]+\])?==[^\s\\;*]+(\s*;[^\\]+)?\s*\\\n")
     return [e.split("\n")[0] for e in entries if not (e.startswith("#") or exact.match(e) and FINGERPRINT.search(e))]
 
 
 def versions(name):
-    lines = re.findall(r"^([A-Za-z0-9._-]+)==([^\s\\;]+)", Path(f"{name}.txt").read_text(), re.M)
+    lines = re.findall(r"^([A-Za-z0-9._-]+)(?:\[[^\]]+\])?==([^\s\\;]+)", Path(f"{name}.txt").read_text(), re.M)
     return {canonicalize_name(package): version for package, version in lines}
 
 
@@ -176,12 +176,31 @@ def test_what_it_suggests_is_a_small_step():
     assert {"markdown", "nh3"} <= set(re.findall(r"[\w-]+", alone)), "what turns a page's text into a page moves alone"
 
 
+def test_it_leaves_out_what_does_not_start_here():
+    """The tools that take pictures of our pages want a newer Node than the computer has that runs them."""
+    npm = Path(".github/dependabot.yml").read_text().split("package-ecosystem: npm\n")[1].split("package-ecosystem:")[0]
+    ignored = npm.split("ignore:")[1]
+    assert {"playwright", '"@axe-core/playwright"'} <= set(re.findall(r"dependency-name: (\S+)", ignored))
+
+
+def test_a_list_it_wrote_is_read_like_our_own(tmp_path):
+    """Our script writes psycopg==3.3.10 and GitHub's robot psycopg[binary]==3.3.10. pip takes both. While only ours was
+    read, every suggestion it made for the site's packages was red, whatever was in it."""
+    fingerprint = " \\\n    --hash=sha256:" + "a" * 64
+    text = f"psycopg[binary]==3.3.10{fingerprint}\n    # via -r x\nsentry-sdk[django]==3.1.0{fingerprint}\n"
+    (tmp_path / "its.txt").write_text(text)
+    assert unlocked(text) == []
+    assert versions(tmp_path / "its") == {"psycopg": "3.3.10", "sentry-sdk": "3.1.0"}
+
+
 @pytest.mark.parametrize(
     "look, text",
     [
         (unlocked, "django>=5.0"),
         (unlocked, "django==5.2.20"),
         (unlocked, "django==5.* \\\n    --hash=sha256:" + "a" * 64),
+        (unlocked, "psycopg[binary]>=3.1 \\\n    --hash=sha256:" + "a" * 64),
+        (unlocked, "psycopg[binary]==3.3.10"),
         (unlocked, "django==5.2.20 \\\n    --hash=sha256:abc"),
         (unlocked, "git+https://example.org/django"),
         (loose_installs, "      - run: pip install -r requirements.txt"),

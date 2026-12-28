@@ -30,6 +30,10 @@ updates:
     ignore:
       - dependency-name: tailwindcss
         update-types: ["version-update:semver-major"]
+      # The tools that take pictures of our pages. From playwright 1.66 and axe 4.14 on they want Node 22, and the
+      # computer they run on has 18. When it has a newer one, these two lines go.
+      - dependency-name: playwright
+      - dependency-name: "@axe-core/playwright"
   - package-ecosystem: github-actions
     directory: /
     schedule:
