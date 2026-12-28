@@ -277,6 +277,7 @@ def test_nobody_puts_contact_details_there_by_mistake(typed):
         "Maria (jo1ned Mar 3, 2026)",
         "Maria (jo\u0131ned Mar 3, 2026)",  # an i without its dot
         "Maria (jo\u200bined Mar 3, 2026)",  # a space of no width
+        "Maria (\U0001d409oined Mar 3, 2026)",  # a bold J
         "Maria (j\u043eined Mar 3, 2026)",  # an o from the Cyrillic alphabet
         "Maria \uff08\uff4a\uff4f\uff49\uff4e\uff45\uff44 Mar 3, 2026\uff09",  # wide letters
     ],
@@ -310,6 +311,14 @@ def test_an_empty_box_still_means_the_username_and_the_page_says_so_first():
     page = client.get(reverse("community-join")).content.decode()
     assert "Leave it empty" in page and "<strong>maria</strong>" in page
     client.post(reverse("community-join"), {"join_code": community.join_code, "display_name": ""})
+    assert Member.objects.get(user=user).display_name == "maria"
+
+
+@pytest.mark.parametrize("typed", ["\u3164", "\u200b\u200b", " \ufe0f"])
+def test_a_name_nobody_can_see_is_an_empty_box(typed):
+    community = CommunityFactory()
+    user = UserFactory(username="maria")
+    signed_in(user).post(reverse("community-join"), {"join_code": community.join_code, "display_name": typed})
     assert Member.objects.get(user=user).display_name == "maria"
 
 

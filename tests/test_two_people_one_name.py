@@ -71,6 +71,14 @@ def test_two_with_one_name_are_told_apart_by_the_day_they_joined():
         ("Maria", "Maria, joined Mar 3, 2026"),
         ("Maria", "Maria (Mar 3, 2026)"),
         ("Maria", "Maria \u3010Mar 3, 2026\u3011"),
+        ("Maria", "Maria, Mar 3, 2026"),
+        ("Maria", "Maria (mom)"),
+        ("Maria", "Maria 2"),
+        ("Maria", "\U0001d40caria"),  # a bold M, which has no small letter of its own
+        ("Maria", "Mar\u034fia"),  # three that show nothing
+        ("Maria", "Maria\ufe0f"),
+        ("Maria", "Mar\u3164ia"),
+        ("\u263a", "\u263a\ufe0f"),
     ],
 )
 def test_names_that_only_look_the_same_count_as_the_same(one, other):
@@ -88,6 +96,8 @@ def test_names_that_only_look_the_same_count_as_the_same(one, other):
         ("\u0930\u093e\u092e", "\u0930\u0940\u092e\u093e"),  # Ram and Reema, whose vowels are marks
         ("\u0410\u043d\u043d\u0430", "\u0418\u043d\u043d\u0430"),  # Anna and Inna, in Cyrillic
         ("Maria (mom)", "Maria (daughter)"),
+        ("Maria 2", "Maria 3"),
+        ("Maria Lopez", "Maria 2"),
         ("(1)", "(2)"),
         ("\U0001f642", "\U0001f643"),
     ],

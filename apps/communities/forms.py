@@ -4,7 +4,7 @@ from django.utils.html import format_html
 from apps.accounts.usernames import looks_like_contact
 
 from .models import Community
-from .names import says_when_they_joined
+from .names import plain, says_when_they_joined
 from .validators import sanitize_text_field
 
 INPUT = "w-full border border-gray-300 rounded-lg px-3 py-3 text-base min-h-[44px]"
@@ -38,6 +38,8 @@ class BoardNameMixin(forms.Form):
 
     def clean_display_name(self):
         name = sanitize_text_field(self.cleaned_data.get("display_name", ""))
+        if not plain(name):
+            name = ""  # nothing anybody could see, so it's an empty box
         if looks_like_contact(name):
             raise forms.ValidationError(
                 "Everyone on the board sees this name, so don't use your email or phone number."

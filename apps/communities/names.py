@@ -19,32 +19,39 @@ _SAME_SHAPE = str.maketrans(
     "\u0430\u0432\u0435\u043a\u043c\u043d\u043e\u0440\u0441\u0442\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d\u0131",
     "abezhikmnoptyx" + "abekmhopctyxsijhldqwi",
 )
+# Letters and marks that show nothing. (So does whatever Unicode calls a format sign, Cf.)
+_UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\ufe00-\ufe0f\U000e0100-\U000e01ef]")
 _JOINED = re.compile("j[o0][i1l]ned")
 
 
-def _plain(name):
-    """Without its capitals and accents. The vowel signs of Hindi and its neighbors are no accents, and stay."""
-    return "".join(c for c in unicodedata.normalize("NFKD", name.casefold()) if not unicodedata.combining(c))
+def plain(name):
+    """What there is to see of it, without capitals and accents. Hindi's vowel signs are no accents, and stay."""
+    small = unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", name).casefold())
+    seen = (c for c in _UNSEEN.sub("", small) if unicodedata.category(c) != "Cf")
+    return "".join(c for c in seen if not unicodedata.combining(c)).strip()
 
 
 def _letters(text):
     """And without its spaces, dots and dashes: what is left of it for somebody who reads quickly."""
-    return "".join(c for c in text if unicodedata.category(c)[0] in "LMN").translate(_SAME_SHAPE)
+    letters = "".join(c for c in text if unicodedata.category(c)[0] in "LMN")
+    return letters.translate(_SAME_SHAPE) or text
 
 
-def _looks(name):
-    """What to compare. A day that stands behind a name is no part of it: only the board says who joined when."""
-    plain = _plain(name)
-    end = next(
-        (i for i, c in enumerate(plain) if unicodedata.category(c) == "Ps" and re.search(r"\d", plain[i:])), None
-    )
-    before = _JOINED.split(_letters(plain[:end]))[0]
-    return before or _letters(plain) or plain
+def _readings(name):
+    """What it can be taken for: itself first. With a number or a bracket in it, also each start of it before that.
+
+    Beside a Maria, "Maria 2" and "Maria (mom)" are Marias too, and so is one with a day behind her name: only the
+    board says who joined when. Beside each other they differ, and are left alone.
+    """
+    text = plain(name)
+    last = max((i for i, c in enumerate(text) if c.isdigit() or unicodedata.category(c) == "Ps"), default=-1)
+    ends = [i for i, c in enumerate(text[: last + 1]) if i and unicodedata.category(c)[0] not in "LMN"]
+    return [_letters(text), *(_letters(text[:i]) for i in ends)]
 
 
 def says_when_they_joined(name):
     """Whether somebody typed that into their own name. The two boxes for a board name ask for just the name."""
-    return bool(_JOINED.search(_letters(_plain(name))))
+    return bool(_JOINED.search(_letters(plain(name))))
 
 
 def tell_apart(people, among=()):
@@ -55,11 +62,17 @@ def tell_apart(people, among=()):
     people = list(people)
     if not people:
         return people
-    alike = defaultdict(dict)
+    named, taken_for, readings = defaultdict(dict), defaultdict(dict), {}
     for member in [*among, *people]:
-        alike[_looks(member.display_name)][member.pk] = timezone.localtime(member.joined_at)
+        readings[member.pk] = itself, *starts = _readings(member.display_name)
+        named[itself][member.pk] = timezone.localtime(member.joined_at)
+        for start in starts:
+            taken_for[start][member.pk] = named[itself][member.pk]
     for member in people:
-        joined = alike[_looks(member.display_name)]
+        itself, *starts = readings[member.pk]
+        joined = named[itself] | taken_for[itself]
+        for start in starts:
+            joined |= named[start]
         when = joined[member.pk]
         same_day = sum(other.date() == when.date() for other in joined.values()) > 1
         day = date_format(when, r"M j, Y \a\t g:i A" if same_day else "M j, Y")
@@ -69,4 +82,4 @@ def tell_apart(people, among=()):
 
 def by_name(people, among=()):
     """The same, sorted the way a list of names is read. Of two with one name, whoever joined first comes first."""
-    return sorted(tell_apart(people, among), key=lambda member: (_plain(member.display_name), member.joined_at))
+    return sorted(tell_apart(people, among), key=lambda member: (plain(member.display_name), member.joined_at))
