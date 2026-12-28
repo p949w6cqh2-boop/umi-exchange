@@ -30,6 +30,9 @@
 
 ## Shots — `shots/`, 390px-first + 1280 desktop, keyed variant states at 390
 
+The pictures aren't kept here: a picture stays as it was when the page moves on. Open a page in a browser, or run
+the script under "Rebuild": it draws them into `shots/`, which git leaves alone.
+
 Same matrix as mid-fi: screens 02–10 both widths; variants at 390 — 03 `empty`,
 04 `coordinator`/`published`, 05 `draft`/`hidden`, 07 `anon`/`coord`/`empty`,
 09 `coord`. 27 captures.
