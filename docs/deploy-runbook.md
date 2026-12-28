@@ -1,7 +1,7 @@
 # Deploy Runbook — reciprocalaid.network
 
-How to push a merged `main` to production. Companion to `DEPLOY.md` (first-time
-server setup); this is the **recurring deploy** you run after every merge you want live.
+How to push a merged `main` to production. Companion to
+`docs/deploy/vps-runbook.md` (first-time server setup); this is the **recurring deploy** you run after every merge you want live.
 
 > **Updated 2026-10-08 for key custody** (`docs/key-custody-design.md`), the same change #216
 > made to the reseed runbook. The droplet is now `root@157.230.185.124` (the `143.244.167.7`
@@ -19,15 +19,10 @@ server setup); this is the **recurring deploy** you run after every merge you wa
 
 ## Why deploy is manual
 
-`.github/workflows/deploy.yml` runs on every push to `main`, but **both of its jobs wait for a
-switch**: `PUBLISH_IMAGE` for the image upload, `DEPLOY_ENABLED` for the deploy (both default unset
-⇒ **skipped**). This is a deliberate ruling (2026-07-16, and 2026-12-27 for the image): a check that
-is red on every push trains us to ignore red, and red must mean *stop*. So a merge by itself uploads
-nothing and deploys nothing.
-
-Nothing reaches production until a human runs the steps below. (The droplet also runs a
-**locally built** `umi-exchange:local`, not the GHCR image — so `scripts/deploy.sh`'s
-`docker compose pull app` is not the path this droplet uses. Build locally, as below.)
+GitHub tests a change and does nothing else with it. No workflow there deploys, and none uploads a copy of the
+site. `tests/test_nothing_leaves_by_itself.py` turns red when a step could. So a merge changes `main`, and
+nothing reaches production until a human runs the steps below. The droplet builds its own image,
+`umi-exchange:local`.
 
 ## Prerequisites
 
@@ -92,8 +87,8 @@ docker image ls umi-exchange    # it must be in this list
 #    the app code is baked in via COPY (no source bind-mount, only a logs volume),
 #    so pull + restart alone serves the OLD page. Unchanged layers stay cached, so
 #    a no-op rebuild is fast.
-#    Always pass -f docker/Dockerfile: that is the file CI's Docker Build Test and
-#    the GHCR push build, so this is the image CI has actually proved. The root
+#    Always pass -f docker/Dockerfile: that is the file CI's Docker Build Test
+#    builds, so this is the image CI has actually proved. The root
 #    Dockerfile is a convenience alias kept identical to it — a bare `docker build .`
 #    is fine, but name the canonical one here so the two can never quietly diverge.
 #    --build-arg GIT_SHA stamps the image with the commit it was built from; /health/
@@ -276,15 +271,8 @@ Then step 7's checks. The droplet checkout is left detached at `<previous-sha>`:
 2026-12-26 this note said that would start the app without keys. It has them, unless the droplet has
 restarted; the rig is here because it also migrates and starts the worker in the right order.)
 
-## Turning on real auto-deploy (later)
+## If a machine should ever deploy (later)
 
-Set the repo variables `PUBLISH_IMAGE=true` and `DEPLOY_ENABLED=true`. From then on, **every** push to `main`
-deploys itself via the workflow's SSH job (host/user/key live in repo secrets
-`DEPLOY_HOST` / `DEPLOY_USER` / `DEPLOY_SSH_KEY`). This is a standing change — leave it
-off while you still want a hand on the wheel per deploy.
-
-⚠️ **Under key custody, do not turn it on as it stands.** The workflow's job runs
-`scripts/deploy.sh` on the droplet, which pulls an image this droplet does not use, migrates as the
-site's own database user, which may not change tables, and after a restart would find no keys. The
-age identity lives only on the steward's laptop by design, so no workflow can decrypt the keys. Auto-deploy needs a change to the
-custody design first (`docs/key-custody-design.md`), decided by the steward.
+There was a switch for that until 2026-12-28. It is gone, because it could not have worked: the age identity
+that opens the keys lives only on the steward's laptop by design, so no workflow can start the site. A machine
+that deploys needs a change to the custody design first (`docs/key-custody-design.md`), decided by the steward.

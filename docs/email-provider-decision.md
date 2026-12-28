@@ -46,8 +46,8 @@ These are not preferences. They are what the application will actually do.
 - **The safe-fail default is console.** Nothing leaves the box until credentials exist. As of
   2026-08-19, `printenv EMAIL_HOST_USER` on the droplet returns **empty** — so today, production
   mail is still written to a log and delivered nowhere.
-- **`DEFAULT_FROM_EMAIL` currently defaults to `noreply@umifoundation.org`**, a domain the project
-  does not control. It must become an address on a domain it does.
+- **`DEFAULT_FROM_EMAIL` has to be an address on a domain the project controls.** The default,
+  `noreply@localhost`, reaches nobody (until 2026-12-28 it named a domain that isn't ours).
 
 ## The decisive fact: what actually leaves the box
 

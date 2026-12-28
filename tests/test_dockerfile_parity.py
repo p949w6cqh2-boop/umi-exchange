@@ -1,7 +1,7 @@
 """The root Dockerfile is a convenience alias for docker/Dockerfile — keep them identical.
 
-docker/Dockerfile is canonical: CI's Docker Build Test and the GHCR push both build it
-(.github/workflows/ci.yml, deploy.yml). The root copy exists so a bare `docker build .`
+docker/Dockerfile is canonical: CI's Docker Build Test builds it
+(.github/workflows/ci.yml). The root copy exists so a bare `docker build .`
 works. They drifted once — the root copy carried an extra libffi-dev — and the droplet's
 hand-run deploy built from the root file, so production ran an image CI had never proved.
 Prose in a header comment did not hold the line; this test does.

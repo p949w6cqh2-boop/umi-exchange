@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# These jobs test. Their pass may read our code and nothing else, and none of them sends a copy anywhere:
+# tests/test_nothing_leaves_by_itself.py turns red when that changes.
+permissions:
+  contents: read
+
 env:
   PYTHON_VERSION: "3.12"
   DJANGO_SETTINGS_MODULE: config.settings.development

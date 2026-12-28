@@ -25,7 +25,7 @@
 ## The founder's hand-list
 
 1. **Pick the provider.** Constraints that matter here: the FROM domain should be one we
-   control (`DEFAULT_FROM_EMAIL` currently defaults to `noreply@umifoundation.org` — use an
+   control (`DEFAULT_FROM_EMAIL` defaults to `noreply@localhost`, which reaches nobody — use an
    address on a domain you can set SPF/DKIM for, e.g. `noreply@reciprocalaid.network`), free
    or near-free at parish volume (tens of emails/week), and no parishioner data beyond the
    recipient address ever goes to the provider (these emails carry a username or a reset

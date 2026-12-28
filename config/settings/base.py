@@ -390,7 +390,7 @@ WHITENOISE_ROOT = BASE_DIR / "root_files"
 # Console backend for dev; set EMAIL_BACKEND to django.core.mail.backends.smtp.EmailBackend
 # in production and configure SMTP settings via environment variables.
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="noreply@umifoundation.org")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="noreply@localhost")
 SERVER_EMAIL = env("SERVER_EMAIL", default=DEFAULT_FROM_EMAIL)
 
 # SMTP settings (only used when EMAIL_BACKEND is smtp)

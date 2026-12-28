@@ -118,7 +118,7 @@ also serves the protocol at `/protocol/` and the raw spec at `/protocol/spec.md`
 
 ```bash
 # On your server:
-git clone https://github.com/your-org/umi-exchange.git /opt/umi-exchange
+git clone https://github.com/p949w6cqh2-boop/umi-exchange.git /opt/umi-exchange
 cd /opt/umi-exchange
 
 # Harden the server first
@@ -133,7 +133,7 @@ cp .env.example .env
 # blind-index key collides with an encryption key.
 
 # Update Caddyfile with your domain
-export DOMAIN=yourdomain.org
+export DOMAIN=yourdomain.example
 
 # Launch
 docker compose -f docker/docker-compose.prod.yml up -d
@@ -141,7 +141,7 @@ docker compose -f docker/docker-compose.prod.yml exec app python manage.py migra
 docker compose -f docker/docker-compose.prod.yml exec app python manage.py createsuperuser
 
 # Verify
-curl https://yourdomain.org/health/
+curl https://yourdomain.example/health/
 ```
 
 See `docs/deployment-checklist.md` for the full checklist.
@@ -180,9 +180,11 @@ bash scripts/restore.sh /var/backups/umi/umi-20261228-030000.sql.gz.age
 
 ### CI/CD
 
-GitHub Actions workflows are provided:
+One GitHub Actions workflow is provided:
 - `.github/workflows/ci.yml`: Lint, security scan, tests, Docker build on every push
-- `.github/workflows/deploy.yml`: Build, push to GHCR, deploy via SSH on merge to `main`. Off until you set the repo variables `PUBLISH_IMAGE` and `DEPLOY_ENABLED`
+
+It tests, and that is all. No workflow uploads or deploys anything. A release is made by hand, step by step:
+`docs/deploy-runbook.md`.
 
 ### Scaling
 

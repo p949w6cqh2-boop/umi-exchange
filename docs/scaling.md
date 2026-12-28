@@ -77,7 +77,7 @@ Or run a separate worker container:
 
 ```yaml
 worker:
-  image: ghcr.io/your-org/umi-exchange:latest
+  image: umi-exchange:local
   command: python manage.py qcluster
   env_file: ../.env
   depends_on:
@@ -91,7 +91,7 @@ Since sessions are stored in Redis (not in local memory), multiple app instances
 
 ```yaml
 app:
-  image: ghcr.io/your-org/umi-exchange:latest
+  image: umi-exchange:local
   deploy:
     replicas: 3
 ```

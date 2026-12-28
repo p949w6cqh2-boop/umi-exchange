@@ -464,6 +464,10 @@
 - **The written steps for putting an update live are clearer.** Nothing you can see changed.
   Reaching our server is now a step of its own, so the commands meant for the server run there
   and not on the computer they were typed on.
+- **Setting up your own board? Every address in our guides is ours now.** A few of them were made up. Now each
+  one leads to our own code, or it's plainly an example that you replace with your own.
+- **Our code only goes where somebody sends it.** When we change the site, a computer at GitHub tests it. It
+  could also send out a ready-made copy of the program. That step is gone, and a test keeps it gone.
 
 ## 2026-10-18
 
