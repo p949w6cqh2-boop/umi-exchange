@@ -401,6 +401,9 @@ EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
+# A link that sets a new password works for a day, the longest NIST allows for a recovery code sent by email
+# (SP 800-63B-4, 4.2.1.2). Django's own default is three days. The email and the page say "one day".
+PASSWORD_RESET_TIMEOUT = 24 * 60 * 60
 
 # Subject prefix for admin error emails
 EMAIL_SUBJECT_PREFIX = env("EMAIL_SUBJECT_PREFIX", default="[UMI] ")

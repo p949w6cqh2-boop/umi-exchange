@@ -61,7 +61,7 @@ were only the first three, from before the alerts existed.) An alert is one of t
 | leaves the box | does not leave the box |
 |---|---|
 | the recipient's email address | any casework narrative or `Person` record |
-| a one-time link, a username, or the new address after a change | what an ask or an offer says |
+| a link that works once (for a new password it is good for a day), a username, or the new address after a change | what an ask or an offer says |
 | an alert: one of our letters, and a link, which names the community | who offered, who answered, who was reported |
 | for a coordinator with follow-ups that are late: how many | the title, date or case number of a follow-up |
 | when a coordinator starts a password reset: that coordinator's board name and the community, so that a reset nobody asked for can be told apart from one they did | |
