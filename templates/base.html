@@ -89,6 +89,13 @@
       document.head.appendChild(copy);
     }, true);
   </script>
+  {% comment %}Before a page changes in place, htmx keeps a copy of how it looked, in the browser, also after
+     somebody signs out. The next person at that computer could read it. So it keeps none, and Back asks
+     for the page again (787, 2026-12-28).{% endcomment %}
+  <meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+  <script nonce="{{ request.csp_nonce }}">
+    try { localStorage.removeItem("htmx-history-cache"); } catch (e) { /* no storage, so no copy */ }
+  </script>
   <script src="{% static 'js/htmx.min.js' %}" defer
     data-fallback-src="https://unpkg.com/htmx.org@1.9.11"
     data-fallback-integrity="sha384-0gxUXCCR8yv9FM2b+U3FDbsKthCI66oH5IA9fHppQq9DDMHuMauqq1ZHBpJxQ0J0"></script>
