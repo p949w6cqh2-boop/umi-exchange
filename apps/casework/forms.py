@@ -186,8 +186,9 @@ class CaseCreateForm(CaseworkForm):
         self.fields["assigned_to"].queryset = Member.objects.filter(
             community=community, is_active=True, role__in=("coordinator", "admin")
         )
-        user_ids = Member.objects.filter(community=community, is_active=True).values_list("user_id", flat=True)
-        self.fields["existing_consent"].set_up(community, user_ids)
+        # Only somebody in that list can be the one who agreed (check_consent_choice), so nobody else is named here.
+        them = Member.objects.filter(community=community, is_active=True, user__in=persons.values("linked_user"))
+        self.fields["existing_consent"].set_up(community, them.values_list("user_id", flat=True))
 
     def clean(self):
         data = super().clean()

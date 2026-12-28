@@ -112,7 +112,7 @@ def agreed(world):
     def _make(**what):
         ours = {"grantee_type": "community", "grantee_id": world.community.pk, "granted_to": world.community.name}
         given = {**ours, "scope": ["case_records"], "purpose": "Case records", "method": "digital", **what}
-        return Consent.objects.create(participant=world.subject_u, **given)
+        return Consent.objects.create(**{"participant": world.subject_u, **given})
 
     Consent.objects.filter(pk=world.consent.pk).update(status="revoked", revoked_at=timezone.now())
     return _make
@@ -156,6 +156,18 @@ def test_a_consent_for_something_else_is_not_offered(world, auth, u, agreed, why
     client.post(u("consent", pk=world.case.pk), {"consent_mode": "existing", "existing_consent": str(no.pk)})
     world.case.refresh_from_db()
     assert world.case.consent_id is None, "nor for a case opened in an emergency"
+
+
+def test_the_consents_name_nobody_the_list_of_people_leaves_out(world, auth, u, agreed):
+    """Only somebody in that list can be the one who agreed, so the second list says no more than the first."""
+    yes = agreed()
+    nobody_wrote_them_down = agreed(participant=world.plain_u)
+    client = auth(world.coord2_u)
+    assert list(_list(client.get(u("create")), "existing_consent")) == [str(yes.pk)]
+    CaseFile.objects.filter(pk=world.case.pk).update(sensitivity=CaseFile.SENS_RESTRICTED)
+    assert _list(client.get(u("create")), "existing_consent") == {}, "a case this coordinator can't open"
+    offered = _list(auth(world.admin_u).get(u("create")), "existing_consent")
+    assert str(yes.pk) in offered and str(nobody_wrote_them_down.pk) not in offered
 
 
 def test_an_old_consent_that_names_us_only_in_words_still_counts(world, auth, u, agreed):
