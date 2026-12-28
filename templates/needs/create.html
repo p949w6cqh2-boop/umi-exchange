@@ -15,21 +15,7 @@
     {% csrf_token %}
     {% if form.non_field_errors %}<p class="text-sm text-red-600" role="alert">{{ form.non_field_errors.0 }}</p>{% endif %}
 
-    {# Category grid #}
-    <fieldset>
-      <legend class="umi-label">What kind of help do you need?</legend>
-      <div class="grid grid-cols-3 sm:grid-cols-5 gap-3" role="radiogroup">
-        {% for cat in categories %}
-        <label class="flex flex-col items-center justify-center min-w-[64px] min-h-[64px] border-2 rounded-xl cursor-pointer transition-colors
-                      hover:border-parish-border hover:bg-parish-soft has-[:checked]:border-[var(--umi-primary)] has-[:checked]:bg-[#E8F2F1]">
-          <input type="radio" name="category" value="{{ cat.id }}" class="sr-only" {% if form.is_bound %}{% if form.category.value|stringformat:"s" == cat.id|stringformat:"s" %}checked{% endif %}{% elif forloop.first %}checked{% endif %}>
-          <span class="text-2xl">{{ cat.icon }}</span>
-          <span class="text-xs tracking-tight sm:tracking-normal text-center mt-1">{{ cat.name }}</span>
-        </label>
-        {% endfor %}
-      </div>
-      {% if form.category.errors %}<p class="text-sm text-red-600 mt-1" role="alert">{{ form.category.errors.0 }}</p>{% endif %}
-    </fieldset>
+    {% include "components/_category_grid.html" with question="What kind of help do you need?" line=form.about_the_kind %}
 
     {# Title #}
     <div x-data="charCount">
@@ -49,6 +35,7 @@
     {# Urgency #}
     <fieldset>
       <legend class="umi-label">How urgent?</legend>
+      <p class="text-sm text-parish-ink/80 mb-2"><strong>If someone is in danger right now, call 911 first.</strong> Neighbors may not see this for a while.</p>
       <div class="flex flex-wrap gap-3" role="radiogroup">
         {% for value, label in form.fields.urgency.choices %}
         <label class="flex items-center gap-2 px-4 py-3 rounded-lg border-2 cursor-pointer min-h-[48px] transition-colors

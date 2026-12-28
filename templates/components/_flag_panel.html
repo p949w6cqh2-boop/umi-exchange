@@ -23,8 +23,9 @@
     {% include "components/_danger_line.html" %}
     <div>
       <label for="id_flag_reason" class="umi-label">What's the concern?</label>
-      <select name="reason" id="id_flag_reason"
+      <select name="reason" id="id_flag_reason" required
               class="w-full border border-[var(--umi-border)] rounded-lg px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-[var(--umi-primary)]">
+        <option value="">Pick one</option>
         <option value="fake">Seems fake or misleading</option>
         <option value="unsafe">Unsafe or threatening</option>
         <option value="spam">Spam or off-topic</option>
