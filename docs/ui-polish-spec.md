@@ -124,6 +124,6 @@ Alpine attributes, `{% url %}`s, and ARIA intact.
 ## 3. Execution Rules
 - Presentation only — no view/URL/model/endpoint changes.
 - Do NOT hand-edit `static/css/output.css`.
-- Recompile at the end: `npx tailwindcss@3.4.14 -i static/css/input.css -o static/css/output.css --minify`
+- Recompile at the end: `npm ci --ignore-scripts && npm run css`
 - Verify: `pytest -q` (template-render smoke) and, ideally, eyeball the feed + a detail page.
 - Keyring: draft on a branch, **do not push to `main`**; report what changed.

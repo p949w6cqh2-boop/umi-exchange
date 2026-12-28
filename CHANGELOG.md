@@ -66,6 +66,11 @@
 - **A tireless neighbor walks through the whole site.** Before anything new goes live, a test opens every
   page there is, reads the name of every box and types something odd in it. It found five small corners
   that ended in "Something went wrong," and those are fixed.
+- **What the site is built from stays put.** Every new version used to pick up the newest of everything
+  that same minute, so what went live was never quite what we had tested. Now there's a list with the
+  exact version of every part, a file that isn't the one on the list is turned away, and what goes live is
+  what we tested. Once a month we look at what's newer. And 35 tools the site never needed stay out of it.
+  The tools that make the look of the site are on a list like that too now, moved on to versions without known holes.
 - **If the server ever has to be built again, the saved copy goes all the way back in.** Everything in
   it went back, and then it stopped at the very last step. We found that by trying one out, and fixed it.
   Then we rebuilt the whole site from a saved copy on a practice machine, with made-up people, and it
@@ -656,7 +661,7 @@ left open.
   private parts of the board are locked, and until now the only copy of the locked key file lived
   on one laptop. Now a copy goes beside every nightly backup, still locked, so the backup can be
   restored even if that laptop is lost. The key that opens it stays with the steward and in a sealed
-  envelope at the parish.
+  envelope.
 - **No email? You now get a recovery code on paper.** Until now, if you signed up without an
   email and forgot your password, there was no way back in. Now, when you sign up without an
   email, we show you a short code once, to write down or print. If you ever forget your password,

@@ -144,6 +144,7 @@ from apps.casework.tasks import register_schedule as _c; _c()"
 | Apply security patches | Automatic (unattended-upgrades) | — |
 | Database backup | Daily (cron) | `scripts/backup.sh` |
 | Review logs | Weekly | `cat /var/log/logwatch-daily.txt` |
+| Move what the site is built from on to newer versions | Monthly, by a pull request GitHub opens (`.github/dependabot.yml`), or by hand | `bash scripts/renew-lock.sh` on a branch, then the whole test suite. Nothing the site is built from moves by itself: `requirements*.txt` and `package-lock.json` name every package in one version with its fingerprints |
 | Update Docker images | Monthly | `docker compose pull && docker compose up -d` |
 | Test backup restore | Quarterly | `scripts/dr_sim.sh`, on the computer that holds the key (vps-runbook §9.1) |
 | Rotate secrets | Annually | `SECRET_KEY`: regenerate + restart. Encryption keys: **never simply regenerate** — that orphans every encrypted field. Prepend the new key to `ENCRYPTION_KEYS`, run `manage.py rotate_keks`, verify, then drop the old key (`docs/envelope-rollout-runbook.md`). `BLIND_INDEX_KEY` needs a re-index after it changes (`manage.py backfill_person_bidx --reindex --apply`, `docs/runbooks/key-rotation.md`) — leave it |

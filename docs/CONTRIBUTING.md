@@ -8,7 +8,8 @@ Tailwind · WhiteNoise · gunicorn · django-q2 (optional) · Argon2. Server-ren
 ```bash
 git clone <repo> && cd umi-exchange
 python -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt  # locked: exact versions, checked by fingerprint
+# (on a Windows computer add: -r requirements-windows.txt)
 
 # REQUIRED: field-encryption key. Envelope/crypto tests FAIL CLOSED without it
 # (production refuses to boot without it, by design). Generate one for local use:
@@ -38,7 +39,8 @@ Two gotchas that will bite a fresh clone:
 
 **CSS — never hand-edit `static/css/output.css`** (it's compiled + minified). Recompile:
 ```bash
-npx tailwindcss@3.4.14 -i static/css/input.css -o static/css/output.css --minify
+npm ci --ignore-scripts  # the tools on the list, package-lock.json, checked by fingerprint
+npm run css
 ```
 
 ## Verify gate (mirrors CI; pass all before a PR)

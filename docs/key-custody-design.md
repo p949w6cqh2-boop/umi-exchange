@@ -58,13 +58,13 @@ Three changes, in order:
    from the laptop that decrypts the keys over SSH straight into the container environment.
    Compromising the droplet alone now yields ciphertext, not keys.
 
-3. **Second role: the parish holds break-glass.** A sealed envelope goes into the parish
-   office safe containing: a printed copy of the age identity, one page of plain-English
-   instructions, and the succession note from `docs/governance.md`. Opening the envelope is
-   a two-person act (pastor + one named trustee), is logged, and triggers immediate key
-   rotation (`manage.py rotate_keks`) once a new steward is in place. Reaching the keys now
-   requires either the steward's laptop OR two named parish people at the safe — at least
-   two distinct roles, neither of which is "whoever roots the droplet."
+3. **Second role: break-glass.** A sealed envelope, kept apart from the laptop and the droplet,
+   holds a printed copy of the age identity, one page of plain-English instructions, and the
+   succession note from `docs/governance.md`. Opening it takes two people together, is logged, and
+   triggers immediate key rotation (`manage.py rotate_keks`) once a new steward is in place. Who
+   the two are, and where it is kept, is written on paper and not here. Reaching the keys now
+   requires either the steward's laptop OR those two people together, so at least two distinct
+   roles, neither of which is "whoever roots the droplet."
 
 ## Named residuals (accepted, not hidden — the gate deserves honesty)
 
@@ -81,7 +81,7 @@ Three changes, in order:
   the sidecar / managed-store fallback this bullet offered. **What a root attacker can still
   read: the tmpfs file and process memory, while the app runs. Nothing after a reboot.**
 - **Availability coupling.** ~~The droplet can no longer restart the app unattended after a
-  reboot; the steward's laptop (or the safe) is needed.~~ For a parish notice-board this is
+  reboot; the steward's laptop (or the envelope) is needed.~~ For a parish notice-board this is
   an acceptable trade: hours of downtime are annoying; a silent key theft is a betrayal.
   The uptime monitor (monitoring runbook) makes the downtime loud.
   ⚖️ **What was built, 2026-10-08 (this section was never updated after the build):** the
@@ -450,7 +450,7 @@ Both defects below are fixed, and the rehearsal was re-run end to end against pr
 ### ⭐ The availability residual is FALSE — corrected, not softened
 
 §Named residuals says: *"The droplet can no longer restart the app unattended after a reboot; the
-steward's laptop (or the safe) is needed."*
+steward's laptop (or the envelope) is needed."*
 
 **Tested by rebooting production.** `uptime` returned `0 minutes`, all four containers came back
 **unattended**, the app was healthy in ~30 seconds with **all three keys present**, and `.env` still

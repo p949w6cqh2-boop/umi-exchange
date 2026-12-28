@@ -15,7 +15,7 @@
 |---|---|---|
 | **Steward** | Jasiah (founder) | Runs the ministry day-to-day (the pastor's mandate, 2026-08-12) and the software: deploys, admin seat, key custody day-to-day. |
 | **Pastor** | the parish pastor | The ministry's authority, not its operator: can HALT the board outright, names and removes coordinators and the steward's ministry mandate, co-holds refusal power. Runs nothing day-to-day. |
-| **Keeper of the envelope** | Two people the parish knows: the pastor and one named trustee. Who they are, and where the envelope is kept, is written on paper and not here. | Break-glass custody of the sealed key envelope (see `docs/key-custody-design.md`; the printed instructions are `docs/envelope-instructions.md`). Two-person act to open, always logged. |
+| **Keeper of the envelope** | Two people. Who they are, and where the envelope is kept, is written on paper and not here. | Break-glass custody of the sealed key envelope (see `docs/key-custody-design.md`; the printed instructions are `docs/envelope-instructions.md`). Two-person act to open, always logged. |
 | **Coordinators** | People of the parish, named by the pastor. Who they are is written on paper and not here. Somebody besides the steward holds a coordinator's seat on the live board (checked there). | Day-to-day care: propose matches, see accepted connections for safety, freeze/remove an account that harms someone (every act on the audit record). |
 
 That table, filled with real names, is the whole point: after it is filled, no single
@@ -36,12 +36,13 @@ only matters in rare moments. His entire burden:
 
 - **Halt** — one phone call, only if something is wrong. No monitoring, no meetings.
 - **Refuse** — co-decide only IF a legal demand for data ever arrives. Rare by design.
-- **The envelope** — sits sealed and put away. Zero effort unless succession or
-  break-glass happens.
 - **Serious complaints** — hears a problem about the steward only when the parish office
   cannot resolve it (see the complaint path below).
 - **Appoint / remove** — his existing pastoral authority applied to this ministry; not
   new work.
+
+The envelope is sealed and put away, and asks nothing of anybody unless succession or
+break-glass happens.
 
 Everything else — the board, the neighbors, the coordinators, the machines — is the
 steward's, by the pastor's own mandate. What the pastor may not delegate away is the

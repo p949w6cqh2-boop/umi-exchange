@@ -356,8 +356,8 @@ because they are not yet true. Each item names how you know it is done.
   sheet, typed back in by hand, opened the key file on the stick and matched the keys the live site
   runs on (the steward's report), and the stick's copy was checked byte for byte against the steward's.
   ⚖️ **2026-12-08, later that day: ticked on the steward's decision, with one line of the envelope's
-  checklist still open.** The written rule for opening it is unchanged: two people together, the
-  pastor and the named trustee (`docs/envelope-instructions.md`). The envelope line in the
+  checklist still open.** The written rule for opening it is unchanged: two people together
+  (`docs/envelope-instructions.md`). The envelope line in the
   appointment checklist of `docs/governance.md` stays open.
 
 - [x] **There is a written incident, breach, and legal-request response plan.** Done when a document
@@ -537,7 +537,7 @@ proven. In operation, by the gate's own receipts: an outage alert reaches a pers
 restored for real and its retention checked; a written plan covers a breach, a demand for data and a
 meeting gone wrong; more than one person holds authority over the live board; and no key sits in a
 file on the server's disk, because deploys decrypt them on the steward's laptop, with a sealed spare
-(reported by the steward) for the pastor and the named trustee to open together.
+(reported by the steward) that only two people together may open.
 Not yet true, and named here as gaps: a verbal yes recorded by a coordinator is only as good as the
 person who heard it; consent under duress is indistinguishable from free consent; revoking consent
 does not itself shred data; while the server runs, the keys are in its memory, and a full compromise

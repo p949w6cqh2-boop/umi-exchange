@@ -1,0 +1,36 @@
+# Nothing the site is built from moves by itself (requirements*.txt, package-lock.json, the helpers in workflows/, the
+# image in the Dockerfiles). So once a month GitHub opens one pull request for each of the four with everything moved
+# on. The whole suite runs on it, and a person decides.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories: ["/", "/docker"]
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

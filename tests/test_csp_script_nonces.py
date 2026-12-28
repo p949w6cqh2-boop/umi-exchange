@@ -7,6 +7,8 @@ through static/js/actions.js; the CDN fallback for htmx and Alpine is a nonce'd 
 Stage 2, Alpine's CSP build and dropping 'unsafe-eval', is a change of its own.
 """
 
+import base64
+import hashlib
 import re
 from pathlib import Path
 
@@ -80,3 +82,13 @@ def test_the_cdn_fallback_scripts_say_where_to_fall_back_to():
         tag = next(t for t in TAG.findall(base) if local in t)
         assert 'data-fallback-src="https://unpkg.com/' in tag, tag
         assert 'data-fallback-integrity="sha384-' in tag, tag
+
+
+@pytest.mark.parametrize("name", ["htmx.min.js", "alpine-csp.min.js"])
+def test_our_copy_is_the_makers_copy(name):
+    """Every page runs our own copy of these two, and the page names the fingerprint of the maker's. They must be one
+    and the same file: nobody reads a script this small and this dense, so this is what would tell a changed one."""
+    base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    said = re.search(r'data-fallback-integrity="sha384-([^"]+)"', base[base.index(f"js/{name}") :])[1]
+    ours = hashlib.sha384((TEMPLATES.parent / "static/js" / name).read_bytes()).digest()
+    assert base64.b64encode(ours).decode() == said
