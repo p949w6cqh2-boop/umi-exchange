@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.views.generic import TemplateView
 
 from apps.communities.models import Community, Member
+from apps.communities.names import tell_apart
 from apps.matches.models import Match
 from apps.matches.waiting import nobody_on, waiting_on_a_yes
 from apps.needs.models import Need
@@ -68,6 +69,14 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         ctx["community"] = c
         ctx["member"] = self.member
         ctx["waiting"] = waiting_on_a_yes(self.member)
+        tell_apart(
+            [
+                who
+                for row in [*ctx["waiting"].to_tell, *ctx["waiting"].told]
+                for who in (row.member, row.match.helper_member, row.match.need.requester)
+            ],
+            among=c.members.filter(is_active=True),
+        )
         ctx["active_needs"] = Need.objects.filter(community=c, status="open").count()
         ctx["active_offers"] = Offer.objects.filter(community=c, status="active").count()
         ctx["pending_matches"] = Match.objects.filter(need__community=c, status="proposed").count()

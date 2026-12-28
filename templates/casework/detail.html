@@ -46,8 +46,8 @@
         <p class="text-sm text-parish-ink/70 mt-1">{{ subject.note }}</p>
         {% endif %}
         <p class="text-sm text-parish-ink/70 mt-1">
-          Opened {{ case.intake_date }} by {{ case.opened_by.display_name }}
-          · Assigned: {% if case.assigned_to %}{{ case.assigned_to.display_name }}{% else %}—{% endif %}
+          Opened {{ case.intake_date }} by {{ case.opened_by.known_as }}
+          · Assigned: {% if case.assigned_to %}{{ case.assigned_to.known_as }}{% else %}—{% endif %}
           {% if case.physical_ref %} · Paper: {{ case.physical_ref }}{% endif %}
         </p>
         {% if case.primary_needs %}
@@ -178,7 +178,7 @@
     <h2 class="text-sm font-semibold text-parish-ink/70 uppercase tracking-wide mb-2">Handoffs</h2>
     <ul class="space-y-1 text-sm text-parish-ink/70">
       {% for ho in handoffs %}
-      <li>{{ ho.created_at|date:"M j, Y" }} · {{ ho.from_member.display_name }} → {{ ho.to_member.display_name }}
+      <li>{{ ho.created_at|date:"M j, Y" }} · {{ ho.from_member.known_as }} → {{ ho.to_member.known_as }}
         <span class="text-xs {% if ho.status == 'pending' %}text-amber-700{% else %}text-green-700{% endif %}">({{ ho.status }})</span></li>
       {% endfor %}
     </ul>

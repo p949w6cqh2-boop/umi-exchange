@@ -27,6 +27,7 @@ from django.views.generic import ListView, TemplateView
 from apps.accounts.ratelimit import check as rl_check
 from apps.common.state import TransitionConflict
 from apps.communities.models import Community, Member
+from apps.communities.names import tell_apart
 
 from .forms import RejectTagForm, RequestVerifyForm, RevokeTagForm, TagClaimForm, VerifyTagForm
 from .models import MemberTag
@@ -225,6 +226,11 @@ class VerificationQueueView(LoginRequiredMixin, ListView):
         )
         if not self._member.is_admin:
             flagged = flagged.filter(tag__tier="coordinator_verified")
+        # The coordinator may be thinking of somebody else with that name, who asked for nothing.
+        tell_apart(
+            [mt.member for mt in [*ctx[self.context_object_name], *flagged]],
+            among=self._community.members.filter(is_active=True),
+        )
         ctx.update(
             {
                 "community": self._community,

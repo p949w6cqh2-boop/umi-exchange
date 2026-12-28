@@ -267,17 +267,20 @@
 
   {# Members #}
   <div class="umi-card">
-    <h2 class="font-serif text-lg font-semibold text-parish-ink">Members ({{ members.count }})</h2>
+    <h2 class="font-serif text-lg font-semibold text-parish-ink">Members ({{ members|length }})</h2>
+    {% if one_name_twice %}
+    <p class="text-sm text-parish-ink/70 mt-1">Some people here go by the same name. Each of them finds the day they joined in their account settings, under My Communities.</p>
+    {% endif %}
     <div class="mt-4 space-y-2">
       {% for m in members %}
       <div class="flex flex-wrap items-center justify-between gap-x-3 py-2 border-b border-[var(--umi-border)] last:border-0">
-        <span class="text-sm text-parish-ink">{{ m.display_name }}</span>
+        <span class="text-sm text-parish-ink">{{ m.known_as }}</span>
         {% if is_admin %}
         <form method="post" class="flex flex-wrap items-center gap-x-2">
           {% csrf_token %}
           <input type="hidden" name="action" value="change_role">
           <input type="hidden" name="member_id" value="{{ m.id }}">
-          <select name="role" class="text-xs border border-parish-border rounded px-2 py-1" aria-label="Role for {{ m.display_name }}">
+          <select name="role" class="text-xs border border-parish-border rounded px-2 py-1" aria-label="Role for {{ m.known_as }}">
             {% for value, label in role_choices %}
             <option value="{{ value }}" {% if m.role == value %}selected{% endif %}>{{ label }}</option>
             {% endfor %}

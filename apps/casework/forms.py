@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from apps.common.dates import FIRST_YEAR, LAST_YEAR, check_the_year
 from apps.communities.models import Member
+from apps.communities.names import by_name
 from apps.consent.models import Consent
 from apps.moderation.services import blocked_member_ids
 from apps.people.models import Person
@@ -50,11 +51,23 @@ def _consent_is_active(c: Consent) -> bool:
     return not (c.expires_at and c.expires_at <= timezone.now())
 
 
+class _ByName(forms.models.ModelChoiceIterator):
+    """Everybody at once, so two people with one name can be told apart (apps/communities/names.py)."""
+
+    def __iter__(self):
+        if self.field.empty_label is not None:
+            yield ("", self.field.empty_label)
+        for member in by_name(self.queryset):
+            yield self.choice(member)
+
+
 class PersonField(forms.ModelChoiceField):
     """A list of people, by the name each of them has on the board."""
 
+    iterator = _ByName
+
     def label_from_instance(self, member):
-        return member.display_name  # str() adds the community, the same one for all, and looks it up each time
+        return member.known_as  # str() adds the community, the same one for all, and looks it up each time
 
 
 class CaseworkForm(forms.Form):

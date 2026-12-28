@@ -51,7 +51,7 @@
                 <p class="text-xs text-amber-900 mt-2">&#9888; The flagged page's author is a reviewer of this queue.</p>
                 {% endif %}
               {% else %}
-                <p class="text-sm text-parish-ink/70 mt-2">Member: {{ row.target.display_name }}{% if not row.target.is_active %}, who has left{% endif %}</p>
+                <p class="text-sm text-parish-ink/70 mt-2">Member: {{ row.target.known_as }}{% if not row.target.is_active %}, who has left{% endif %}</p>
               {% endif %}
             {% elif row.flag.kept %}
             {% with post=row.flag.kept %}
@@ -59,14 +59,14 @@
             <div class="border-l-2 border-[var(--umi-border)] pl-4 mt-2 max-w-prose">
               <p class="text-sm font-medium text-parish-ink break-words">{{ post.title }}</p>
               <p class="text-sm text-parish-ink/80 mt-1 whitespace-pre-line break-words">{{ post.description }}</p>
-              <p class="text-xs text-parish-ink/70 mt-1">{% if row.flag.about %}Posted by {{ row.flag.about.display_name }}, {% endif %}{{ post.posted }} · {{ post.category }}{% if post.area %} · {{ post.area }}{% endif %}</p>
+              <p class="text-xs text-parish-ink/70 mt-1">{% if row.flag.about %}Posted by {{ row.flag.about.known_as }}, {% endif %}{{ post.posted }} · {{ post.category }}{% if post.area %} · {{ post.area }}{% endif %}</p>
             </div>
             {% endwith %}
             {% else %}
             <p class="text-sm text-parish-ink/70 mt-2">The reported item is no longer available.</p>
             {% endif %}
             {% if row.flag.about.is_active and row.flag.about.is_coordinator %}
-            <p class="text-sm text-parish-ink mt-2 max-w-prose">{{ row.flag.about.display_name }} coordinates here. They weren't told about this report, and this page won't show it to them.{% if community.concerns_contact %} You can also go to: {{ community.concerns_contact }}{% endif %}</p>
+            <p class="text-sm text-parish-ink mt-2 max-w-prose">{{ row.flag.about.known_as }} coordinates here. They weren't told about this report, and this page won't show it to them.{% if community.concerns_contact %} You can also go to: {{ community.concerns_contact }}{% endif %}</p>
             {% endif %}
           </div>
           <form method="post" action="{% url 'moderation:resolve' community.slug row.flag.pk %}"
@@ -113,7 +113,7 @@
       {% for m in removed_members %}
       <li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <span class="text-sm text-parish-ink">
-          {{ m.display_name }}
+          {{ m.known_as }}
           <span class="text-parish-ink/70">· removed {{ m.removed_at|timesince }} ago</span>
         </span>
         <form method="post" action="{% url 'moderation:reinstate' community.slug %}">

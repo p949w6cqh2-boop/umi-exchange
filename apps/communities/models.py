@@ -165,6 +165,12 @@ class Member(models.Model):
         return f"{self.display_name} @ {self.community.name}"
 
     @property
+    def known_as(self):
+        """What a list calls them: the board name, and when somebody else in it goes by the same one, the day they
+        joined as well (apps/communities/names.py). Somebody no list has looked at is called by the board name."""
+        return getattr(self, "_known_as", self.display_name)
+
+    @property
     def is_coordinator(self):
         # NEVER add "intake" here. This one property gates moderation, member removal, hidden
         # content, the contact reveal, tags, resources, pages, federation oversight and casework;

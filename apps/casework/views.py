@@ -28,6 +28,7 @@ from apps.accounts.ratelimit import rate_limit
 from apps.common.dates import check_the_year
 from apps.common.way_back import way_back
 from apps.communities.models import Community
+from apps.communities.names import tell_apart
 from apps.consent.models import Consent
 from apps.people.models import Person
 
@@ -98,6 +99,10 @@ class CommunityMixin(LoginRequiredMixin):
         return super().dispatch(request, *args, **kwargs)
 
     # ---- shared helpers -------------------------------------------------
+    def call_by_name(self, *people):
+        """People this page is about to name: called what this member's own lists call them (PersonField)."""
+        tell_apart(filter(None, people), among=people_to_name(self.community, self.membership))
+
     def get_case(self, pk) -> CaseFile:
         return get_object_or_404(
             CaseFile.objects.select_related("subject_person", "assigned_to", "opened_by", "consent"),
@@ -216,6 +221,7 @@ class CaseListView(CommunityMixin, View):
         # subject_display, not display_name: a person who has not spoken for themselves is shown
         # by initials everywhere, and the list was the one place that printed the full name.
         rows = [{"case": c, "name": access.subject_display(c)["label"]} for c in cases]
+        self.call_by_name(*(c.assigned_to for c in cases))
         template = "casework/_case_rows.html" if _is_htmx(request) else "casework/list.html"
         return render(
             request,
@@ -331,12 +337,23 @@ class CaseDetailView(CommunityMixin, View):
         # summary — no case data renders until they acknowledge.
         pending = case.handoffs.filter(to_member=self.membership, status="pending").first()
         if pending:
+            self.call_by_name(pending.from_member)
             return render(
                 request, "casework/handoff_ack.html", {"community": self.community, "case": case, "handoff": pending}
             )
 
         notes = case.notes.exclude(status=CaseNote.STATUS_DISCARDED).select_related("author", "co_visitor", "amends")
         visible_notes = [n for n in notes if n.status == CaseNote.STATUS_FINAL or n.author_id == self.membership.id]
+        followups = list(case.followups.filter(status="open").select_related("assigned_to"))
+        grants = list(case.grants.filter(revoked_at__isnull=True).select_related("member"))
+        handoffs = list(case.handoffs.select_related("from_member", "to_member")[:5])
+        self.call_by_name(
+            *(case.opened_by, case.assigned_to),
+            *(who for n in visible_notes for who in (n.author, n.co_visitor)),
+            *(f.assigned_to for f in followups),
+            *(g.member for g in grants),
+            *(who for h in handoffs for who in (h.from_member, h.to_member)),
+        )
 
         can_contribute = level >= access.CONTRIBUTOR
         can_assign = access.is_admin(self.membership) or access.is_case_assignee(self.membership, case)
@@ -359,9 +376,9 @@ class CaseDetailView(CommunityMixin, View):
                 # non-consenting third party's identity this page may show (gate 5).
                 "subject": access.subject_display(case),
                 "notes": visible_notes,
-                "followups": case.followups.filter(status="open").select_related("assigned_to"),
-                "grants": case.grants.filter(revoked_at__isnull=True).select_related("member"),
-                "handoffs": case.handoffs.select_related("from_member", "to_member")[:5],
+                "followups": followups,
+                "grants": grants,
+                "handoffs": handoffs,
                 "note_form": NoteForm(self.community, self.membership),
                 "followup_form": FollowUpForm(self.community, self.membership),
                 "assign_form": AssignForm(self.community, exclude_member=case.assigned_to),
@@ -572,6 +589,7 @@ class NoteCreateView(CommunityMixin, View):
 
     def _respond(self, request, slug, case, note):
         if _is_htmx(request):
+            self.call_by_name(note.author, note.co_visitor)
             return render(
                 request,
                 "casework/_note.html",
@@ -610,6 +628,7 @@ class NoteFinalizeView(CommunityMixin, View):
             details=({"amends": str(note.amends_id)} if note.amends_id else None),
         )
         if _is_htmx(request):
+            self.call_by_name(note.author, note.co_visitor)
             return render(
                 request,
                 "casework/_note.html",
@@ -657,6 +676,7 @@ class NoteAmendView(CommunityMixin, View):
             note.transition_to(CaseNote.STATUS_FINAL)
             audit.emit("note.amended", note, user=request.user, request=request, details={"amends": str(original.pk)})
         if _is_htmx(request):
+            self.call_by_name(note.author, note.co_visitor)
             return render(
                 request,
                 "casework/_note.html",
@@ -1033,6 +1053,7 @@ class FollowUpCreateView(CommunityMixin, View):
                 reverse("casework:followups-mine", kwargs={"slug": slug}),
             )
         if _is_htmx(request):
+            self.call_by_name(fu.assigned_to)
             return render(
                 request,
                 "casework/_followup_row.html",
@@ -1069,6 +1090,7 @@ class FollowUpStatusView(CommunityMixin, View):
             return _conflict(exc)
         audit.emit(f"followup.{new}", fu, user=request.user, request=request)
         if _is_htmx(request):
+            self.call_by_name(fu.assigned_to)
             return render(
                 request,
                 "casework/_followup_row.html",
@@ -1155,6 +1177,7 @@ class GrantCreateView(CommunityMixin, View):
             reverse("casework:detail", kwargs={"slug": slug, "pk": case.pk}),
         )
         if _is_htmx(request):
+            self.call_by_name(grant.member)
             return render(
                 request, "casework/_grant_row.html", {"community": self.community, "case": case, "grant": grant}
             )
