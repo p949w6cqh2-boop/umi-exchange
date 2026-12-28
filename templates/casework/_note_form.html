@@ -1,0 +1,35 @@
+{% comment %}Writing a note on the case page. It comes back with every note that is saved (`fresh`), empty and with a
+   reference of its own, so nobody saves the same words twice (786, 2026-12-28).{% endcomment %}
+<form method="post" action="{% url 'casework:note-create' slug=community.slug pk=case.pk %}"
+      hx-post="{% url 'casework:note-create' slug=community.slug pk=case.pk %}"
+      hx-target="#notes-list" hx-swap="afterbegin"
+      id="note-form"{% if fresh %} hx-swap-oob="true"{% endif %}
+      class="bg-white border border-[var(--umi-border)] rounded-lg p-4 mb-3 space-y-3">
+  {% csrf_token %}{{ note_form.client_uuid }}
+  <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+    <div class="min-[360px]:col-span-2 sm:col-span-1">{% include "casework/_box.html" with box=note_form.kind small=1 %}</div>
+    <div class="min-[360px]:col-span-2 sm:col-span-1">{% include "casework/_box.html" with box=note_form.occurred_at small=1 %}</div>
+    <div>{% include "casework/_box.html" with box=note_form.duration_minutes small=1 %}</div>
+    <div>{% include "casework/_box.html" with box=note_form.location_kind small=1 %}</div>
+  </div>
+  <fieldset><legend class="block text-xs font-medium text-parish-ink/70 mb-1">Quick actions</legend>
+    <div class="flex flex-wrap gap-2 text-sm">{{ note_form.actions }}</div></fieldset>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div>{% include "casework/_box.html" with box=note_form.aid_amount small=1 %}</div>
+    <div>{% include "casework/_box.html" with box=note_form.co_visitor small=1 %}</div>
+  </div>
+  <div>
+    <label for="{{ note_form.body.id_for_label }}" class="block text-xs font-medium text-parish-ink/70 mb-1">Notes (encrypted)</label>
+    <div hx-post="{% url 'casework:validate' slug=community.slug %}"
+         hx-trigger="blur from:find textarea" hx-include="find textarea"
+         hx-vals='{"form": "note", "field": "body"}' hx-target="#err-body">
+      {{ note_form.body }}
+    </div>
+    <span id="err-body"></span>
+  </div>
+  <div class="flex gap-2">
+    <button type="submit" id="note-draft" class="px-4 py-2 border border-parish-border rounded-lg text-sm font-medium text-parish-ink/80 hover:bg-parish-soft">Save draft</button>
+    <button type="submit" id="note-save" name="finalize" value="1"
+            class="px-4 py-2 bg-parish-ink text-white rounded-lg text-sm font-semibold hover:bg-parish-ink/90">Save &amp; finalize</button>
+  </div>
+</form>

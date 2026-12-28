@@ -1,0 +1,24 @@
+{% comment %}Adding a follow-up on the case page. It comes back empty with every one that is added (`fresh`), like
+   _note_form.html.{% endcomment %}
+<form method="post" action="{% url 'casework:followup-create' slug=community.slug pk=case.pk %}"
+      hx-post="{% url 'casework:followup-create' slug=community.slug pk=case.pk %}"
+      hx-target="#followups-list" hx-swap="beforeend"
+      id="followup-form"{% if fresh %} hx-swap-oob="true"{% endif %}
+      class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-3">
+  {% csrf_token %}
+  <div>
+    <label for="{{ followup_form.title.id_for_label }}" class="block text-xs font-medium text-parish-ink/70 mb-1">Title (no names)</label>
+    <div hx-post="{% url 'casework:validate' slug=community.slug %}"
+         hx-trigger="blur from:find input" hx-include="find input"
+         hx-vals='{"form": "followup", "field": "title"}' hx-target="#err-fu-title">
+      {{ followup_form.title }}
+    </div>
+    <span id="err-fu-title"></span>
+  </div>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div>{% include "casework/_box.html" with box=followup_form.due_date small=1 %}</div>
+    <div>{% include "casework/_box.html" with box=followup_form.assigned_to name="Assign to" small=1 %}</div>
+  </div>
+  <div>{% include "casework/_box.html" with box=followup_form.detail name="Detail (encrypted, optional)" small=1 %}</div>
+  <button id="followup-add" class="px-4 py-2 bg-parish-ink text-white rounded-lg text-sm font-semibold">Add follow-up</button>
+</form>

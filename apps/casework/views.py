@@ -17,6 +17,7 @@ from django.db.models import CharField, IntegerField, Q, Value, When
 from django.db.models.functions import Cast, Substr, Upper
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -48,6 +49,7 @@ from .middleware import mark_authenticated
 from .models import CaseAccessGrant, CaseFile, CaseNote, FollowUp, WarmHandoff
 from .notify import notify
 from .state import TransitionConflict
+from .tasks import DRAFT_DAYS
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +58,10 @@ VIEW_AUDIT_THROTTLE_SECONDS = 15 * 60  # case.viewed at most 1/15min/session/cas
 
 CLOSED_CASE = "This case is closed. Reopen it first."  # 2026-10 bug hunt, L44
 NOTE_BODY_MAX = 8000  # NoteForm's cap, and the offline sync's
+SAVED_BEFORE = (
+    "This note was already saved, without your last changes. Open this page in a new tab to see it, and save what's "
+    "new as a note of its own. What you typed is still here."
+)
 
 
 def _is_htmx(request) -> bool:
@@ -74,6 +80,12 @@ def _forbidden(msg="You don't have access to this.") -> HttpResponse:
 def _refuse(why, status=400) -> HttpResponse:
     """A no, with its reason. Plain text is what the page shows the person, word for word (base.html)."""
     return HttpResponse(why, status=status, content_type="text/plain")
+
+
+def _tell(response, said) -> HttpResponse:
+    """What the button just did, in a line the page shows and reads aloud (base.html)."""
+    response["HX-Trigger"] = json.dumps({"showToast": {"message": said, "type": "success"}})
+    return response
 
 
 def _wrong_in(form) -> HttpResponse:
@@ -152,6 +164,39 @@ class CommunityMixin(LoginRequiredMixin):
             .distinct()
             .order_by("-updated_at")
         )
+
+    def empty_note_form(self):
+        """With a reference of its own: the same words sent twice are one note."""
+        return NoteForm(self.community, self.membership, initial={"client_uuid": uuid.uuid4()})
+
+    def note_card(self, request, case, note, fresh_form=False):
+        """A note as the case page shows it, and what the button did. With `fresh_form` the form comes back empty."""
+        self.call_by_name(note.author, note.co_visitor)
+        page = {
+            "community": self.community,
+            "case": case,
+            "note": note,
+            "membership": self.membership,
+            "can_contribute": True,
+        }
+        html = render_to_string("casework/_note.html", page, request)
+        if fresh_form:
+            page |= {"note_form": self.empty_note_form(), "fresh": True}
+            html += render_to_string("casework/_note_form.html", page, request)
+        if note.status == CaseNote.STATUS_DRAFT:
+            said = f"Saved as a draft. Only you can see it, and it goes in {DRAFT_DAYS} days if you don't finish it."
+        else:
+            said = "Added to the case." if note.amends_id else "Saved to the case."
+        return _tell(HttpResponse(html), said)
+
+    def follow_up_row(self, request, fu, said, fresh_form=False):
+        self.call_by_name(fu.assigned_to)
+        page = {"community": self.community, "fu": fu, "membership": self.membership}
+        html = render_to_string("casework/_followup_row.html", page, request)
+        if fresh_form:
+            page |= {"case": fu.case, "followup_form": FollowUpForm(self.community, self.membership), "fresh": True}
+            html += render_to_string("casework/_followup_form.html", page, request)
+        return _tell(HttpResponse(html), said)
 
     def _consent_frozen(self, case) -> bool:
         """Revocation freeze (§3.6): consent was given but is no longer
@@ -379,7 +424,7 @@ class CaseDetailView(CommunityMixin, View):
                 "followups": followups,
                 "grants": grants,
                 "handoffs": handoffs,
-                "note_form": NoteForm(self.community, self.membership),
+                "note_form": self.empty_note_form(),
                 "followup_form": FollowUpForm(self.community, self.membership),
                 "assign_form": AssignForm(self.community, exclude_member=case.assigned_to),
                 "grant_form": GrantForm(self.community),
@@ -581,26 +626,16 @@ class NoteCreateView(CommunityMixin, View):
             )
             if existing is None:
                 return _refuse("That note reference is already in use.", 409)
-            return self._respond(request, slug, case, existing)
-        if "finalize" in request.POST:
+            # The first try got here, its answer never got back, and they wrote on since. Those words aren't in the
+            # case, so the page keeps them and says so, like SyncView (786, 2026-12-28).
+            if existing.body is not None and not same_words(existing.body, d["body"]):
+                return _refuse(SAVED_BEFORE, 409)
+            note = existing
+        if "finalize" in request.POST and note.status == CaseNote.STATUS_DRAFT:
             note.transition_to(CaseNote.STATUS_FINAL)
             audit.emit("note.finalized", note, user=request.user, request=request)
-        return self._respond(request, slug, case, note)
-
-    def _respond(self, request, slug, case, note):
         if _is_htmx(request):
-            self.call_by_name(note.author, note.co_visitor)
-            return render(
-                request,
-                "casework/_note.html",
-                {
-                    "community": self.community,
-                    "case": case,
-                    "note": note,
-                    "membership": self.membership,
-                    "can_contribute": True,
-                },
-            )
+            return self.note_card(request, case, note, fresh_form=True)
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -628,18 +663,7 @@ class NoteFinalizeView(CommunityMixin, View):
             details=({"amends": str(note.amends_id)} if note.amends_id else None),
         )
         if _is_htmx(request):
-            self.call_by_name(note.author, note.co_visitor)
-            return render(
-                request,
-                "casework/_note.html",
-                {
-                    "community": self.community,
-                    "case": case,
-                    "note": note,
-                    "membership": self.membership,
-                    "can_contribute": True,
-                },
-            )
+            return self.note_card(request, case, note)
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -676,18 +700,7 @@ class NoteAmendView(CommunityMixin, View):
             note.transition_to(CaseNote.STATUS_FINAL)
             audit.emit("note.amended", note, user=request.user, request=request, details={"amends": str(original.pk)})
         if _is_htmx(request):
-            self.call_by_name(note.author, note.co_visitor)
-            return render(
-                request,
-                "casework/_note.html",
-                {
-                    "community": self.community,
-                    "case": case,
-                    "note": note,
-                    "membership": self.membership,
-                    "can_contribute": True,
-                },
-            )
+            return self.note_card(request, case, note)
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -706,7 +719,7 @@ class NoteDiscardView(CommunityMixin, View):
         except TransitionConflict as exc:
             return _conflict(exc)
         if _is_htmx(request):
-            return HttpResponse("")  # hx-swap=outerHTML removes the card
+            return _tell(HttpResponse(""), "Draft discarded.")  # hx-swap=outerHTML removes the card
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -1053,12 +1066,7 @@ class FollowUpCreateView(CommunityMixin, View):
                 reverse("casework:followups-mine", kwargs={"slug": slug}),
             )
         if _is_htmx(request):
-            self.call_by_name(fu.assigned_to)
-            return render(
-                request,
-                "casework/_followup_row.html",
-                {"community": self.community, "fu": fu, "membership": self.membership},
-            )
+            return self.follow_up_row(request, fu, "Follow-up added.", fresh_form=True)
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -1090,12 +1098,7 @@ class FollowUpStatusView(CommunityMixin, View):
             return _conflict(exc)
         audit.emit(f"followup.{new}", fu, user=request.user, request=request)
         if _is_htmx(request):
-            self.call_by_name(fu.assigned_to)
-            return render(
-                request,
-                "casework/_followup_row.html",
-                {"community": self.community, "fu": fu, "membership": self.membership},
-            )
+            return self.follow_up_row(request, fu, f"Follow-up {new}.")
         return redirect("casework:detail", slug=slug, pk=fu.case_id)
 
 

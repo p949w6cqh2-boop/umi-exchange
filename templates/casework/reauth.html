@@ -4,8 +4,8 @@
 <div class="max-w-sm mx-auto px-4 py-12">
   <div class="bg-white border border-[var(--umi-border)] rounded-lg p-6">
     <h1 class="text-lg font-bold text-parish-ink mb-1">Confirm it's you</h1>
-    <p class="text-sm text-parish-ink/70 mb-4">Case records hold sensitive information, so we re-check
-      your password every 4 hours.</p>
+    <p class="text-sm text-parish-ink/70 mb-4">Case records hold sensitive information, so we ask
+      for your password again every few hours.</p>
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
