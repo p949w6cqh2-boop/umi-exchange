@@ -41,6 +41,7 @@ from .forms import (
     ReauthForm,
     RecordConsentForm,
     VisitForm,
+    people_to_name,
 )
 from .middleware import mark_authenticated
 from .models import CaseAccessGrant, CaseFile, CaseNote, FollowUp, WarmHandoff
@@ -919,6 +920,13 @@ class SyncView(CommunityMixin, View):
         aid_cents, ok = self._bounded_int(item.get("aid_value_cents"), 2_147_483_647)
         if not ok:
             return {"client_uuid": cu, "status": "error", "error": "invalid aid_value_cents"}
+        # Whoever came along, if the form would offer them. A name that can't go with it never costs the note.
+        try:
+            co_visitor = (
+                people_to_name(self.community, self.membership).filter(pk=item.get("co_visitor") or None).first()
+            )
+        except (ValidationError, ValueError, TypeError):
+            co_visitor = None
 
         note = CaseNote(
             case=case,
@@ -931,6 +939,7 @@ class SyncView(CommunityMixin, View):
             location_kind=raw_location
             if isinstance(raw_location, str) and raw_location in dict(CaseNote.LOCATION_CHOICES)
             else "home",
+            co_visitor=co_visitor,
             client_uuid=cu,
         )
         note.body = body[:8000]

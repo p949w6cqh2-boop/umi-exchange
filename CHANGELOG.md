@@ -24,6 +24,13 @@
   have to tell it by its color.
 - **A visit you wrote down with no signal doesn't wait behind another one.** If one note on your phone
   couldn't be saved, the notes behind it stayed on the phone too. Now each note goes in by itself.
+- **If a visit note can't go in, your phone tells you why.** A note you wrote with no signal used to say
+  "syncing" for good when its case had been closed since, or its date was off. Now the page says which
+  note it is and why. You can open it again and put it right, or take it off your phone. Who came along
+  is saved with it too.
+- **With no signal, the visit page is the one you last opened.** Your phone kept it from the very first
+  time, so newer cases were missing and the date was old. Now it keeps the page as you last saw it, says
+  when that was, and forgets it when you sign out.
 - **A forgotten username only ever goes to the email on your account.** The same goes for a new password.
 - **A tireless neighbor walks through the whole site.** Before anything new goes live, a test opens every
   page there is, reads the name of every box and types something odd in it. It found five small corners

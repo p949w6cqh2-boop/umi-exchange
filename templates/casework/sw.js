@@ -1,19 +1,37 @@
 {% load static %}// UMI casework offline visit-capture service worker (design §3.6, item 4).
 // Served from /c/<slug>/cases/visit/sw.js so its scope is limited to the visit
-// routes — it can never cache the rest of the app. It precaches the visit shell
-// so a coordinator can cold-load the capture form with no connectivity; the
-// case list (short codes + initials only) and queued drafts live in IndexedDB,
+// routes: it can never cache the rest of the app. It keeps one page, the visit
+// form, so a coordinator can open it with no connectivity. The form's list of
+// cases is short codes + initials only; queued notes live in IndexedDB,
 // managed by visit_offline.js, not here.
+//
+// The copy is always the page as last opened: its cases, its date and the
+// person it belongs to, so a note goes in under the name of whoever is signed
+// in now, on a shared tablet too. Signing out takes it away again (base.html).
 "use strict";
 
-var CACHE = "umi-casework-visit-v1";
+var CACHE = "umi-casework-visit-v2";
 var VISIT_URL = "{% url 'casework:visit' slug=community.slug %}";
-var SHELL = [VISIT_URL, "{% static 'casework/visit_offline.js' %}"];
+var SCRIPT_URL = "{% static 'casework/visit_offline.js' %}";
+var SITE_FILES = "{% get_static_prefix %}";
+
+// The copy says that it is one, and since when by this phone's own clock, so
+// visit_offline.js can put the right date in it and say how old its list is.
+function keepPage(resp) {
+  return resp.text().then(function (html) {
+    var copy = html.replace('id="visit-form"', 'id="visit-form" data-kept="' + Date.now() + '"');
+    return caches.open(CACHE).then(function (cache) {
+      return cache.put(VISIT_URL, new Response(copy, { headers: resp.headers }));
+    });
+  });
+}
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE)
-      .then(function (cache) { return cache.addAll(SHELL); })
+      .then(function (cache) { return cache.addAll([SCRIPT_URL]); })
+      .then(function () { return fetch(VISIT_URL, { credentials: "same-origin" }); })
+      .then(function (resp) { if (resp.ok && !resp.redirected) return keepPage(resp); })
       .then(function () { return self.skipWaiting(); })
   );
 });
@@ -31,25 +49,39 @@ self.addEventListener("activate", function (event) {
   );
 });
 
-// Navigation requests → network-first, falling back to the cached visit shell
-// when offline. Other same-origin GETs → cache-first with a background fill.
-// Non-GET (the POST sync) is never intercepted — visit_offline.js syncs the
-// IndexedDB queue online-only, honoring the 4-hour re-auth rule.
+// Opening the page: from the network, with the copy as the fallback when there
+// is none. The site's own files (styles, fonts, scripts): from the phone, once
+// they are there. Everything else, the POST sync and "am I still signed in?"
+// (idle-timeout.js) included, is left to the network: only the server knows.
 self.addEventListener("fetch", function (event) {
   var req = event.request;
-  if (req.method !== "GET") return;
+  var url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(function () { return caches.match(VISIT_URL); })
+      fetch(req).then(function (resp) {
+        if (url.pathname === VISIT_URL && !url.search) {
+          if (resp.ok) {
+            event.waitUntil(keepPage(resp.clone()));
+          } else if (resp.status === 403 || resp.status === 404) {
+            // Not theirs any more, so neither is the list of cases in the copy.
+            event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.delete(VISIT_URL); }));
+          }
+        }
+        return resp;
+      }, function () { return caches.match(VISIT_URL); })
     );
     return;
   }
+  if (url.pathname.indexOf(SITE_FILES) !== 0) return;
   event.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) return hit;
       return fetch(req).then(function (resp) {
-        var copy = resp.clone();
-        caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
+        if (resp.ok) {
+          var copy = resp.clone();
+          event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.put(req, copy); }));
+        }
         return resp;
       });
     })

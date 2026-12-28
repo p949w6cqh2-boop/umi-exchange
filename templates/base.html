@@ -331,6 +331,13 @@
   {# Idle sign-out's warning and keep-alive (apps/accounts/idle.py) #}
   <script src="{% static 'js/idle-timeout.js' %}" data-idle-seconds="{{ idle_timeout_seconds }}"
           data-idle-ping="{% url 'idle-ping' %}" defer></script>
+  {% else %}
+  {# Signed out: the visit page a phone keeps for days with no signal goes too (casework/sw.js). Its list of cases was theirs. #}
+  <script nonce="{{ request.csp_nonce }}">
+    if (window.caches) caches.keys().then(function (names) {
+      names.forEach(function (name) { if (name.indexOf("umi-casework-visit-") === 0) caches.delete(name); });
+    }).catch(function () {});
+  </script>
   {% endif %}
 </body>
 </html>

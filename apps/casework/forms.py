@@ -237,7 +237,7 @@ class NoteForm(CaseworkForm):
 class VisitForm(NoteForm):
     """Visit-capture page variant: adds the case picker."""
 
-    case = forms.ModelChoiceField(queryset=None, empty_label="— choose case —")
+    case = forms.ModelChoiceField(queryset=None, empty_label="Choose a case")
 
     def __init__(self, community, member, case_qs, *args, **kwargs):
         super().__init__(community, member, *args, **kwargs)
