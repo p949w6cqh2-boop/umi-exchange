@@ -2,7 +2,7 @@
 # fingerprints are in requirements.txt, and `bash scripts/renew-lock.sh` moves them on, when somebody means it to.
 
 # Core
-django>=5.0,<6.0
+django>=6.1.4,<7.0
 django-environ>=0.11
 dj-database-url>=2.1
 django-redis>=5.4
@@ -12,13 +12,13 @@ django-ratelimit>=4.1
 maxminddb>=2.6  # geolocking: reads the DB-IP country .mmdb (pure Python, Apache-2.0)
 cryptography>=42.0
 argon2-cffi>=23.1
-psycopg[binary]>=3.1
+psycopg[binary]>=3.3.11
 gunicorn>=22.0
 whitenoise>=6.6
 qrcode[pil]>=7.4
 joserfc>=1.7  # federation JWS signing (PR #35 §3.2, decision locked 2026-07-02): Ed25519; sole transitive dep = cryptography
-markdown==3.10.2  # pinned (§G keyed renderer ruling): pages render on SAVE; an unpinned renderer drifts stored HTML silently. Also used build-time by scripts/render_protocol.py.
-nh3==0.3.6  # pinned (§G): the ONLY writer of content_html; the allowlist is the wall
+markdown==3.11.5  # pinned (§G keyed renderer ruling): pages render on SAVE; an unpinned renderer drifts stored HTML silently. Also used build-time by scripts/render_protocol.py.
+nh3==0.3.8  # pinned (§G): the ONLY writer of content_html; the allowlist is the wall
 
 # Production: monitoring + security
 sentry-sdk[django]>=2.0
