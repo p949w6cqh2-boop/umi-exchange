@@ -155,6 +155,7 @@ def flag_listed_words(target, target_type, *texts, author, request=None):
             "A post needs a look",
             "Something on the board uses a word on the review list.",
             link=f"/c/{community.slug}/moderation/",
+            letter="post_needs_a_look",
         )
     return word
 

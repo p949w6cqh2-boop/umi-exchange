@@ -11,6 +11,7 @@ from django.test import Client, override_settings
 from django.urls import reverse
 
 from apps.notifications.adapter import NotificationAdapter
+from apps.notifications.letters import LETTERS
 from tests.conftest import UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -27,7 +28,7 @@ def test_email_sent_to_a_willing_recipient():
     note = NotificationAdapter.send(user, "match_proposed", "A neighbor offered", "Come see.", link="/x/")
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == ["maria@example.org"]
-    assert "A neighbor offered" in mail.outbox[0].subject
+    assert mail.outbox[0].subject == LETTERS["news"][0], "one of our letters, never the notice's own words"
     assert "email" in note.channels_sent
 
 

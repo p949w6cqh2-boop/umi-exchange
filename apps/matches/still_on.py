@@ -76,6 +76,7 @@ def ask_the_two() -> int:
                     f"You both said yes on {match.said_yes_on}. If it's done, say so on the match page. If not, "
                     "there's no rush. And if it isn't going to happen, you can cancel it there.",
                     link=reverse("match-detail", args=[match.need.community.slug, match.pk]),
+                    letter="is_it_done",
                 )
             except Exception:  # one notice that can't go out must not stop the others
                 logger.exception("asking whether a match is done failed")

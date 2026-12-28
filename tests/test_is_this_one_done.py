@@ -25,6 +25,7 @@ from apps.matches.models import Match
 from apps.matches.tasks import expire_stale_proposals
 from apps.moderation.models import Block
 from apps.needs.models import Need
+from apps.notifications.letters import LETTERS
 from apps.notifications.models import Notification
 from tests.conftest import CategoryFactory, CommunityFactory, MatchFactory, MemberFactory, NeedFactory, OfferFactory
 
@@ -228,7 +229,7 @@ def test_both_of_them_get_one_notice(world):
         )
         assert notice.link == reverse("match-detail", args=[world.community.slug, world.match.pk])
     assert sorted(m.to[0] for m in mail.outbox) == ["ada@example.org", "ben@example.org"]
-    assert {m.subject for m in mail.outbox} == {NOTICE}
+    assert {m.subject for m in mail.outbox} == {LETTERS["is_it_done"][0]}, "which one stays on the board"
 
     expire_stale_proposals()
     assert Notification.objects.count() == 2 and len(mail.outbox) == 2

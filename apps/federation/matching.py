@@ -150,6 +150,7 @@ def receive_proposal(
         f"{match.proposed_by.display_name} proposed a match on your need '{need.title}'",
         (f"They offer: {offer_title}. " if offer_title else "") + "View the match to accept or decline.",
         link=f"/c/{link.community.slug}/matches/{match.id}/",
+        letter="someone_offered",
     )
     return {"status": "created", "match_uuid": str(match.id)}
 

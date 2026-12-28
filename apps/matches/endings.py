@@ -32,6 +32,7 @@ def tell_it_ended(match, person, why=WONT_GO_AHEAD):
         return
     if not (person.is_active and person.user.is_active):
         return
+    letter = "cant_help_after_all" if person.pk == match.need.requester_id else "match_ended"
     if person.pk != match.need.requester_id:
         body = f"This match has ended, so there is nothing more to do. {THANKS}"
     else:
@@ -41,7 +42,7 @@ def tell_it_ended(match, person, why=WONT_GO_AHEAD):
         elif match.coordinators_besides_the_two().exists():
             body += " Ask a coordinator what comes next."
     link = reverse("match-detail", args=[match.need.community.slug, match.pk])
-    NotificationAdapter.send(person.user, "match_cancelled", title, body, link=link)
+    NotificationAdapter.send(person.user, "match_cancelled", title, body, link=link, letter=letter)
 
 
 def tell_it_closed_early(match, person, title, why, *, kind="match_cancelled", ask_again=False):
@@ -75,4 +76,5 @@ def tell_it_closed_early(match, person, title, why, *, kind="match_cancelled", a
     elif is_helper:
         what_now = THANKS
     link = need.get_absolute_url() if to_the_ask else reverse("community-feed", args=[person.community.slug])
-    NotificationAdapter.send(person.user, kind, title, f"{why} {what_now}".strip(), link=link)
+    letter = "match_ran_out" if kind == "match_expired" else "match_ended"
+    NotificationAdapter.send(person.user, kind, title, f"{why} {what_now}".strip(), link=link, letter=letter)

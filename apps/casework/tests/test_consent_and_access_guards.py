@@ -24,6 +24,7 @@ Casework consent + access guards (bug-hunt batch 6a, #14 #15 #22).
     audit that crypto-shred rests on.
 """
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -157,6 +158,22 @@ def test_digest_still_reaches_the_assignee_who_has_access(world):
     assert Notification.objects.filter(recipient=world.coord_u, type="followup_overdue").exists()
     assert len(mail.outbox) == 1
     assert "overdue follow-up" in mail.outbox[0].subject
+
+
+def test_the_email_about_a_follow_up_says_how_many_and_never_what(world):
+    """A title is a coordinator's own words about somebody ("Call Maria about the eviction hearing"). It stays on
+    the page: a company carries the email, and afterwards it lies in a mailbox."""
+    late = _overdue_followup(world, world.coordinator)
+
+    followup_overdue_digest()
+
+    (message,) = mail.outbox
+    letter = f"{message.subject}\n{message.body}"
+    for word in (late.title, "utility", world.case.short_code, str(late.due_date)):
+        assert word not in letter, letter
+    assert "1 overdue follow-up" in letter
+    assert re.search(r"https?://\S+/c/\S+", message.body), "a link that opens from a mailbox"
+    assert late.title in Notification.objects.get(recipient=world.coord_u).body, "the page still says it"
 
 
 # ------------------------------------------------------------------------ #22

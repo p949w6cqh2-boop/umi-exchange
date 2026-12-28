@@ -46,6 +46,9 @@ Probable cause for the four unverified: they registered before production SMTP w
 | 4 | **Username recovery** | `apps/accounts/views.py:193` | the username | 🟡 low alone; half of a takeover |
 | 5 | **Contact reveal on a match** | `apps/communities/models.py:129-130` | a neighbor is handed an address the member may not own | 🟡 wrong contact, not a leak |
 
+(Since 2026-12-28 rows 2 and 3 carry none of those words. The digest says how many, and an alert is one of the fixed
+letters in `apps/notifications/letters.py`.)
+
 📌 **Consumer 2 is the one worth reading twice.** Lake 2 was designed so that *"nothing decrypts in
 email"* (§3.6, quoted at `tasks.py:58-61`) — and it holds. But follow-up **titles** are plaintext
 free text written by coordinators, and they go to whatever address is on file. A coordinator who
