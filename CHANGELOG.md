@@ -38,6 +38,9 @@
 - **Two people with one name.** A first name is enough here, so there can be two Marias. When a coordinator
   picks somebody from a list, to help with a case, say, each Maria now also comes with the day she joined, so
   it's the right one. You find your own day in your account settings.
+- **Opening a case for somebody who's been here before.** The list of people says who each of them is, the way the
+  case list does, and which case is theirs. The list of consents goes by the name on the board and the day they
+  agreed, and only what they agreed to with your community is in it.
 - **Small print you can read.** A few words were too pale for tired eyes, "Leave this community" among them. Now
   they're as dark as the rest.
 - **A forgotten username only ever goes to the email on your account.** The same goes for a new password.

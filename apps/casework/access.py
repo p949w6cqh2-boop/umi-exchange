@@ -51,6 +51,16 @@ def case_access(member, case) -> int:
     return NONE
 
 
+def speaks_for_themselves(person) -> bool:
+    """They hold the account, or an active consent names THEM (not the coordinator who wrote it down)."""
+    return bool(person.linked_user_id) or any(c.is_currently_active() for c in person.consents_about.all())
+
+
+def short_name(person) -> str:
+    """What a list may call them: their name once they speak for themselves, initials until then."""
+    return (person.display_name if speaks_for_themselves(person) else person.initials) or person.short_code
+
+
 def subject_display(case) -> dict:
     """How much of the subject's identity this case may show.
 
@@ -70,14 +80,11 @@ def subject_display(case) -> dict:
     if person is None:
         return {"label": "", "limited": False, "note": ""}
 
-    spoke_for_themselves = bool(person.linked_user_id) or any(
-        c.is_currently_active() for c in person.consents_about.all()
-    )
-    if spoke_for_themselves:
-        return {"label": person.display_name or person.short_code, "limited": False, "note": ""}
+    if speaks_for_themselves(person):
+        return {"label": short_name(person), "limited": False, "note": ""}
 
     return {
-        "label": person.initials or person.short_code,
+        "label": short_name(person),
         "limited": True,
         "note": (
             "Recorded by a coordinator. This person has not been asked directly, so their name is kept short here."
