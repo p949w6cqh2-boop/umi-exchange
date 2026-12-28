@@ -1,6 +1,10 @@
 # Nothing the site is built from moves by itself (requirements*.txt, package-lock.json, the helpers in workflows/, the
-# image in the Dockerfiles). So once a month GitHub opens one pull request for each of the four with everything moved
-# on. The whole suite runs on it, and a person decides.
+# image in the Dockerfiles). So once a month GitHub opens pull requests that move it on. The whole suite runs on each,
+# and a person decides.
+#
+# Small steps come together. A new generation of something comes alone, and two of them not at all: Django stays on
+# 5.2, which gets its repairs until April 2028, and Tailwind 4 is another style sheet. Both are work of their own.
+# Our own limit in requirements.in ("django<6.0") doesn't hold GitHub back: it moves that line too.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -8,15 +12,24 @@ updates:
     schedule:
       interval: monthly
     groups:
-      all:
-        patterns: ["*"]
+      small-steps:
+        update-types: ["minor", "patch"]
+        # Alone: markdown and nh3 turn what somebody wrote into a page and keep out what doesn't belong there, so
+        # somebody looks at the page. ruff writes files it never touched another way, and would turn the rest red.
+        exclude-patterns: ["markdown", "nh3", "ruff"]
+    ignore:
+      - dependency-name: django
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
     groups:
-      all:
-        patterns: ["*"]
+      small-steps:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

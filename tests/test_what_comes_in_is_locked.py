@@ -164,6 +164,18 @@ def test_somebody_is_asked_to_move_it_on_every_month():
         assert len(part) == 2 and "interval: monthly" in part[1].split("package-ecosystem:")[0], kind
 
 
+def test_what_it_suggests_is_a_small_step():
+    """Everything in one pull request, with a new generation of Django in it, is a suggestion nobody can say yes to. And
+    "django<6.0" in requirements.in doesn't hold it back: it moves that line too."""
+    asks = Path(".github/dependabot.yml").read_text()
+    for kind, stays in (("pip", "django"), ("npm", "tailwindcss")):
+        part = asks.split(f"package-ecosystem: {kind}\n")[1].split("package-ecosystem:")[0]
+        assert 'update-types: ["minor", "patch"]' in part, kind
+        assert f'dependency-name: {stays}\n        update-types: ["version-update:semver-major"]' in part, kind
+    alone = re.search(r"exclude-patterns: \[(.+)\]", asks)[1]
+    assert {"markdown", "nh3"} <= set(re.findall(r"[\w-]+", alone)), "what turns a page's text into a page moves alone"
+
+
 @pytest.mark.parametrize(
     "look, text",
     [
