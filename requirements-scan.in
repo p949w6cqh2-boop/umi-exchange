@@ -1,0 +1,2 @@
+# The code scanner in GitHub's checks. A list of its own, because it brings its own versions of what the site uses.
+semgrep

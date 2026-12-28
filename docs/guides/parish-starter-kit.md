@@ -20,7 +20,7 @@ different people. Everything here happens on your own computer. Nothing touches 
 git clone https://github.com/p949w6cqh2-boop/umi-exchange.git
 cd umi-exchange
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt  # on Windows add: -r requirements-windows.txt
 cp .env.example .env
 python manage.py migrate
 python manage.py seed_demo_parish

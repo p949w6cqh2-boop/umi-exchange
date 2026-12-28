@@ -13,7 +13,7 @@ cd umi-exchange
 
 # Set up and run
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt  # on Windows add: -r requirements-windows.txt
 cp .env.example .env  # Edit with your DB and Redis URLs
 python manage.py migrate
 python manage.py createsuperuser

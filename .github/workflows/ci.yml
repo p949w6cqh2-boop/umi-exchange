@@ -21,17 +21,18 @@ jobs:
     name: Lint & Security Scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # The STATE.md stamp check needs real history to compute a merge-base.
           # The default shallow checkout cannot, and the script fails loudly
           # rather than degrading to a silent pass, so this is required.
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-      - run: pip install ruff==0.15.14 bandit pip-audit
+          cache-dependency-path: requirements*.txt
+      - run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
       - name: STATE.md header stamp
         # Only enforced when the change touches STATE.md; a no-op otherwise.
         # BASE_REF goes through env rather than into the run: line, so the value
@@ -46,9 +47,13 @@ jobs:
       - name: Bandit security scan
         run: bandit -r apps/ -c pyproject.toml -ll || true
       - name: pip-audit
-        run: pip install -r requirements.txt && pip-audit --strict || true
+        run: pip-audit --strict --disable-pip --require-hashes -r requirements.txt -r requirements-dev.txt || true
       - name: Semgrep SAST
-        run: pip install semgrep && semgrep ci --config p/django --config p/python || true
+        # In a place of its own: it brings other versions of what the site uses.
+        run: |
+          python -m venv /tmp/scan
+          /tmp/scan/bin/pip install --require-hashes -r requirements-scan.txt
+          /tmp/scan/bin/semgrep ci --config p/django --config p/python || true
   test:
     name: Test & Coverage
     runs-on: ubuntu-latest
@@ -81,12 +86,13 @@ jobs:
       ENCRYPTION_KEY: ""
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-      - run: pip install -r requirements.txt
+          cache-dependency-path: requirements*.txt
+      - run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
       - name: Run migrations
         run: python manage.py migrate --noinput
       - name: Django system checks
@@ -101,11 +107,11 @@ jobs:
     runs-on: ubuntu-latest
     needs: [lint, test]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Build Docker image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: docker/Dockerfile

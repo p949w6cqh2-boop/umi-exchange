@@ -8,7 +8,8 @@ Tailwind · WhiteNoise · gunicorn · django-q2 (optional) · Argon2. Server-ren
 ```bash
 git clone <repo> && cd umi-exchange
 python -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt  # locked: exact versions, checked by fingerprint
+# (on a Windows computer add: -r requirements-windows.txt)
 
 # REQUIRED: field-encryption key. Envelope/crypto tests FAIL CLOSED without it
 # (production refuses to boot without it, by design). Generate one for local use:

@@ -1,0 +1,6 @@
+# What the other lists ask for only on a Windows computer. pip takes a locked list whole or not at all, so somebody trying
+# the site there adds this one: pip install -r requirements.txt -r requirements-windows.txt
+-c requirements.txt
+
+tzdata
+colorama

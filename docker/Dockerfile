@@ -1,12 +1,13 @@
 # ── Stage 1: Build dependencies ──
-FROM python:3.12-slim AS builder
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS builder
 WORKDIR /build
 RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev gcc && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+# Exact versions, and pip refuses a file whose fingerprint isn't in the list (scripts/renew-lock.sh).
+RUN pip install --no-cache-dir --require-hashes --prefix=/install -r requirements.txt
 
 # ── Stage 2: Production image ──
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
 # Non-root user
