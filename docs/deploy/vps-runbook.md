@@ -21,10 +21,8 @@ runbook. Every command below has been checked line-by-line against
 export DROPLET_IP="203.0.113.10"    # <-- replace with YOUR droplet's real IP
 ```
 
-**What the old runbook got wrong (do not reuse it):** owner `williams-umi` (real owner is
-`p949w6cqh2-boop`), image `ghcr.io/your-org/...` (placeholder), domain `umifoundation.org` (not
-yours), and `.env` edits against variable names that don't match `.env.example`. This runbook
-replaces all of that.
+**An older guide stood in `DEPLOY.md`. Don't follow a saved copy of it.** Its accounts and its web address were
+made up, and its `.env` names don't match `.env.example`. This runbook replaces all of that.
 
 ---
 
@@ -265,7 +263,6 @@ You cannot deploy without these. Fill them in as you go.
 | **`ENCRYPTION_KEY`** | *(generated in §4)* | Fernet key for field encryption. Production **refuses to boot** if empty. |
 | **`BLIND_INDEX_KEY`** | *(generated in §4)* | Separate secret for §12.3 blind indexes. Production **refuses to boot** if empty **or if it matches an encryption key**. |
 | **`DB_PASSWORD`** | *(generated in §4)* | Postgres password. Generated, never chosen. |
-| **GHCR token** *(only if you use Option B in §3)* | a GitHub PAT with `read:packages` | Only needed to pull the prebuilt image from a **private** GHCR package. |
 
 Optional (leave blank to skip): SMTP mail (`EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD`), Sentry
 (`SENTRY_DSN`), off-site backups (Backblaze B2 keys).
@@ -300,11 +297,8 @@ If `dig` isn't installed: `apt-get install -y dnsutils`. Propagation can take a 
 
 ## §3 — Get the application image
 
-The prod compose file ships with a **placeholder** image line:
-`image: ghcr.io/your-org/umi-exchange:latest`. Pick **one** option below and point the compose
-file at a real image.
-
-### Option A — Build the image locally on the droplet (recommended: no registry dependency)
+You build it here, on the droplet, from the code you just fetched. The prod compose file already names it,
+`umi-exchange:local`. We don't put ready-made images anywhere, so if somebody offers you one, it isn't ours.
 
 The build copies the whole repo into the image (`COPY . .`). **Your `.env` will hold secrets** and
 the local `.venv` is large — create a `.dockerignore` first so neither is baked into the image:
@@ -329,10 +323,9 @@ cd /opt/umi-exchange
 docker build --build-arg GIT_SHA="$(git rev-parse HEAD)" -t umi-exchange:local -f docker/Dockerfile .
 ```
 
-Point the compose file at your local tag:
+Check that the compose file asks for that one:
 
 ```bash
-sed -i 's#ghcr.io/your-org/umi-exchange:latest#umi-exchange:local#' docker/docker-compose.prod.yml
 grep 'image:' docker/docker-compose.prod.yml | head -1   # verify: image: umi-exchange:local
 ```
 
@@ -343,33 +336,6 @@ grep 'image:' docker/docker-compose.prod.yml | head -1   # verify: image: umi-ex
 > ```
 > To make it permanent: `echo '/swapfile none swap sw 0 0' >> /etc/fstab`. To remove later:
 > `swapoff /swapfile && rm /swapfile` (and delete the fstab line).
-
-### Option B — Pull the prebuilt image from GHCR
-
-> **Paused since 2026-12-27.** Merges no longer upload an image, so what is there falls behind the code. Use Option A.
-
-The real package is **`ghcr.io/p949w6cqh2-boop/umi-exchange`** (owner `p949w6cqh2-boop`).
-
-If the package is **public**, no login is needed. If it's **private**, log in with a GitHub
-Personal Access Token that has the `read:packages` scope:
-
-```bash
-# create the PAT at github.com → Settings → Developer settings → Personal access tokens
-export GHCR_PAT="ghp_your_token_here"
-echo "$GHCR_PAT" | docker login ghcr.io -u p949w6cqh2-boop --password-stdin
-```
-
-Point the compose file at the real image and pull it:
-
-```bash
-cd /opt/umi-exchange
-sed -i 's#ghcr.io/your-org/umi-exchange:latest#ghcr.io/p949w6cqh2-boop/umi-exchange:latest#' docker/docker-compose.prod.yml
-grep 'image:' docker/docker-compose.prod.yml | head -1   # verify the new image path
-docker compose -f docker/docker-compose.prod.yml pull app
-```
-
-> If `pull` returns `denied` / `manifest unknown`, the tag doesn't exist or the package is private
-> and your token lacks `read:packages`. Use Option A (build locally) instead.
 
 ---
 
@@ -611,7 +577,7 @@ Then in a browser:
 - `https://$DOMAIN/` loads with a valid padlock (Let's Encrypt cert) and **styled** pages
   (confirms §5 static fix worked).
 - Register an account, create a community, post a need — full checklist mirrors the app's
-  own `DEPLOY.md` "Verification Checklist".
+  own `docs/deployment-checklist.md`.
 
 > **Cert not issued yet?** `docker compose ... logs caddy` will show the ACME attempts. The usual
 > causes are DNS not yet pointing at your droplet IP (§2) or port 80/443 blocked (§0.6). Caddy
@@ -980,10 +946,7 @@ alongside a new one and `manage.py rotate_keks` re-wraps everything onto the new
 
 ## §10 — Updates & maintenance
 
-Because you're running a **specific image** (local build or a pinned GHCR tag), updates depend on
-which option you chose in §3. Note: the shipped `scripts/deploy.sh` is written for the **GHCR
-(pull)** flow and calls a non-existent `docker compose rollback` — use the explicit commands below
-instead.
+You run an image you built yourself, so an update means building it again.
 
 > ⚠️ **Once the key-custody rig is armed, the lines below are not the way to release.** An armed
 > droplet's `.env` holds no keys. They are a file in its memory that the rig puts there and a restart
@@ -996,25 +959,13 @@ instead.
 > bad release is `docs/going-back.md`, which needs no laptop.
 > The commands below are for a droplet that has not armed the rig yet.
 
-**If you built locally (Option A):**
+**The update:**
 
 ```bash
 cd /opt/umi-exchange
 git pull
 bash scripts/backup.sh                                             # snapshot first
 docker build --build-arg GIT_SHA="$(git rev-parse HEAD)" -t umi-exchange:local -f docker/Dockerfile .
-docker compose -f docker/docker-compose.prod.yml up -d
-docker compose -f docker/docker-compose.prod.yml exec app python manage.py migrate
-docker compose -f docker/docker-compose.prod.yml exec app python manage.py collectstatic --noinput
-```
-
-**If you pull from GHCR (Option B):**
-
-```bash
-cd /opt/umi-exchange
-git pull
-bash scripts/backup.sh
-docker compose -f docker/docker-compose.prod.yml pull app
 docker compose -f docker/docker-compose.prod.yml up -d
 docker compose -f docker/docker-compose.prod.yml exec app python manage.py migrate
 docker compose -f docker/docker-compose.prod.yml exec app python manage.py collectstatic --noinput
@@ -1112,14 +1063,9 @@ If SSH ever refuses your key and you're shut out:
 
 | Old placeholder | Correct value (this repo) |
 |-----------------|---------------------------|
-| owner `williams-umi` | `p949w6cqh2-boop` |
-| `git clone .../williams-umi/umi-exchange` | already at `/opt/umi-exchange` (skip clone) |
-| image `ghcr.io/your-org/umi-exchange:latest` | build `umi-exchange:local` **or** `ghcr.io/p949w6cqh2-boop/umi-exchange:latest` |
-| domain `app.umifoundation.org` | **your** domain (`$DOMAIN`) → A record to your droplet IP |
 | `.env` var `generate-with-python...` (doesn't exist) | real key is `ENCRYPTION_KEY=` in `.env.example` |
 | `sed` on `SITE_URL`/`ALLOWED_HOSTS`/`DEBUG` (fragile) | `set_env` helper writes the real keys safely (§4) |
 | `systemctl restart sshd` | `systemctl restart ssh` (Ubuntu 24) |
 | Caddyfile `{$DOMAIN:localhost}` unset | hardcoded to `$DOMAIN` (§5) — otherwise no TLS |
 | Caddy `/static` from unmounted `/srv/static` | removed; WhiteNoise serves `/static` (§5) |
 | Caddy file-log to unmounted `/var/log/caddy` | removed; stdout logging (§5) |
-| `scripts/deploy.sh` (`docker compose rollback` — not real) | explicit update commands in §10 |

@@ -24,6 +24,44 @@
   have to tell it by its color.
 - **A visit you wrote down with no signal doesn't wait behind another one.** If one note on your phone
   couldn't be saved, the notes behind it stayed on the phone too. Now each note goes in by itself.
+- **If a visit note can't go in, your phone tells you why.** A note you wrote with no signal used to say
+  "syncing" for good when its case had been closed since, or its date was off. Now the page says which
+  note it is and why. You can open it again and put it right, or take it off your phone. Who came along
+  is saved with it too.
+- **With no signal, the visit page is the one you last opened.** Your phone kept it from the very first
+  time, so newer cases were missing and the date was old. Now it keeps the page as you last saw it, says
+  when that was, and forgets it when you sign out.
+- **One bar of signal doesn't cost you your note.** Sometimes a phone says it has a signal and nothing gets
+  through. A visit note you saved then could be gone. Now your phone holds on to a locked copy until the
+  site says it has the note. If there's no answer in a few seconds, you can go on with the next one, and
+  your phone sends the first as soon as it can.
+- **Two people with one name.** A first name is enough here, so there can be two Marias. When a coordinator
+  picks somebody from a list, to help with a case, say, each Maria now also comes with the day she joined, so
+  it's the right one. You find your own day in your account settings.
+- **You pick the kind of help yourself.** When you asked for help, the first tile was already picked. If you
+  missed it, your ask went out as the wrong kind, to the wrong neighbors. Now nothing is picked until you
+  tap it, and if you forget, the page asks. Reports start on "Pick one" too.
+- **If someone is in danger, call 911 first.** The page where you ask for help now says so, right under "How
+  urgent?". Neighbors may not see an ask for a while.
+- **A case note is never lost to the password.** Case notes ask for your password again every few hours. That
+  could happen while you were writing, and take your words with it. Now the page asks when you open it, so
+  you have an hour or more to write. And if it does run out, your words stay where they are, and the page
+  tells you what to do.
+- **Save says it saved.** You press Save on a case note, the page says "Saved to the case," and the form is
+  empty again. Pressing twice still makes one note.
+- **Nothing stays behind in the browser.** To make Back quick, the browser kept a copy of the pages you had
+  open, even after you signed out. The next person at a shared computer could have read it. Now it keeps
+  none.
+- **Search finds a kind of help by its name.** Type "Rides" and you see the rides, also when nobody used that
+  word.
+- **Opening a case for somebody who's been here before.** The list of people says who each of them is, the way the
+  case list does, and which case is theirs. The list of consents goes by the name on the board and the day they
+  agreed, and only what they agreed to with your community is in it.
+- **It looks before it erases.** The board erases old details by itself: a name in an ask a year after it's over, and
+  what a case says seven years after it closes. If its clock is ever wrong, that could go too early, and it never
+  comes back. So when something looks overdue it erases nothing, and asks whoever runs the server first.
+- **Small print you can read.** A few words were too pale for tired eyes, "Leave this community" among them. Now
+  they're as dark as the rest.
 - **A forgotten username only ever goes to the email on your account.** The same goes for a new password.
 - **A tireless neighbor walks through the whole site.** Before anything new goes live, a test opens every
   page there is, reads the name of every box and types something odd in it. It found five small corners
@@ -426,6 +464,14 @@
 - **The written steps for putting an update live are clearer.** Nothing you can see changed.
   Reaching our server is now a step of its own, so the commands meant for the server run there
   and not on the computer they were typed on.
+- **Setting up your own board? Every address in our guides is ours now.** A few of them were made up. Now each
+  one leads to our own code, or it's plainly an example that you replace with your own.
+- **Our code only goes where somebody sends it.** When we change the site, a computer at GitHub tests it. It
+  could also send out a ready-made copy of the program. That step is gone, and a test keeps it gone.
+- **A finished copy of the site now holds only what the site runs on.** Our notes, tests and tools stay out of it, and
+  so does anything new, until we let it in by name.
+- **Our papers name the jobs, not the people.** Who holds a key or a coordinator's seat is written on paper, and it
+  isn't in anything we put online.
 
 ## 2026-10-18
 
@@ -763,7 +809,7 @@ left open.
   it with a phone call; a complaint about the steward goes to the parish office, never
   through the steward himself; succession and removal are spelled out), and one designs how
   the encryption keys stop living on the same machine as the data they protect (a sealed
-  envelope in the parish safe, openable only by two named people, is part of it). The
+  envelope that only two named people may open, together, is part of it). The
   designs become real before any real parishioner's information goes on the board.
 - **How we make sure you're a person, without walling anyone out.** A written plan for
   sign-up verification: the code you're handed at church stays the front door, and each new

@@ -1268,6 +1268,14 @@ class FakeServer:
         ]
 
 
+def _ended(pid):
+    """Gone, or ended and only waiting to be collected. It can go between two looks, so one look decides."""
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] == "Z"
+    except (FileNotFoundError, ProcessLookupError):
+        return True
+
+
 def _wait(until, seconds=30):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -1351,7 +1359,7 @@ def test_follow_does_not_wait_for_a_release_that_was_killed(age_home, tmp_path):
     _hang_up(p)
     pid = int((server.shm / "release.pid").read_text())
     os.killpg(pid, signal.SIGKILL)
-    assert _wait(lambda: not Path(f"/proc/{pid}").exists() or "Z" in Path(f"/proc/{pid}/stat").read_text())
+    assert _wait(lambda: _ended(pid))
     (server.shm / "release.pid").write_text(f"{os.getpid()}\n")  # the number, taken over by something that stays
 
     rc, out = server.rig("follow", timeout=30)

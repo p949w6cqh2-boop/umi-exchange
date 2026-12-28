@@ -1,7 +1,7 @@
 # ── Multi-stage Dockerfile for UMI Exchange ──
 # Convenience alias so a bare `docker build .` works. The canonical production
-# Dockerfile is docker/Dockerfile — it is what CI's Docker Build Test and the
-# GHCR push both build (.github/workflows/ci.yml, deploy.yml). KEEP THE TWO
+# Dockerfile is docker/Dockerfile — it is what CI's Docker Build Test builds
+# (.github/workflows/ci.yml). KEEP THE TWO
 # IDENTICAL: this copy once carried an extra libffi-dev, so a droplet built
 # from here shipped an image CI had never proved.
 

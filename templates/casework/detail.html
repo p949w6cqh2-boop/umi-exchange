@@ -46,8 +46,8 @@
         <p class="text-sm text-parish-ink/70 mt-1">{{ subject.note }}</p>
         {% endif %}
         <p class="text-sm text-parish-ink/70 mt-1">
-          Opened {{ case.intake_date }} by {{ case.opened_by.display_name }}
-          · Assigned: {% if case.assigned_to %}{{ case.assigned_to.display_name }}{% else %}—{% endif %}
+          Opened {{ case.intake_date }} by {{ case.opened_by.known_as }}
+          · Assigned: {% if case.assigned_to %}{{ case.assigned_to.known_as }}{% else %}—{% endif %}
           {% if case.physical_ref %} · Paper: {{ case.physical_ref }}{% endif %}
         </p>
         {% if case.primary_needs %}
@@ -81,73 +81,23 @@
   <section>
     <h2 class="text-sm font-semibold text-parish-ink/70 uppercase tracking-wide mb-2">Notes</h2>
     {% if can_contribute and not consent_frozen and case.status != "closed" %}
-    <form method="post" action="{% url 'casework:note-create' slug=community.slug pk=case.pk %}"
-          hx-post="{% url 'casework:note-create' slug=community.slug pk=case.pk %}"
-          hx-target="#notes-list" hx-swap="afterbegin"
-          class="bg-white border border-[var(--umi-border)] rounded-lg p-4 mb-3 space-y-3">
-      {% csrf_token %}
-      <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
-        <div class="min-[360px]:col-span-2 sm:col-span-1">{% include "casework/_box.html" with box=note_form.kind small=1 %}</div>
-        <div class="min-[360px]:col-span-2 sm:col-span-1">{% include "casework/_box.html" with box=note_form.occurred_at small=1 %}</div>
-        <div>{% include "casework/_box.html" with box=note_form.duration_minutes small=1 %}</div>
-        <div>{% include "casework/_box.html" with box=note_form.location_kind small=1 %}</div>
-      </div>
-      <fieldset><legend class="block text-xs font-medium text-parish-ink/70 mb-1">Quick actions</legend>
-        <div class="flex flex-wrap gap-2 text-sm">{{ note_form.actions }}</div></fieldset>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>{% include "casework/_box.html" with box=note_form.aid_amount small=1 %}</div>
-        <div>{% include "casework/_box.html" with box=note_form.co_visitor small=1 %}</div>
-      </div>
-      <div>
-        <label for="{{ note_form.body.id_for_label }}" class="block text-xs font-medium text-parish-ink/70 mb-1">Notes (encrypted)</label>
-        <div hx-post="{% url 'casework:validate' slug=community.slug %}"
-             hx-trigger="blur from:find textarea" hx-include="find textarea"
-             hx-vals='{"form": "note", "field": "body"}' hx-target="#err-body">
-          {{ note_form.body }}
-        </div>
-        <span id="err-body"></span>
-      </div>
-      <div class="flex gap-2">
-        <button type="submit" class="px-4 py-2 border border-parish-border rounded-lg text-sm font-medium text-parish-ink/80 hover:bg-parish-soft">Save draft</button>
-        <button type="submit" name="finalize" value="1"
-                class="px-4 py-2 bg-parish-ink text-white rounded-lg text-sm font-semibold hover:bg-parish-ink/90">Save &amp; finalize</button>
-      </div>
-    </form>
+    {% include "casework/_note_form.html" %}
     {% endif %}
     <div id="notes-list" class="space-y-3">
-      {% for note in notes %}{% include "casework/_note.html" %}{% empty %}
-      <p class="text-sm text-parish-ink/70">No notes yet.</p>{% endfor %}
+      {% for note in notes %}{% include "casework/_note.html" %}{% endfor %}
+      {# There all the time, and to be seen only while it is alone in its list: notes come and go without a new page. #}
+      <p class="text-sm text-parish-ink/70 hidden only:block">No notes yet.</p>
     </div>
   </section>
 
   <section>
     <h2 class="text-sm font-semibold text-parish-ink/70 uppercase tracking-wide mb-2">Open follow-ups</h2>
     <ul id="followups-list" class="space-y-2 mb-3">
-      {% for fu in followups %}{% include "casework/_followup_row.html" %}{% empty %}
-      <li class="text-sm text-parish-ink/70">None open.</li>{% endfor %}
+      {% for fu in followups %}{% include "casework/_followup_row.html" %}{% endfor %}
+      <li class="text-sm text-parish-ink/70 hidden only:block">None open.</li>
     </ul>
     {% if can_contribute and case.status != "closed" %}
-    <form method="post" action="{% url 'casework:followup-create' slug=community.slug pk=case.pk %}"
-          hx-post="{% url 'casework:followup-create' slug=community.slug pk=case.pk %}"
-          hx-target="#followups-list" hx-swap="beforeend"
-          class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-3">
-      {% csrf_token %}
-      <div>
-        <label for="{{ followup_form.title.id_for_label }}" class="block text-xs font-medium text-parish-ink/70 mb-1">Title (no names)</label>
-        <div hx-post="{% url 'casework:validate' slug=community.slug %}"
-             hx-trigger="blur from:find input" hx-include="find input"
-             hx-vals='{"form": "followup", "field": "title"}' hx-target="#err-fu-title">
-          {{ followup_form.title }}
-        </div>
-        <span id="err-fu-title"></span>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>{% include "casework/_box.html" with box=followup_form.due_date small=1 %}</div>
-        <div>{% include "casework/_box.html" with box=followup_form.assigned_to name="Assign to" small=1 %}</div>
-      </div>
-      <div>{% include "casework/_box.html" with box=followup_form.detail name="Detail (encrypted, optional)" small=1 %}</div>
-      <button class="px-4 py-2 bg-parish-ink text-white rounded-lg text-sm font-semibold">Add follow-up</button>
-    </form>
+    {% include "casework/_followup_form.html" %}
     {% endif %}
   </section>
 
@@ -178,7 +128,7 @@
     <h2 class="text-sm font-semibold text-parish-ink/70 uppercase tracking-wide mb-2">Handoffs</h2>
     <ul class="space-y-1 text-sm text-parish-ink/70">
       {% for ho in handoffs %}
-      <li>{{ ho.created_at|date:"M j, Y" }} · {{ ho.from_member.display_name }} → {{ ho.to_member.display_name }}
+      <li>{{ ho.created_at|date:"M j, Y" }} · {{ ho.from_member.known_as }} → {{ ho.to_member.known_as }}
         <span class="text-xs {% if ho.status == 'pending' %}text-amber-700{% else %}text-green-700{% endif %}">({{ ho.status }})</span></li>
       {% endfor %}
     </ul>

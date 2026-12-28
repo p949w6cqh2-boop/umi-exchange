@@ -146,7 +146,11 @@
     <h2 class="font-serif text-xl font-semibold text-parish-ink">My Communities</h2>
     {% for m in memberships %}
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 border-b border-[var(--umi-border)] last:border-0">
-      <a href="{% url 'community-feed' m.community.slug %}" class="text-base font-medium text-umi-primary hover:text-umi-primary-hover">{{ m.community.name }}</a>
+      <div class="min-w-0">
+        <a href="{% url 'community-feed' m.community.slug %}" class="text-base font-medium text-umi-primary hover:text-umi-primary-hover">{{ m.community.name }}</a>
+        {# A coordinator's lists say this day too, when somebody else there goes by the same name (communities/names.py). #}
+        <p class="text-sm text-parish-ink/70 break-words">You're {{ m.display_name }} here. You joined {{ m.joined_at|date:"M j, Y" }} at {{ m.joined_at|date:"g:i A" }}.</p>
+      </div>
       <div class="flex items-center gap-3">
         {# Gate item 5: blocking is only half a promise if you can never see or undo it. #}
         <a href="{% url 'moderation:blocks' m.community.slug %}" class="text-xs text-parish-ink/70 hover:text-parish-ink">Neighbors you've blocked</a>

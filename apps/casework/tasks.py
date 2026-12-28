@@ -83,6 +83,9 @@ def followup_overdue_digest():
     return sent
 
 
+DRAFT_DAYS = 3  # the case page says it to whoever saves a draft
+
+
 def discard_stale_drafts():
     """Discard case-note drafts untouched for >72h (design §3.11). Per-row via the
     state machine (draft -> discarded) so each is audited and the model's delete()
@@ -95,7 +98,7 @@ def discard_stale_drafts():
 
     if everything_held():
         return "Legal hold in force on everything: no draft was discarded"
-    cutoff = timezone.now() - timezone.timedelta(hours=72)
+    cutoff = timezone.now() - timezone.timedelta(days=DRAFT_DAYS)
     stale = CaseNote.objects.filter(status=CaseNote.STATUS_DRAFT, updated_at__lt=cutoff).exclude(
         case__in=CaseFile.objects.filter(held_cases_q())
     )
@@ -218,54 +221,87 @@ def shred_case_content(case):
     return details
 
 
-def shred_aged_cases():
+def cases_due():
+    """The cases that closed seven years ago, and whoever has no other, for apps/holds/late.py."""
+    from datetime import timedelta
+
+    from django.db.models import DateTimeField, ExpressionWrapper, F, Max
+
+    from apps.holds.late import Due
+    from apps.holds.services import held_cases_q, held_persons_q
+
+    from .models import CaseFile
+
+    kept_for = timedelta(days=CASE_RETENTION_DAYS)
+    cutoff = timezone.now() - kept_for
+    cases = (
+        CaseFile.objects.filter(status=CaseFile.STATUS_CLOSED, closed_at__lt=cutoff)
+        .exclude(held_cases_q())
+        .filter(_has_content_q())
+        .annotate(due=ExpressionWrapper(F("closed_at") + kept_for, output_field=DateTimeField()))
+    )
+    people = _aged_subjects(cutoff).annotate(
+        due=ExpressionWrapper(Max("case_files__closed_at") + kept_for, output_field=DateTimeField())
+    )
+    return [
+        Due("closed case", "closed cases", cases, held_cases_q),
+        Due("person", "people", people, held_persons_q),
+    ]
+
+
+def shred_aged_cases(looked=False):
     """Shred cases closed more than seven years ago, then erase the people they were about.
 
     One audit row per case (PII-free counts), not per note. Idempotent: a fully shredded case no
     longer matches the content filter, and an erased person no longer matches the identity one.
+    With something more than a week late it erases nothing, unless somebody has `looked` (apps/holds/late.py).
     """
     from datetime import timedelta
 
-    from apps.holds.services import everything_held, held_cases_q
-
-    from .models import CaseFile
+    from apps.holds.late import stop
+    from apps.holds.services import everything_held
 
     if everything_held():  # legal hold on everything (docs/specs/legal-hold.md)
         return "Legal hold in force on everything: no case was shredded"
-    cutoff = timezone.now() - timedelta(days=CASE_RETENTION_DAYS)
-    aged = (
-        CaseFile.objects.filter(status=CaseFile.STATUS_CLOSED, closed_at__lt=cutoff)
-        .exclude(held_cases_q())
-        .filter(_has_content_q())
-    )
+    due = cases_due()
+    aged = due[0].rows
+    if not looked and (why_not := stop(*due)):
+        return why_not
     count = 0
     for case in aged:
         emit("case.retention_shredded", case, details={"policy": "retention_7y", **shred_case_content(case)})
         count += 1
-    people = _erase_aged_subjects(cutoff)
+    people = _erase_aged_subjects(timezone.now() - timedelta(days=CASE_RETENTION_DAYS))
     return f"Retention-shredded {count} aged closed cases and erased {people} person record(s)"
 
 
-def _erase_aged_subjects(cutoff):
-    """Erase a subject once every case about them has aged out (2026-10 bug hunt, L16): the sweep
-    shredded what the cases said and kept whom they were about. A person with any case still open,
+def _aged_subjects(cutoff):
+    """Everybody whose every case has aged out (2026-10 bug hunt, L16). A person with any case still open,
     closed within the window, or held, keeps their record; so does one with no case at all."""
-    from django.db import transaction
     from django.db.models import Q
 
     from apps.holds.services import held_persons_q
-    from apps.people.erasure import identity_present_q, shred_identity
+    from apps.people.erasure import identity_present_q
     from apps.people.models import Person
 
     from .models import CaseFile
 
     live = CaseFile.objects.exclude(Q(status=CaseFile.STATUS_CLOSED, closed_at__lt=cutoff)).values("subject_person")
-    due = (
+    return (
         Person.objects.filter(pk__in=CaseFile.objects.values("subject_person"))
         .exclude(pk__in=live)
         .exclude(held_persons_q())
         .filter(identity_present_q())
     )
+
+
+def _erase_aged_subjects(cutoff):
+    """Erase them: the sweep shredded what the cases said and kept whom they were about."""
+    from django.db import transaction
+
+    from apps.people.erasure import shred_identity
+
+    due = _aged_subjects(cutoff)
     count = 0
     for pk in due.values_list("pk", flat=True):
         with transaction.atomic():

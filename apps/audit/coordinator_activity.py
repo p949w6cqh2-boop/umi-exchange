@@ -111,15 +111,17 @@ def describe(rows, community):
     """Plain rows for the template. Only fields chosen here reach the page: never the raw
     details blob, the IP hash, or an email. People are named the way this community names them."""
     from apps.communities.models import Member
+    from apps.communities.names import tell_apart
+
+    def known(**which):
+        here = Member.objects.filter(community=community)
+        return tell_apart(here.filter(**which), among=here.filter(is_active=True))
 
     rows = list(rows)
-    members = {
-        m.user_id: m.display_name
-        for m in Member.objects.filter(community=community, user_id__in={r.user_id for r in rows if r.user_id})
-    }
+    members = {m.user_id: m.known_as for m in known(user_id__in={r.user_id for r in rows if r.user_id})}
     target_ids = {r.resource_id for r in rows if r.action in MEMBER}
     target_ids |= {(r.details or {}).get("target_member") for r in rows if r.action in RESET} - {None}
-    targets = {str(m.pk): m.display_name for m in Member.objects.filter(community=community, pk__in=target_ids)}
+    targets = {str(m.pk): m.known_as for m in known(pk__in=target_ids)}
     # Looked up, never read from the record: a name written there would outlive the account it names.
     vouched_ids = {r.resource_id for r in rows if r.action in VOUCH}
     accounts = get_user_model().objects.filter(pk__in=vouched_ids, is_active=True)

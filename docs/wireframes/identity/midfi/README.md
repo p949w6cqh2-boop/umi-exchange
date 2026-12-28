@@ -8,6 +8,9 @@
 
 ## Shots — `shots/`, 390px-first + 1280 desktop, keyed variant states at 390
 
+The pictures aren't kept here: a picture stays as it was when the page moves on. Open a page in a browser, or run
+the script under "Rebuild": it draws them into `shots/`, which git leaves alone.
+
 | screen | base | variant states (`?v=`) |
 |---|---|---|
 | 01 /protocol/ (real, Layer P) | 390 + desktop | — |

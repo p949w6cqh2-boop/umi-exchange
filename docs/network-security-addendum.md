@@ -126,7 +126,7 @@ If you use Caddy (as configured in the UMI repo), you can use the `caddy-maxmind
     abort @blocked
 }
 
-umi.yourparish.org {
+umi.yourparish.example {
     import geofilter
     reverse_proxy app:8000
 }
@@ -143,7 +143,7 @@ The Django `/admin/` panel and the UMI `/dashboard/` should not be accessible to
 
 **Caddyfile Snippet for ACLs:**
 ```caddy
-umi.yourparish.org {
+umi.yourparish.example {
     # Define an IP range (e.g., Parish Office or Tailscale VPN subnet)
     @admin_ips {
         remote_ip 192.168.20.0/24 100.64.0.0/10
@@ -164,7 +164,7 @@ umi.yourparish.org {
 }
 ```
 
-> **Hands-on Exercise:** Apply this Caddyfile rule. Try to access `domain.com/admin/` from your phone (cellular data). It should return 403 Forbidden. Connect to your Parish VPN or Wi-Fi; it should load normally.
+> **Hands-on Exercise:** Apply this Caddyfile rule. Try to access `umi.yourparish.example/admin/` from your phone (cellular data). It should return 403 Forbidden. Connect to your Parish VPN or Wi-Fi; it should load normally.
 
 ---
 

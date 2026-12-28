@@ -5,7 +5,7 @@
    address alone and never on the reason: hidden, blocked, taken down and never there all read the same.{% endcomment %}
 {% with name=request.resolver_match.view_name slug=request.resolver_match.kwargs.slug %}
 <div class="max-w-lg mx-auto text-center py-20 umi-rise">
-  <span class="font-serif text-[6rem] leading-none text-parish-ink/10 tabular">404</span>
+  <span class="font-serif text-[6rem] leading-none text-parish-ink/10 tabular" aria-hidden="true">404</span>
   {% if name == "need-detail" or name == "offer-detail" or name == "match-detail" %}
   <h1 class="umi-display !text-3xl mt-4 mb-3">This one isn't on the board</h1>
   <p class="text-parish-ink/70 mb-9">It may have been answered or taken down since you last saw it.</p>

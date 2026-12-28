@@ -32,6 +32,7 @@ from apps.audit.services import emit
 from apps.common.ids import parse_uuid, uuid_or_404
 from apps.common.way_back import way_back
 from apps.communities.identity import SCENE_LABELS, SCENE_SLUGS, SCENE_SURFACES, parse_identity_post
+from apps.communities.names import by_name, tell_apart
 from apps.hub.selectors import home_community
 from apps.moderation.services import (
     blocked_member_ids,
@@ -570,7 +571,8 @@ class CommunitySettingsView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["community"] = self.community
-        ctx["members"] = self.community.members.filter(is_active=True).select_related("user")
+        ctx["members"] = by_name(self.community.members.filter(is_active=True))
+        ctx["one_name_twice"] = any(m.known_as != m.display_name for m in ctx["members"])
         ctx["categories"] = self.community.categories.all()
         ctx["themes"] = THEMES
         ctx["is_admin"] = self.member.is_admin
@@ -1270,6 +1272,8 @@ class CoordinatorResetView(LoginRequiredMixin, View):
                 [target.user.deliverable_email],
                 fail_silently=True,
             )
+        # The code opens this person's account, so the page says which one it is, if there are two with the name.
+        tell_apart([target], among=community.members.filter(is_active=True))
         return render(request, "communities/reset_done.html", {"community": community, "code": code, "target": target})
 
 

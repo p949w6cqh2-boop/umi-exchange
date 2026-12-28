@@ -46,27 +46,29 @@ These are not preferences. They are what the application will actually do.
 - **The safe-fail default is console.** Nothing leaves the box until credentials exist. As of
   2026-08-19, `printenv EMAIL_HOST_USER` on the droplet returns **empty** — so today, production
   mail is still written to a log and delivered nowhere.
-- **`DEFAULT_FROM_EMAIL` currently defaults to `noreply@umifoundation.org`**, a domain the project
-  does not control. It must become an address on a domain it does.
+- **`DEFAULT_FROM_EMAIL` has to be an address on a domain the project controls.** The default,
+  `noreply@localhost`, reaches nobody (until 2026-12-28 it named a domain that isn't ours).
 
 ## The decisive fact: what actually leaves the box
 
 This is the crux, and it is the opposite of the Sentry case in `monitoring-decision.md`.
 
-**The only outbound emails this application sends today are auth emails:** password reset, username
-recovery, and email verification. What the provider sees is:
+**What this application sends:** password reset, username recovery, email verification, and alerts about your
+asks, offers and cases, to whoever hasn't switched them off. (Corrected 2026-12-28. This page still said there
+were only the first three, from before the alerts existed.) What the provider sees is:
 
 | leaves the box | does not leave the box |
 |---|---|
-| the recipient's email address | any need, offer, or match |
-| a one-time link or a username | any casework narrative or `Person` record |
-| the `DEFAULT_FROM_EMAIL` sender | any name, address, or phone |
+| the recipient's email address | any casework narrative or `Person` record |
+| a one-time link or a username | |
+| an alert's title and text: the title of an ask, and the board name of the neighbor who offered | |
+| the `DEFAULT_FROM_EMAIL` sender | |
 
 **Compare with the monitoring decision, where the answer was "send nothing."** There, Sentry's SDK
 captured stack-trace locals and breadcrumbs that could carry parishioner PII, and the leak was not
-gated by the obvious setting. **Here there is no payload to leak.** An email address plus a reset
-link is the irreducible minimum for the feature to exist at all: you cannot email someone without
-telling the mail system who they are.
+gated by the obvious setting. **Here the payload is small, and it isn't nothing.** An email address plus a
+reset link is the least there can be: you cannot email someone without telling the mail system who they are.
+The title of an ask is more than that. Taking it out of the alerts is open work.
 
 **So the two decisions differ for a principled reason, not an inconsistent one.** Refusing hosted
 error aggregation and accepting hosted mail delivery are the same rule applied to different egress.

@@ -25,7 +25,7 @@
 ## The founder's hand-list
 
 1. **Pick the provider.** Constraints that matter here: the FROM domain should be one we
-   control (`DEFAULT_FROM_EMAIL` currently defaults to `noreply@umifoundation.org` — use an
+   control (`DEFAULT_FROM_EMAIL` defaults to `noreply@localhost`, which reaches nobody — use an
    address on a domain you can set SPF/DKIM for, e.g. `noreply@reciprocalaid.network`), free
    or near-free at parish volume (tens of emails/week), and no parishioner data beyond the
    recipient address ever goes to the provider (these emails carry a username or a reset
@@ -75,7 +75,6 @@
 ## Ongoing posture
 
 - Console backend stays the dev default on purpose (no accidental real email from dev).
-- The auth emails are the ONLY outbound email today. Any future notification email goes
-  through the same `DEFAULT_FROM_EMAIL` and inherits this deliverability work.
+- Auth emails and alerts go through the same `DEFAULT_FROM_EMAIL`, so both inherit this deliverability work.
 - If the provider credential ever leaks, it can send spam as the parish's domain: treat
   `EMAIL_HOST_PASSWORD` with key-custody seriousness and rotate on any suspicion.

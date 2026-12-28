@@ -49,6 +49,7 @@ from .forms import (
 from .idle import SESSION_KEY as IDLE_SESSION_KEY
 from .models import RecoveryCredential
 from .ratelimit import check as rate_check
+from .superusers import tell_superusers
 from .usernames import account_named, same_but_for_capitals
 from .verification import (
     EMAIL_DID_NOT_GO_KEY,
@@ -712,15 +713,7 @@ def _tell_superusers(target, staff):
         "It is a one-hour code the person uses to set their own password. The reason is recorded "
         "with it on the board.\n\nIf you did not expect this, look into it now.\n\nReciprocal Aid Network"
     )
-    for su in get_user_model().objects.filter(is_superuser=True, is_active=True):
-        if su.deliverable_email:
-            send_mail(
-                "Admin unlock issued on the Reciprocal Aid Network",
-                body,
-                None,
-                [su.deliverable_email],
-                fail_silently=True,
-            )
+    tell_superusers("Admin unlock issued on the Reciprocal Aid Network", body)
 
 
 class StillHereView(View):

@@ -35,7 +35,10 @@ class NeedForm(forms.ModelForm):
             "neighborhood": forms.TextInput(attrs={"class": INPUT, "placeholder": "e.g., Westside, near the park"}),
             "contact_pref": forms.RadioSelect(),
         }
-        error_messages = {"contact_pref": {"required": "Pick one, so your helper knows how to reach you."}}
+        error_messages = {
+            "category": {"required": "Pick the kind of help, so the right neighbor sees it."},
+            "contact_pref": {"required": "Pick one, so your helper knows how to reach you."},
+        }
 
     def __init__(self, *args, community=None, member=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -49,6 +52,13 @@ class NeedForm(forms.ModelForm):
             # it is posted, so sharing one is the asker's choice, never a setting they had to notice
             # and undo. The page used to force this; the model's own default is "any".
             self.initial["contact_pref"] = "in_app"
+
+    @property
+    def about_the_kind(self):
+        """Said above the tiles where the kind changes who can help, or who sees a number."""
+        if any(kind.required_tag_id or kind.coordinators_only_contact for kind in self.fields["category"].queryset):
+            return "The kind you pick decides who can help, and who sees your number."
+        return ""
 
     def clean_title(self):
         """Trimmed. A listed word flags the saved post for review; it never refuses it."""

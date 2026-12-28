@@ -1,22 +1,36 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static tz %}
 {% block title %}Record a visit · {{ community.name }}{% endblock %}
 {% block content %}
 <div class="max-w-xl mx-auto px-4 py-6">
   <a href="{% url 'casework:list' slug=community.slug %}" class="text-sm text-parish-ink/70 hover:underline">&larr; Case files</a>
   <h1 class="font-serif text-2xl font-semibold tracking-tight text-parish-ink mt-2 mb-1">Record a visit</h1>
-  <p class="text-sm text-parish-ink/70 mb-4">Three minutes, tops. Works offline. Drafts queue on your
-    phone (codes only, no names) and sync when you're back in signal.</p>
+  <p class="text-sm text-parish-ink/70 mb-4">Three minutes, tops. It works with no signal too: the note
+    waits on your phone, locked, and goes in when you're back online.</p>
 
   {% if saved %}
   <div class="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">
     Visit saved to case {{ saved }}.</div>
   {% endif %}
-  <div id="offline-banner" hidden class="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-    <span id="offline-banner-text">You're offline. Visits will queue on this device.</span>
+  {% comment %}Everything in here is filled in by visit_offline.js: what's on this phone, and why a note
+     didn't go in. The line under it is the same words for a screen reader, said once.{% endcomment %}
+  <div id="offline-banner" hidden tabindex="-1" class="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+    <span id="offline-banner-text"></span>
     <a id="offline-reauth-link" hidden class="underline font-medium"
-       href="{% url 'casework:reauth' slug=community.slug %}?next={% url 'casework:visit' slug=community.slug %}">Re-authenticate to sync</a>
+       href="{% url 'casework:reauth' slug=community.slug %}?next={% url 'casework:visit' slug=community.slug %}"></a>
+    <ul id="offline-stuck" hidden class="mt-3 space-y-3"></ul>
+    <p id="offline-age" hidden class="mt-2"></p>
   </div>
+  <p id="offline-said" role="status" class="sr-only"></p>
+  <template id="offline-stuck-note">
+    <li class="border-t border-amber-200 pt-3">
+      <p class="break-words"><strong data-which></strong> <span data-why></span></p>
+      <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        <button type="button" data-open class="min-h-[44px] px-4 bg-white border border-amber-300 rounded-lg font-medium text-parish-ink">Open the note</button>
+        <button type="button" data-drop class="min-h-[44px] underline">Take it off this phone</button>
+      </div>
+    </li>
+  </template>
 
   {% if form.non_field_errors %}
   <div class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">{{ form.non_field_errors }}</div>
@@ -25,9 +39,9 @@
   <form id="visit-form" method="post"
         action="{% url 'casework:visit' slug=community.slug %}"
         data-sync-url="{% url 'casework:sync' slug=community.slug %}"
-        data-manifest-url="{% url 'casework:visit-manifest' slug=community.slug %}"
         data-sw-url="{% url 'casework:sw' slug=community.slug %}"
-        data-user-id="{{ request.user.pk }}"
+        data-user-id="{{ request.user.pk }}"{% if form.is_bound %} data-answered{% endif %}
+        data-made="{% now 'U' %}000" data-zone="{% get_current_timezone as zone %}{{ zone }}"
         class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-4">
     {% csrf_token %}
     <div>{% include "casework/_box.html" with box=form.case %}</div>
@@ -47,13 +61,14 @@
     </div>
     <div>{% include "casework/_box.html" with box=form.body name="Notes (encrypted at rest)" %}</div>
     {{ form.client_uuid }}
+    <input type="hidden" name="finalize" value="1" disabled>
     <div class="flex gap-2">
       <button type="submit" class="flex-1 px-4 py-3 border border-parish-border rounded-lg font-medium text-parish-ink/80 hover:bg-parish-soft">Save draft</button>
       <button type="submit" name="finalize" value="1"
               class="flex-1 px-4 py-3 bg-parish-ink text-white rounded-lg font-semibold hover:bg-parish-ink/90">Save &amp; finalize</button>
     </div>
-    <noscript><p class="text-xs text-parish-ink/70">Offline queuing needs JavaScript; with it off,
-      this form still saves normally while you're online.</p></noscript>
+    <noscript><p class="text-xs text-parish-ink/70">Saving with no signal needs JavaScript. With it off,
+      this form still saves as usual while you're online.</p></noscript>
   </form>
 </div>
 <script src="{% static 'casework/visit_offline.js' %}" defer></script>

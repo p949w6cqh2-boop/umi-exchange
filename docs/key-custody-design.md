@@ -23,7 +23,7 @@ what the gate item says must end before real parishioners onboard.
 > app container's config on the droplet disk for as long as the container exists, readable by
 > root (§Implementation, "Path chosen for the container residue"), so whoever roots the machine
 > still gets the key while the app exists; and the identity is held by one person until the sealed
-> envelope is in the safe.
+> envelope is put away.
 >
 > ⚖️ **2026-10-18: two containers hold the keys now, not one.** The worker (the django-q cluster
 > that runs the scheduled jobs) gets the app's environment, so its config on the same disk carries
@@ -470,7 +470,7 @@ security-upgrade reboot is safe.
 - [x] No plaintext key material at rest on the droplet — `check` clean, `.env` = 0
 - [x] **Deploy-from-laptop rehearsed on the real droplet**
 - [x] Survives an unattended reboot — residual disproved by test
-- [ ] **Sealed envelope in the parish safe; two named people know it exists** — needs the conversation
+- [ ] **Sealed envelope put away; two named people know it exists** — needs the conversation
 - [x] Rotation rehearsed once end-to-end: 2026-10-01 on production (Fifth entry; 0 rows to re-wrap
   there, 5 of 5 on the scratch box)
 
@@ -483,7 +483,7 @@ overstated by one place, and the Done-when line it was meant to close stays open
 
 🔴 **Until the envelope exists, the age identity is the ONLY copy of the keys, on one laptop.** That
 costs nothing today — every table requiring them is empty — and it stops being true the moment real
-casework lands. **No real parishioner data goes behind this key before the envelope is in the safe.**
+casework lands. **No real parishioner data goes behind this key before the envelope is put away.**
 
 ---
 
@@ -627,8 +627,8 @@ laptop, and tick the rehearsal line for real.
   → `deploy` → `check`. Rotation unchanged: new KEK prepended to `ENCRYPTION_KEYS` in the
   plaintext staging file, re-`encrypt`, `deploy`, `manage.py rotate_keks`, retire old.
 - **Still owed before the gate box ticks (unchanged):** ~~the rehearsal (scratch box, then
-  droplet at a quiet hour, screenshots + date recorded here) and~~ the sealed envelope in
-  the parish safe (printed identity + plain-English instructions), recorded in
+  droplet at a quiet hour, screenshots + date recorded here) and~~ the sealed
+  envelope (printed identity + plain-English instructions), recorded in
   `docs/governance.md`. *(The rehearsal ran on production 2026-09-11, Third entry; updated
   2026-10-08.)*
 
@@ -657,6 +657,6 @@ laptop, and tick the rehearsal line for real.
   line: **a merged implementation is not a live control.***
 - [x] Deploy-from-laptop rehearsed on the real droplet. (2026-09-11, Third entry; ticked here
   2026-10-08, where it had stayed open after the entry ticked it.)
-- [ ] Sealed envelope in the parish safe; two named people know it exists and what it is.
+- [ ] Sealed envelope put away; two named people know it exists and what it is.
 - [x] Rotation rehearsed once end-to-end after the change. (2026-10-01, Fifth entry.)
 - [x] Residuals section above updated to describe what was actually built. (2026-10-08.)

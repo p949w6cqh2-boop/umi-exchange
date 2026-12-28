@@ -17,9 +17,10 @@ from django.core.signals import got_request_exception
 from django.db import connection, transaction
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.casework.tests.conftest import _encryption_key, make_note, world  # noqa: F401
-from tests.conftest import register_payload
+from tests.conftest import CommunityFactory, MemberFactory, UserFactory, register_payload
 from tests.every_page import Page, address, browser, more_of_everything, one_of_everything, routes
 
 pytestmark = pytest.mark.django_db
@@ -63,6 +64,47 @@ def test_every_page_opens_and_every_box_on_it_has_a_name_and_a_look(town, people
     assert sorted(nameless) == []
     assert sorted(plain) == [], "a box with no class has no edge: give it umi-input"
     assert opened > 130, "each of the four should get well over 30 pages"
+
+
+def test_what_was_told_in_confidence_is_on_no_page_for_anybody_else(town, people):
+    """A number, an address, a name and what a case says, planted in the town. Every page looks for them, also the page
+    nobody has thought of yet (788, 2026-12-28)."""
+    asked = town.subject_member.user
+    type(asked).objects.filter(pk=asked.pk).update(
+        phone="555-014-7788",
+        email="planted@example.org",
+        phone_confirmed_at=timezone.now(),
+        email_confirmed_at=timezone.now(),
+    )
+    town.person.display_name = "Planted Maria"
+    town.person.save()
+    town.note.body = "Planted words about the rent."
+    town.note.save()
+    town.case.summary = "Planted summary."
+    town.case.save()
+    planted = {
+        "number": "5550147788",
+        "address": "planted@example.org",
+        "name": "Planted Maria",
+        "note": "Planted words",
+        "summary": "Planted summary",
+    }
+    elsewhere = MemberFactory(user=UserFactory(), community=CommunityFactory(), role="admin")
+    people = {**people, "somebody from another board": browser(elsewhere.user, 5)}
+    met = {who: set() for who in people}
+    for who, route, answer in pages(town, people):
+        page = b"".join(answer).decode("utf-8", "replace")
+        for what, words in planted.items():
+            if words in page or words in re.sub(r"\D", "", page):
+                met[who].add(what)
+                assert who not in ("stranger", "somebody from another board"), (who, what, route)
+                assert (who, what) not in {("member", "note"), ("member", "summary"), ("member", "name")}, (
+                    who,
+                    what,
+                    route,
+                )
+    # It can see them: each is on a page for somebody who may.
+    assert set.union(*met.values()) == set(planted), met
 
 
 def test_a_page_asks_the_database_no_more_when_there_is_more_on_it(town, people):

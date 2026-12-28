@@ -25,6 +25,7 @@ from apps.audit.services import emit
 from apps.common.ids import uuid_or_404 as _uuid_or_404
 from apps.common.way_back import way_back
 from apps.communities.models import Community, Member
+from apps.communities.names import tell_apart
 from apps.holds.services import report_is_held
 from apps.matches.models import Match
 from apps.needs.models import Need
@@ -175,13 +176,18 @@ class ModerationQueueView(LoginRequiredMixin, ListView):
         found = {kind: _targets(self._community, kind).in_bulk(ids) for kind, ids in reported.items()}
         # A target that is gone (a member already removed, say) is None: the report can still be closed.
         rows = [{"flag": flag, "target": found[flag.target_type].get(flag.target_id)} for flag in ctx["flags"]]
+        # Which one it is, when somebody else here goes by the same name, reported or not.
+        tell_apart(
+            [who for row in rows for who in (row["flag"].about, row["target"]) if isinstance(who, Member)],
+            among=self._community.members.filter(is_active=True),
+        )
         recent = (
             Flag.objects.readable_by(self._member)
             .exclude(status="open")
             .select_related("reporter", "resolved_by")
             .order_by("-resolved_at")[:10]
         )
-        removed_members = (
+        removed_members = tell_apart(
             Member.objects.filter(community=self._community, removed_at__isnull=False)
             .select_related("removed_by")
             .order_by("-removed_at")

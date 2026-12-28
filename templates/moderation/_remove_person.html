@@ -5,7 +5,7 @@
 <p class="text-sm text-parish-ink/70 max-w-prose">You can't remove a coordinator here. {% if person.is_last_active_admin %}{{ person.display_name }} is the only admin, so nobody else here can change their role.{% else %}An admin can change their role in Settings first.{% endif %}</p>
 {% else %}
 <details class="w-full">
-  <summary class="btn-secondary text-sm !min-h-[40px] !px-3.5 cursor-pointer list-none">Remove {{ person.display_name }}&hellip;</summary>
+  <summary class="btn-secondary text-sm !min-h-[40px] !px-3.5 cursor-pointer list-none">Remove {{ person.known_as }}&hellip;</summary>
   <div class="mt-3 border border-[var(--umi-border)] rounded-xl p-4 max-w-prose">
     <p class="text-sm text-parish-ink/80">
       {% if person.is_active %}This takes {{ person.display_name }} out of {{ community.name }}, hides their posts and
@@ -14,7 +14,7 @@
       {% else %}{{ person.display_name }} already left {{ community.name }}, and could come back with the
       code. Removing them stops that. You can let them rejoin later.{% endif %}
     </p>
-    <button name="action" value="{{ act }}" class="btn-secondary text-sm !min-h-[40px] !px-3.5 mt-3">Yes, remove {{ person.display_name }}</button>
+    <button name="action" value="{{ act }}" class="btn-secondary text-sm !min-h-[40px] !px-3.5 mt-3">Yes, remove {{ person.known_as }}</button>
   </div>
 </details>
 {% endif %}

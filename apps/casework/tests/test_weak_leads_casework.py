@@ -239,10 +239,10 @@ def test_reauth_returns_to_the_whole_url(world, auth, u):
     assert c.post(loc, {"password": PASSWORD, "next": nxt})["Location"] == target
 
 
-def test_an_htmx_save_after_expiry_reloads_into_reauth(world, auth, u):
+def test_an_htmx_save_after_expiry_stays_on_the_page(world, auth, u):
+    """It went to the password page and left the words behind (786; test_a_note_is_never_lost.py)."""
     resp = _expired(auth, world.coord_u).post(u("note-create", pk=world.case.pk), NOTE, HTTP_HX_REQUEST="true")
-    assert resp.status_code == 204
-    assert "reauth" in resp["HX-Redirect"]
+    assert resp.status_code == 403 and not resp.has_header("HX-Redirect")
 
 
 def test_a_plain_save_after_expiry_comes_back_to_the_case_not_a_405(world, auth, u):

@@ -67,6 +67,8 @@ Thumbs.db
 # transient pipeline handoff (see /checkpoint)
 .claude/checkpoint.md
 docs/tutorial/out/
+# drawn from the pages beside them by shoot.mjs and shoot-final.mjs
+docs/wireframes/identity/*/shots/
 .gstack/
 # local /retro snapshots — machine-readable trend data for the next run, not shared state
 .context/

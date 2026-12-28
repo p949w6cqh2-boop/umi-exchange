@@ -140,7 +140,26 @@ def register_schedule():
 NEED_PII_RETENTION_DAYS = 365
 
 
-def shred_aged_need_pii():
+def names_due():
+    """The asks whose name for somebody else is due to go, for apps/holds/late.py."""
+    from datetime import timedelta
+
+    from django.db.models import DateTimeField, ExpressionWrapper, F, Q
+
+    from apps.holds.late import Due
+    from apps.holds.services import held_needs_q
+
+    kept_for = timedelta(days=NEED_PII_RETENTION_DAYS)
+    rows = (
+        Need.objects.filter(status__in=("fulfilled", "closed", "expired"), updated_at__lt=timezone.now() - kept_for)
+        .filter(Q(on_behalf_of__isnull=False) | Q(on_behalf_of_dek__isnull=False))
+        .exclude(held_needs_q())
+        .annotate(due=ExpressionWrapper(F("updated_at") + kept_for, output_field=DateTimeField()))
+    )
+    return [Due("ask that names somebody", "asks that name somebody", rows, held_needs_q)]
+
+
+def shred_aged_need_pii(looked=False):
     """Null BOTH envelope columns on aged terminal needs.
 
     Nulling ciphertext and DEK together (not DEK alone) keeps reads returning
@@ -152,25 +171,21 @@ def shred_aged_need_pii():
     Either column marks a name to shred: a legacy direct-KEK row has ciphertext
     and no DEK, and a filter on the DEK alone never reached it (2026-10 bug
     hunt, L15).
+
+    With something more than a week late it erases nothing, unless somebody has `looked` (apps/holds/late.py).
     """
-    from datetime import timedelta
-
-    from django.db.models import Q
-
-    from apps.holds.services import everything_held, held_needs_q
+    from apps.holds.late import stop
+    from apps.holds.services import everything_held
     from apps.moderation.services import forget_closed_copies
 
     if everything_held():  # legal hold on everything (docs/specs/legal-hold.md)
         return "Legal hold in force on everything: no need was shredded"
     forget_closed_copies()  # a deleted post's copy that a hold kept past its report, once the hold ends
-    cutoff = timezone.now() - timedelta(days=NEED_PII_RETENTION_DAYS)
-    aged = (
-        Need.objects.filter(status__in=("fulfilled", "closed", "expired"), updated_at__lt=cutoff)
-        .filter(Q(on_behalf_of__isnull=False) | Q(on_behalf_of_dek__isnull=False))
-        .exclude(held_needs_q())
-    )
+    due = names_due()
+    if not looked and (why_not := stop(*due)):
+        return why_not
     count = 0
-    for need in aged:
+    for need in due[0].rows:
         Need.objects.filter(pk=need.pk).update(on_behalf_of=None, on_behalf_of_dek=None)
         emit("need.pii_shredded", need, details={"policy": f"retention_{NEED_PII_RETENTION_DAYS}d"})
         count += 1

@@ -42,7 +42,7 @@
 }
 
 # For HTTPS with a real domain, use:
-# yourdomain.org {
+# yourdomain.example {
 #     reverse_proxy app:8000 {
 #         header_up X-Real-IP {remote_host}
 #     }

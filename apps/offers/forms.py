@@ -32,6 +32,7 @@ class OfferForm(forms.ModelForm):
             "neighborhood": forms.TextInput(attrs={"class": INPUT, "placeholder": "e.g., Westside, near the park"}),
             "contact_pref": forms.RadioSelect(),
         }
+        error_messages = {"category": {"required": "Pick what you can help with, so the right neighbor sees it."}}
 
     def clean_title(self):
         """Trimmed. A listed word flags the saved post for review; it never refuses it."""

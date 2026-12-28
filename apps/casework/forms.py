@@ -6,10 +6,13 @@ Django forms for casework (design §3.6/§3.7). All forms work as plain POSTs
 from datetime import timedelta
 
 from django import forms
+from django.db.models import Prefetch
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from apps.common.dates import FIRST_YEAR, LAST_YEAR, check_the_year
 from apps.communities.models import Member
+from apps.communities.names import by_name, tell_apart
 from apps.consent.models import Consent
 from apps.moderation.services import blocked_member_ids
 from apps.people.models import Person
@@ -50,11 +53,66 @@ def _consent_is_active(c: Consent) -> bool:
     return not (c.expires_at and c.expires_at <= timezone.now())
 
 
+class _InOrder(forms.models.ModelChoiceIterator):
+    """Everybody at once, in the order the field puts them."""
+
+    def __iter__(self):
+        if self.field.empty_label is not None:
+            yield ("", self.field.empty_label)
+        for who in self.field.in_order(self.queryset):
+            yield self.choice(who)
+
+
 class PersonField(forms.ModelChoiceField):
     """A list of people, by the name each of them has on the board."""
 
+    iterator = _InOrder
+    in_order = staticmethod(by_name)  # all at once, so two people with one name can be told apart
+
     def label_from_instance(self, member):
-        return member.display_name  # str() adds the community, the same one for all, and looks it up each time
+        return member.known_as  # str() adds the community, the same one for all, and looks it up each time
+
+
+class SubjectField(forms.ModelChoiceField):
+    """Somebody who has been here before: what the case list calls them, and their cases, the newest first."""
+
+    iterator = _InOrder
+
+    @staticmethod
+    def in_order(people):
+        cases = Prefetch("case_files", CaseFile.objects.order_by("-intake_date", "-created_at"))
+        return sorted(people.prefetch_related("consents_about", cases), key=lambda p: access.short_name(p).casefold())
+
+    def label_from_instance(self, person):
+        codes = [case.short_code for case in person.case_files.all()]
+        added = date_format(timezone.localtime(person.created_at), "M j, Y")
+        which = f"case{'s' if len(codes) > 1 else ''} {', '.join(codes)}" if codes else f"no case yet, added {added}"
+        return f"{access.short_name(person)} · {which}"
+
+
+class ConsentField(forms.ModelChoiceField):
+    """What somebody here agreed to by themselves. Never by their username: it can be an address or a number."""
+
+    iterator = _InOrder
+
+    def in_order(self, consents):
+        return sorted(consents, key=lambda consent: self.label_from_instance(consent).casefold())
+
+    def set_up(self, community, user_ids):
+        """Only what these people gave this community, for its case records."""
+        given = Consent.objects.filter(participant_id__in=user_ids, status="active", revoked_at__isnull=True)
+        ours = [
+            consent.pk
+            for consent in given
+            if consent.covers(grantee_type="community", grantee_id=community.pk, scopes=("case_records",))
+            and (consent.grantee_id or consent.granted_to == community.name)  # an old one names us only in words
+        ]
+        self.names = {m.user_id: m.known_as for m in tell_apart(community.members.filter(is_active=True))}
+        self.queryset = given.filter(pk__in=ours)
+
+    def label_from_instance(self, consent):
+        agreed = date_format(timezone.localtime(consent.granted_at), "M j, Y")
+        return f"{self.names.get(consent.participant_id, 'Somebody who has left')}, agreed {agreed}"
 
 
 class CaseworkForm(forms.Form):
@@ -70,7 +128,7 @@ class CaseworkForm(forms.Form):
 class CaseCreateForm(CaseworkForm):
     """Open a case: pick/create the person + the consent gate (§3.6)."""
 
-    person = forms.ModelChoiceField(
+    person = SubjectField(
         queryset=Person.objects.none(), required=False, label="Existing person", empty_label="— choose —"
     )
     new_person_name = forms.CharField(required=False, max_length=200, label="…or new person: full name")
@@ -98,7 +156,7 @@ class CaseCreateForm(CaseworkForm):
         ("emergency", "Emergency: open without consent (audited)"),
     ]
     consent_mode = forms.ChoiceField(choices=CONSENT_MODES, widget=forms.RadioSelect, initial="record")
-    existing_consent = forms.ModelChoiceField(queryset=Consent.objects.none(), required=False, empty_label="— choose —")
+    existing_consent = ConsentField(queryset=Consent.objects.none(), required=False, empty_label="— choose —")
     # values must be a subset of Consent.METHOD_CHOICES — a paper form is
     # "written" consent; objects.create() would store anything else unvalidated
     record_method = forms.ChoiceField(choices=[("verbal", "Verbal"), ("written", "Paper (filed)")], required=False)
@@ -128,10 +186,9 @@ class CaseCreateForm(CaseworkForm):
         self.fields["assigned_to"].queryset = Member.objects.filter(
             community=community, is_active=True, role__in=("coordinator", "admin")
         )
-        user_ids = Member.objects.filter(community=community, is_active=True).values_list("user_id", flat=True)
-        self.fields["existing_consent"].queryset = Consent.objects.filter(
-            status="active", revoked_at__isnull=True, participant_id__in=user_ids
-        )
+        # Only somebody in that list can be the one who agreed (check_consent_choice), so nobody else is named here.
+        them = Member.objects.filter(community=community, is_active=True, user__in=persons.values("linked_user"))
+        self.fields["existing_consent"].set_up(community, them.values_list("user_id", flat=True))
 
     def clean(self):
         data = super().clean()
@@ -178,7 +235,7 @@ class RecordConsentForm(CaseworkForm):
         ("record", "Write down verbal or paper consent now"),
     ]
     consent_mode = forms.ChoiceField(choices=CONSENT_MODES, widget=forms.RadioSelect, initial="record")
-    existing_consent = forms.ModelChoiceField(queryset=Consent.objects.none(), required=False, empty_label="— choose —")
+    existing_consent = ConsentField(queryset=Consent.objects.none(), required=False, empty_label="— choose —")
     record_method = forms.ChoiceField(choices=[("verbal", "Verbal"), ("written", "Paper (filed)")], required=False)
     include_export = forms.BooleanField(required=False, label="Consent also covers data export (case_export)")
 
@@ -187,11 +244,8 @@ class RecordConsentForm(CaseworkForm):
         self.person = person
         # Only this person's own active consents: the case is about them, so nobody else's is offered.
         linked = getattr(person, "linked_user_id", None)
-        self.fields["existing_consent"].queryset = (
-            Consent.objects.filter(status="active", revoked_at__isnull=True, participant_id=linked)
-            if linked
-            else Consent.objects.none()
-        )
+        if linked:
+            self.fields["existing_consent"].set_up(person.created_in_community, [linked])
 
     def clean(self):
         data = super().clean()
@@ -237,7 +291,7 @@ class NoteForm(CaseworkForm):
 class VisitForm(NoteForm):
     """Visit-capture page variant: adds the case picker."""
 
-    case = forms.ModelChoiceField(queryset=None, empty_label="— choose case —")
+    case = forms.ModelChoiceField(queryset=None, empty_label="Choose a case")
 
     def __init__(self, community, member, case_qs, *args, **kwargs):
         super().__init__(community, member, *args, **kwargs)

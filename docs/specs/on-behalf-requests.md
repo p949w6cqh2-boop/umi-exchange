@@ -7,10 +7,10 @@
 
 ## Why now
 
-The parish's first coordinator, named 2026-10-01, serves older neighbors who do not use a phone or
+Some coordinators look after neighbors who do not use a phone or
 computer and will not start. Options A (they register with their own hands) and B (a claim card for
-later) both assume the person will someday use a device. **For the people this coordinator serves,
-some never will.** Today the board has no way to carry their request: the old on-behalf field was
+later) both assume the person will someday use a device. **Some of these neighbors never
+will.** Today the board has no way to carry their request: the old on-behalf field was
 removed because no screen showed it and the person named could not ask to have it removed
 (`apps/needs/forms.py:14-22`).
 

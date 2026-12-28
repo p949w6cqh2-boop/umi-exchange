@@ -15,7 +15,7 @@
   - [ ] `APP_DB_USER` / `APP_DB_PASSWORD`: the runtime role (`umi_app`) — created in the
         "Database roles" step below; keeps the append-only audit REVOKE binding
   - [ ] `ALLOWED_HOSTS`: Your domain
-  - [ ] `SITE_URL`: `https://yourdomain.org`
+  - [ ] `SITE_URL`: `https://yourdomain.example`
   - [ ] `BRIGHT_LINE_OPEN`: leave unset until this instance's ethics gate (`docs/ethics-and-safety.md`
         Part 3) is met; then `true`, and `bright_line` reports real rows instead of failing on them
   - [ ] `SENTRY_DSN`: From sentry.io project settings (optional)
@@ -28,7 +28,7 @@
 
 ```bash
 # Clone repository
-git clone https://github.com/your-org/umi-exchange.git /opt/umi-exchange
+git clone https://github.com/p949w6cqh2-boop/umi-exchange.git /opt/umi-exchange
 cd /opt/umi-exchange
 
 # Set environment
@@ -103,15 +103,15 @@ from apps.casework.tasks import register_schedule as _c; _c()"
 
 ## Post-Deployment
 
-- [ ] **Health check**: `curl https://yourdomain.org/health/` returns `{"status": "ok"}`
+- [ ] **Health check**: `curl https://yourdomain.example/health/` returns `{"status": "ok"}`
 - [ ] **Email delivery (SMTP)**: set `EMAIL_HOST` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD`
       (parish/diocese mail server or a transactional provider) and `DEFAULT_FROM_EMAIL`. Production
       auto-switches to the SMTP backend once `EMAIL_HOST_USER` is set (no `EMAIL_BACKEND` needed).
-      Confirm: `manage.py shell -c "from django.core.mail import send_mail; send_mail('UMI test','it works','$DEFAULT_FROM_EMAIL',['you@yourdomain.org'])"`
+      Confirm: `manage.py shell -c "from django.core.mail import send_mail; send_mail('UMI test','it works','$DEFAULT_FROM_EMAIL',['you@yourdomain.example'])"`
       lands in a real inbox (check SPF/DKIM so it isn't spam-filed). Notification email is consented
       per user — a member can opt out under Account settings, and the adapter honours it.
 - [ ] **Sentry**: Trigger a test error — verify it appears in Sentry dashboard
-- [ ] **SSL**: Verify with `curl -vI https://yourdomain.org` — look for `HTTP/2 200`
+- [ ] **SSL**: Verify with `curl -vI https://yourdomain.example` — look for `HTTP/2 200`
 - [ ] **Security headers**: Test at https://observatory.mozilla.org
 - [ ] **Once, after the first deploy that includes #218: hide the posts of members who left before it.**
       `docker compose -f docker/docker-compose.prod.yml exec app python manage.py hide_left_members_posts`
@@ -135,7 +135,7 @@ from apps.casework.tasks import register_schedule as _c; _c()"
    before it does it (`docs/going-back.md`). It needs the key file the rig puts on the server, and a
    version saved before each build (`docs/deploy-runbook.md`, step 3b).
 2. If it says the database no longer fits the older version: `docs/deploy-runbook.md`, "Rollback".
-3. Verify: `curl https://yourdomain.org/health/`
+3. Verify: `curl https://yourdomain.example/health/`
 
 ## Ongoing Maintenance
 

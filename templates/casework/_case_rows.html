@@ -17,7 +17,7 @@
           </p>
           <p class="text-sm text-parish-ink/70">
             {{ row.case.get_status_display }} ·
-            {% if row.case.assigned_to %}{{ row.case.assigned_to.display_name }}{% else %}unassigned{% endif %}
+            {% if row.case.assigned_to %}{{ row.case.assigned_to.known_as }}{% else %}unassigned{% endif %}
             · intake {{ row.case.intake_date }}
           </p>
         </div>

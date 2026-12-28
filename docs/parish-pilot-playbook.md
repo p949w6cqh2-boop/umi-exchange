@@ -1,6 +1,6 @@
 # Parish Pilot Playbook
 
-*A 90-day guide to launching UMI Exchange in a parish. Wherever you see [Parish], `app.yourparish.org` or `YOURCODE`, put in your own.*
+*A 90-day guide to launching UMI Exchange in a parish. Wherever you see [Parish], `app.yourparish.example` or `YOURCODE`, put in your own.*
 *Refreshed 2026-08-01 against the `main` branch. See `STATE.md` for the verified feature list.*
 
 > **When can this start?** Not before the safety gate closes. Six hard preconditions are
@@ -102,11 +102,11 @@ A steady, unhurried pace. Each phase is two weeks.
 
 > This section is for whoever sets up the server. Everyone else can skip it.
 > Commands assume a fresh Ubuntu VPS with Docker installed. Replace
-> `app.yourparish.org` with the parish's actual domain (or server IP).
+> `app.yourparish.example` with the parish's actual domain (or server IP).
 
 **1. Clone the repository**
 ```bash
-git clone https://github.com/your-org/umi-exchange.git /opt/umi-exchange
+git clone https://github.com/p949w6cqh2-boop/umi-exchange.git /opt/umi-exchange
 cd /opt/umi-exchange
 ```
 
@@ -126,8 +126,8 @@ fresh secret — paste each result in:
 SECRET_KEY=<paste output of: python3 -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())">
 ENCRYPTION_KEY=<paste output of: python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())">
 BLIND_INDEX_KEY=<paste output of: python3 -c "import secrets; print(secrets.token_urlsafe(32))">
-ALLOWED_HOSTS=app.yourparish.org
-SITE_URL=https://app.yourparish.org
+ALLOWED_HOSTS=app.yourparish.example
+SITE_URL=https://app.yourparish.example
 DATABASE_URL=postgres://umi:${DB_PASSWORD}@db:5432/umi_exchange
 DEBUG=False
 DJANGO_SETTINGS_MODULE=config.settings.production
@@ -145,7 +145,7 @@ SENTRY_DSN=            # leave blank unless you use Sentry
 > insecurely. `BLIND_INDEX_KEY` must be its own dedicated secret.
 
 **4. Point the web server at your domain.** Edit `docker/Caddyfile.prod` and
-replace the placeholder domain with `app.yourparish.org`. Caddy will fetch an
+replace the placeholder domain with `app.yourparish.example`. Caddy will fetch an
 HTTPS certificate automatically.
 
 **5. Start everything (production)**
@@ -167,7 +167,7 @@ docker compose -f docker/docker-compose.prod.yml exec app python manage.py colle
 
 **8. Verify the health endpoint** — should return `ok`:
 ```bash
-curl https://app.yourparish.org/health/
+curl https://app.yourparish.example/health/
 # → {"status": "ok", "db": "ok", "cache": "ok"}
 ```
 
@@ -190,7 +190,7 @@ A backup is only real once you have restored from it — rehearse with `scripts/
 the computer that holds the key, before launch (`docs/deploy/vps-runbook.md` §9.1; we run the same
 rehearsal on our own instance).
 
-You're live. Log in at `https://app.yourparish.org/` with the coordinator account
+You're live. Log in at `https://app.yourparish.example/` with the coordinator account
 and create the parish's community (this also generates the join code).
 
 ---
@@ -218,7 +218,7 @@ and create the parish's community (this also generates the join code).
 
 ### QR code / join code
 Each community has a unique join code and a matching QR image.
-- **Placeholder join link:** `https://app.yourparish.org/join/?code=YOURCODE` —
+- **Placeholder join link:** `https://app.yourparish.example/join/?code=YOURCODE` —
   the real code is generated automatically when the community is created.
 - **To get the real QR code:** a coordinator (admin) opens **Community Settings**
   and uses the join-code / QR option there. Print that QR image for the bulletin

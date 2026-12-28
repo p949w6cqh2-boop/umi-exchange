@@ -89,6 +89,13 @@
       document.head.appendChild(copy);
     }, true);
   </script>
+  {% comment %}Before a page changes in place, htmx keeps a copy of how it looked, in the browser, also after
+     somebody signs out. The next person at that computer could read it. So it keeps none, and Back asks
+     for the page again (787, 2026-12-28).{% endcomment %}
+  <meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+  <script nonce="{{ request.csp_nonce }}">
+    try { localStorage.removeItem("htmx-history-cache"); } catch (e) { /* no storage, so no copy */ }
+  </script>
   <script src="{% static 'js/htmx.min.js' %}" defer
     data-fallback-src="https://unpkg.com/htmx.org@1.9.11"
     data-fallback-integrity="sha384-0gxUXCCR8yv9FM2b+U3FDbsKthCI66oH5IA9fHppQq9DDMHuMauqq1ZHBpJxQ0J0"></script>
@@ -331,6 +338,13 @@
   {# Idle sign-out's warning and keep-alive (apps/accounts/idle.py) #}
   <script src="{% static 'js/idle-timeout.js' %}" data-idle-seconds="{{ idle_timeout_seconds }}"
           data-idle-ping="{% url 'idle-ping' %}" defer></script>
+  {% else %}
+  {# Signed out: the visit page a phone keeps for days with no signal goes too (casework/sw.js). Its list of cases was theirs. #}
+  <script nonce="{{ request.csp_nonce }}">
+    if (window.caches) caches.keys().then(function (names) {
+      names.forEach(function (name) { if (name.indexOf("umi-casework-visit-") === 0) caches.delete(name); });
+    }).catch(function () {});
+  </script>
   {% endif %}
 </body>
 </html>

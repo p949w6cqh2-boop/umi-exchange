@@ -17,6 +17,7 @@ from django.db.models import CharField, IntegerField, Q, Value, When
 from django.db.models.functions import Cast, Substr, Upper
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -28,6 +29,7 @@ from apps.accounts.ratelimit import rate_limit
 from apps.common.dates import check_the_year
 from apps.common.way_back import way_back
 from apps.communities.models import Community
+from apps.communities.names import tell_apart
 from apps.consent.models import Consent
 from apps.people.models import Person
 
@@ -41,11 +43,13 @@ from .forms import (
     ReauthForm,
     RecordConsentForm,
     VisitForm,
+    people_to_name,
 )
 from .middleware import mark_authenticated
 from .models import CaseAccessGrant, CaseFile, CaseNote, FollowUp, WarmHandoff
 from .notify import notify
 from .state import TransitionConflict
+from .tasks import DRAFT_DAYS
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +58,10 @@ VIEW_AUDIT_THROTTLE_SECONDS = 15 * 60  # case.viewed at most 1/15min/session/cas
 
 CLOSED_CASE = "This case is closed. Reopen it first."  # 2026-10 bug hunt, L44
 NOTE_BODY_MAX = 8000  # NoteForm's cap, and the offline sync's
+SAVED_BEFORE = (
+    "This note was already saved, without your last changes. Open this page in a new tab to see it, and save what's "
+    "new as a note of its own. What you typed is still here."
+)
 
 
 def _is_htmx(request) -> bool:
@@ -72,6 +80,12 @@ def _forbidden(msg="You don't have access to this.") -> HttpResponse:
 def _refuse(why, status=400) -> HttpResponse:
     """A no, with its reason. Plain text is what the page shows the person, word for word (base.html)."""
     return HttpResponse(why, status=status, content_type="text/plain")
+
+
+def _tell(response, said) -> HttpResponse:
+    """What the button just did, in a line the page shows and reads aloud (base.html)."""
+    response["HX-Trigger"] = json.dumps({"showToast": {"message": said, "type": "success"}})
+    return response
 
 
 def _wrong_in(form) -> HttpResponse:
@@ -97,6 +111,10 @@ class CommunityMixin(LoginRequiredMixin):
         return super().dispatch(request, *args, **kwargs)
 
     # ---- shared helpers -------------------------------------------------
+    def call_by_name(self, *people):
+        """People this page is about to name: called what this member's own lists call them (PersonField)."""
+        tell_apart(filter(None, people), among=people_to_name(self.community, self.membership))
+
     def get_case(self, pk) -> CaseFile:
         return get_object_or_404(
             CaseFile.objects.select_related("subject_person", "assigned_to", "opened_by", "consent"),
@@ -146,6 +164,39 @@ class CommunityMixin(LoginRequiredMixin):
             .distinct()
             .order_by("-updated_at")
         )
+
+    def empty_note_form(self):
+        """With a reference of its own: the same words sent twice are one note."""
+        return NoteForm(self.community, self.membership, initial={"client_uuid": uuid.uuid4()})
+
+    def note_card(self, request, case, note, fresh_form=False):
+        """A note as the case page shows it, and what the button did. With `fresh_form` the form comes back empty."""
+        self.call_by_name(note.author, note.co_visitor)
+        page = {
+            "community": self.community,
+            "case": case,
+            "note": note,
+            "membership": self.membership,
+            "can_contribute": True,
+        }
+        html = render_to_string("casework/_note.html", page, request)
+        if fresh_form:
+            page |= {"note_form": self.empty_note_form(), "fresh": True}
+            html += render_to_string("casework/_note_form.html", page, request)
+        if note.status == CaseNote.STATUS_DRAFT:
+            said = f"Saved as a draft. Only you can see it, and it goes in {DRAFT_DAYS} days if you don't finish it."
+        else:
+            said = "Added to the case." if note.amends_id else "Saved to the case."
+        return _tell(HttpResponse(html), said)
+
+    def follow_up_row(self, request, fu, said, fresh_form=False):
+        self.call_by_name(fu.assigned_to)
+        page = {"community": self.community, "fu": fu, "membership": self.membership}
+        html = render_to_string("casework/_followup_row.html", page, request)
+        if fresh_form:
+            page |= {"case": fu.case, "followup_form": FollowUpForm(self.community, self.membership), "fresh": True}
+            html += render_to_string("casework/_followup_form.html", page, request)
+        return _tell(HttpResponse(html), said)
 
     def _consent_frozen(self, case) -> bool:
         """Revocation freeze (§3.6): consent was given but is no longer
@@ -215,6 +266,7 @@ class CaseListView(CommunityMixin, View):
         # subject_display, not display_name: a person who has not spoken for themselves is shown
         # by initials everywhere, and the list was the one place that printed the full name.
         rows = [{"case": c, "name": access.subject_display(c)["label"]} for c in cases]
+        self.call_by_name(*(c.assigned_to for c in cases))
         template = "casework/_case_rows.html" if _is_htmx(request) else "casework/list.html"
         return render(
             request,
@@ -330,12 +382,23 @@ class CaseDetailView(CommunityMixin, View):
         # summary — no case data renders until they acknowledge.
         pending = case.handoffs.filter(to_member=self.membership, status="pending").first()
         if pending:
+            self.call_by_name(pending.from_member)
             return render(
                 request, "casework/handoff_ack.html", {"community": self.community, "case": case, "handoff": pending}
             )
 
         notes = case.notes.exclude(status=CaseNote.STATUS_DISCARDED).select_related("author", "co_visitor", "amends")
         visible_notes = [n for n in notes if n.status == CaseNote.STATUS_FINAL or n.author_id == self.membership.id]
+        followups = list(case.followups.filter(status="open").select_related("assigned_to"))
+        grants = list(case.grants.filter(revoked_at__isnull=True).select_related("member"))
+        handoffs = list(case.handoffs.select_related("from_member", "to_member")[:5])
+        self.call_by_name(
+            *(case.opened_by, case.assigned_to),
+            *(who for n in visible_notes for who in (n.author, n.co_visitor)),
+            *(f.assigned_to for f in followups),
+            *(g.member for g in grants),
+            *(who for h in handoffs for who in (h.from_member, h.to_member)),
+        )
 
         can_contribute = level >= access.CONTRIBUTOR
         can_assign = access.is_admin(self.membership) or access.is_case_assignee(self.membership, case)
@@ -358,10 +421,10 @@ class CaseDetailView(CommunityMixin, View):
                 # non-consenting third party's identity this page may show (gate 5).
                 "subject": access.subject_display(case),
                 "notes": visible_notes,
-                "followups": case.followups.filter(status="open").select_related("assigned_to"),
-                "grants": case.grants.filter(revoked_at__isnull=True).select_related("member"),
-                "handoffs": case.handoffs.select_related("from_member", "to_member")[:5],
-                "note_form": NoteForm(self.community, self.membership),
+                "followups": followups,
+                "grants": grants,
+                "handoffs": handoffs,
+                "note_form": self.empty_note_form(),
                 "followup_form": FollowUpForm(self.community, self.membership),
                 "assign_form": AssignForm(self.community, exclude_member=case.assigned_to),
                 "grant_form": GrantForm(self.community),
@@ -563,25 +626,16 @@ class NoteCreateView(CommunityMixin, View):
             )
             if existing is None:
                 return _refuse("That note reference is already in use.", 409)
-            return self._respond(request, slug, case, existing)
-        if "finalize" in request.POST:
+            # The first try got here, its answer never got back, and they wrote on since. Those words aren't in the
+            # case, so the page keeps them and says so, like SyncView (786, 2026-12-28).
+            if existing.body is not None and not same_words(existing.body, d["body"]):
+                return _refuse(SAVED_BEFORE, 409)
+            note = existing
+        if "finalize" in request.POST and note.status == CaseNote.STATUS_DRAFT:
             note.transition_to(CaseNote.STATUS_FINAL)
             audit.emit("note.finalized", note, user=request.user, request=request)
-        return self._respond(request, slug, case, note)
-
-    def _respond(self, request, slug, case, note):
         if _is_htmx(request):
-            return render(
-                request,
-                "casework/_note.html",
-                {
-                    "community": self.community,
-                    "case": case,
-                    "note": note,
-                    "membership": self.membership,
-                    "can_contribute": True,
-                },
-            )
+            return self.note_card(request, case, note, fresh_form=True)
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -609,17 +663,7 @@ class NoteFinalizeView(CommunityMixin, View):
             details=({"amends": str(note.amends_id)} if note.amends_id else None),
         )
         if _is_htmx(request):
-            return render(
-                request,
-                "casework/_note.html",
-                {
-                    "community": self.community,
-                    "case": case,
-                    "note": note,
-                    "membership": self.membership,
-                    "can_contribute": True,
-                },
-            )
+            return self.note_card(request, case, note)
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -656,17 +700,7 @@ class NoteAmendView(CommunityMixin, View):
             note.transition_to(CaseNote.STATUS_FINAL)
             audit.emit("note.amended", note, user=request.user, request=request, details={"amends": str(original.pk)})
         if _is_htmx(request):
-            return render(
-                request,
-                "casework/_note.html",
-                {
-                    "community": self.community,
-                    "case": case,
-                    "note": note,
-                    "membership": self.membership,
-                    "can_contribute": True,
-                },
-            )
+            return self.note_card(request, case, note)
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -685,7 +719,7 @@ class NoteDiscardView(CommunityMixin, View):
         except TransitionConflict as exc:
             return _conflict(exc)
         if _is_htmx(request):
-            return HttpResponse("")  # hx-swap=outerHTML removes the card
+            return _tell(HttpResponse(""), "Draft discarded.")  # hx-swap=outerHTML removes the card
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -737,7 +771,7 @@ class VisitCaptureView(CommunityMixin, View):
             existing = (
                 CaseNote.objects.filter(client_uuid=note.client_uuid, case=case).first() if note.client_uuid else None
             )
-            if existing is not None and existing.body == d["body"]:
+            if existing is not None and same_words(existing.body or "", d["body"]):
                 return redirect(saved_url)
             form.add_error(
                 None,
@@ -790,6 +824,17 @@ class ServiceWorkerView(CommunityMixin, TemplateView):
     content_type = "text/javascript"
 
 
+def same_words(kept, sent):
+    """Whether a note that arrives a second time, under one number, is the note we have. A form sends its line breaks
+    as two characters and a phone's queue sends them as one, so those don't count."""
+
+    def plain(text):
+        text = text.encode("utf-8", "replace").decode()  # half of a cut emoji, as SyncView writes it down
+        return text.replace("\r\n", "\n").strip()[:8000]
+
+    return plain(kept) == plain(sent)
+
+
 @method_decorator(rate_limit("cw-sync", 30, 60, by="user"), name="post")
 class SyncView(CommunityMixin, View):
     """POST /c/<slug>/cases/sync/ — idempotent by client_uuid (item 4)."""
@@ -803,7 +848,8 @@ class SyncView(CommunityMixin, View):
         drafts = payload.get("drafts") if isinstance(payload, dict) else None
         if not isinstance(drafts, list):
             return JsonResponse({"error": 'expected {"drafts": [...]}'}, status=400)
-        return JsonResponse({"results": [self._one_at_a_time(request, slug, item) for item in drafts[:50]]})
+        results = [self._one_at_a_time(request, slug, item) for item in drafts[:50]]
+        return JsonResponse({"results": results, "author": str(request.user.pk)})
 
     def _one_at_a_time(self, request, slug, item):
         """One note, whole or not at all. The phone keeps its queue on an error and sends all of it again, so
@@ -838,6 +884,15 @@ class SyncView(CommunityMixin, View):
         except (ValueError, ValidationError):
             return None
         return timezone.make_aware(when) if timezone.is_naive(when) else when
+
+    def _sent_before(self, cu, existing, item):
+        """The same note a second time is one note. Its author's other words under the same number are not in the
+        case, so the phone keeps them and says so. (Words erased since are gone for good, and nobody is asked.)"""
+        body = item.get("body")
+        mine = existing.author_id == self.membership.pk and isinstance(body, str)
+        if mine and existing.body is not None and not same_words(existing.body, body):
+            return {"client_uuid": cu, "status": "error", "error": "sent before"}
+        return {"client_uuid": cu, "status": "duplicate", "note_id": str(existing.pk)}
 
     def _one(self, request, slug, item):
         if not isinstance(item, dict):
@@ -881,7 +936,7 @@ class SyncView(CommunityMixin, View):
         # uuid exists in a case the caller can't access — run it AFTER the gate.
         existing = CaseNote.objects.filter(client_uuid=cu, case=case).first()
         if existing:
-            return {"client_uuid": cu, "status": "duplicate", "note_id": str(existing.pk)}
+            return self._sent_before(cu, existing, item)
         if self._consent_frozen(case):
             return {"client_uuid": cu, "status": "error", "error": "consent_revoked"}
         if case.status == "closed":
@@ -919,6 +974,13 @@ class SyncView(CommunityMixin, View):
         aid_cents, ok = self._bounded_int(item.get("aid_value_cents"), 2_147_483_647)
         if not ok:
             return {"client_uuid": cu, "status": "error", "error": "invalid aid_value_cents"}
+        # Whoever came along, if the form would offer them. A name that can't go with it never costs the note.
+        try:
+            co_visitor = (
+                people_to_name(self.community, self.membership).filter(pk=item.get("co_visitor") or None).first()
+            )
+        except (ValidationError, ValueError, TypeError):
+            co_visitor = None
 
         note = CaseNote(
             case=case,
@@ -931,6 +993,7 @@ class SyncView(CommunityMixin, View):
             location_kind=raw_location
             if isinstance(raw_location, str) and raw_location in dict(CaseNote.LOCATION_CHOICES)
             else "home",
+            co_visitor=co_visitor,
             client_uuid=cu,
         )
         note.body = body[:8000]
@@ -943,7 +1006,7 @@ class SyncView(CommunityMixin, View):
             existing = CaseNote.objects.filter(client_uuid=cu, case=case).first()
             if existing is None:
                 return {"client_uuid": cu, "status": "error", "error": "duplicate client_uuid"}
-            return {"client_uuid": cu, "status": "duplicate", "note_id": str(existing.pk)}
+            return self._sent_before(cu, existing, item)
         audit.emit("note.synced_offline", note, user=request.user, request=request, details={"client_uuid": str(cu)})
         if item.get("finalize", True):
             note.transition_to(CaseNote.STATUS_FINAL)
@@ -1003,11 +1066,7 @@ class FollowUpCreateView(CommunityMixin, View):
                 reverse("casework:followups-mine", kwargs={"slug": slug}),
             )
         if _is_htmx(request):
-            return render(
-                request,
-                "casework/_followup_row.html",
-                {"community": self.community, "fu": fu, "membership": self.membership},
-            )
+            return self.follow_up_row(request, fu, "Follow-up added.", fresh_form=True)
         return redirect("casework:detail", slug=slug, pk=case.pk)
 
 
@@ -1039,11 +1098,7 @@ class FollowUpStatusView(CommunityMixin, View):
             return _conflict(exc)
         audit.emit(f"followup.{new}", fu, user=request.user, request=request)
         if _is_htmx(request):
-            return render(
-                request,
-                "casework/_followup_row.html",
-                {"community": self.community, "fu": fu, "membership": self.membership},
-            )
+            return self.follow_up_row(request, fu, f"Follow-up {new}.")
         return redirect("casework:detail", slug=slug, pk=fu.case_id)
 
 
@@ -1125,6 +1180,7 @@ class GrantCreateView(CommunityMixin, View):
             reverse("casework:detail", kwargs={"slug": slug, "pk": case.pk}),
         )
         if _is_htmx(request):
+            self.call_by_name(grant.member)
             return render(
                 request, "casework/_grant_row.html", {"community": self.community, "case": case, "grant": grant}
             )

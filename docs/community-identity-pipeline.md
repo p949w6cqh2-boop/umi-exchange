@@ -423,7 +423,7 @@ Mass times live, Ministries draft, Old bulletin archived; Nuala the member, Fr. 
 admin), Playwright shots at 390px + 1280 desktop. Artifacts:
 `docs/wireframes/identity/midfi/` (mockups, `commons.css` greyscale system, `shoot.mjs`
 runner, README) and `midfi/shots/` — 29 captures: every screen at both widths, every keyed
-variant state at 390.
+variant state at 390. (Not kept in the repository since 2026-12-28; the runner draws them again.)
 
 Screen 01 is not a mockup: it is the REAL `/protocol/` page from `slice/platform-floor`
 (PR #73), shot live at DEBUG=0 with the keyed walk verified — footer line at 390px →
@@ -444,7 +444,8 @@ deploy-workflow gating ruled the same day → PR #74.)
 The Wellspring on the Commons geometry: `docs/wireframes/identity/final/` — nine screens
 (01 shipped real in S1, not flagged for revisit), evergreen/bronze/stone/espresso, the
 app's own Newsreader + Schibsted woff2, real prints from `static/img/scenes/`. 27 shots
-in `final/shots/` (both widths per screen, keyed variant states at 390).
+in `final/shots/` (both widths per screen, keyed variant states at 390; drawn again by its runner,
+not kept in the repository since 2026-12-28).
 
 **Carry-forwards resolved (final/README.md carries the detail):**
 1. Scripture varied — hub welcome line now "Bear one another's burdens." (Gal 6:2);

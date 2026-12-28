@@ -20,15 +20,15 @@
         {% endif %}
       </div>
       <p class="text-sm text-parish-ink/70 mt-1">
-        <span class="font-medium">{{ mt.member.display_name }}</span>
-        <span class="text-parish-ink/40">&middot; requested {{ mt.requested_at|date:"N j, Y" }}</span>
+        <span class="font-medium">{{ mt.member.known_as }}</span>
+        <span class="text-parish-ink/70">&middot; requested {{ mt.requested_at|date:"N j, Y" }}</span>
       </p>
       {% if mt.evidence_note %}
       <p class="text-sm text-parish-ink/70 mt-2 bg-[var(--umi-bg-soft)] rounded p-2 italic">
         &ldquo;{{ mt.evidence_note }}&rdquo;
       </p>
       {% endif %}
-      <p class="text-xs text-parish-ink/40 mt-1">
+      <p class="text-xs text-parish-ink/70 mt-1">
         Tier: {{ mt.tag.get_tier_display }}
         {% if mt.tag.tier == "admin_verified" %}
         <span class="text-red-600 font-medium">&middot; Admin only</span>
