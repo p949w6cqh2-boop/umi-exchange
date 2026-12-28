@@ -661,7 +661,7 @@ left open.
   private parts of the board are locked, and until now the only copy of the locked key file lived
   on one laptop. Now a copy goes beside every nightly backup, still locked, so the backup can be
   restored even if that laptop is lost. The key that opens it stays with the steward and in a sealed
-  envelope at the parish.
+  envelope.
 - **No email? You now get a recovery code on paper.** Until now, if you signed up without an
   email and forgot your password, there was no way back in. Now, when you sign up without an
   email, we show you a short code once, to write down or print. If you ever forget your password,

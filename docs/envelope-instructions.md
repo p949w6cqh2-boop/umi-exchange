@@ -2,7 +2,8 @@
 
 > Print this page and seal it inside the envelope. The design behind it is
 > `docs/key-custody-design.md` (§The design, item 3, and the Fifth entry); the roles are in
-> `docs/governance.md`. No names belong on this page in the repository; write them on the printed copy.
+> `docs/governance.md`. Who the keepers are, and where the envelope is kept, never goes into the repository:
+> write it on the printed copy.
 
 ## What this envelope is
 
@@ -26,7 +27,7 @@ envelope, if one exists, or with the steward's own arrangements.
 
 ## Who may open it, and when
 
-- **Two people together: the pastor and the named trustee. Never one person alone.**
+- **Two people together: its two keepers, written by hand on the printed page. Never one person alone.**
 - Open it only when the steward cannot be reached and the board has to be stopped, brought back
   after its server restarts, handed over or rebuilt, or when the pastor names a new steward. A
   restart wipes the keys from the server, and only this envelope or the steward can put them back.
@@ -44,7 +45,7 @@ envelope, if one exists, or with the steward's own arrangements.
 ## Never
 
 - Photograph it, copy it, or type it into a phone, an email or a chat.
-- Take it out of the safe except to open it as above.
+- Move it, except to open it as above. Never tell anyone where it is.
 - Hand it to anyone because they ask, whoever they say they are.
 
 ## If it is lost, damaged, or found opened
