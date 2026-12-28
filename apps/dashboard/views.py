@@ -15,6 +15,7 @@ from apps.communities.models import Community, Member
 from apps.communities.names import tell_apart
 from apps.matches.models import Match
 from apps.matches.waiting import nobody_on, waiting_on_a_yes
+from apps.needs import ran_out
 from apps.needs.models import Need
 from apps.offers.models import Offer
 
@@ -103,6 +104,10 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         ctx["stale_needs"] = nobody_on(
             Need.objects.filter(community=c, status="open", created_at__lt=a_week_ago)
         ).order_by("created_at")[:20]
+        # The day an ask ran out it left the list above, and whoever still needed help was seen by nobody.
+        ctx["ran_out"] = ran_out.lately(c)[:20]
+        ctx["ran_out_shown_for"] = ran_out.SHOWN_FOR.days
+        ctx["two_weeks_ago"] = timezone.now() - timedelta(days=14)
 
         # Category breakdown
         cats = (

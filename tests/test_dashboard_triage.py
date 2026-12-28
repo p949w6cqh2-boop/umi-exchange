@@ -84,3 +84,16 @@ def test_stale_needs_excludes_a_fresh_ask(triage_world):
     need = _aged_open_need(community, category, requester, days=2)
 
     assert need.pk not in _stale_pks(coordinator, community)
+
+
+@pytest.mark.parametrize("days, marked", [(8, False), (20, True), (45, True)], ids=["8 days", "20 days", "45 days"])
+def test_a_long_wait_is_marked_however_long_it_is(triage_world, days, marked):
+    """The mark is for two weeks or more. It compared words, so it stood on every row and said nothing."""
+    community, category, coordinator, requester, _ = triage_world
+    _aged_open_need(community, category, requester, days=days, title="A ladder for Saturday")
+    client = Client()
+    client.force_login(coordinator.user)
+
+    page = client.get(reverse("community-dashboard", args=[community.slug])).content.decode()
+    assert "A ladder for Saturday" in page
+    assert ("text-red-600 font-medium" in page) is marked

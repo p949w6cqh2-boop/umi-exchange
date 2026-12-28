@@ -21,7 +21,7 @@
               {% else %}bg-red-500{% endif %}" aria-hidden="true"></span>
             {{ need.get_urgency_display }}
           </span>
-          <span class="umi-pill">{{ need.get_status_display }}</span>
+          <span class="umi-pill">{% if need.status == "expired" %}Ran out{% else %}{{ need.get_status_display }}{% endif %}</span>
         </div>
       </div>
       <h1 class="font-serif text-3xl font-semibold tracking-tight text-parish-ink mt-4">{{ need.title }}</h1>
@@ -56,9 +56,18 @@
   </div>
 
   {% if is_own_need and need.status == "open" %}
-  <div class="umi-card p-4 text-sm text-parish-ink/70 flex items-start gap-2.5">
+  <div class="umi-card mt-4 p-4 text-sm text-parish-ink/70 flex items-start gap-2.5">
     <svg class="w-4 h-4 mt-0.5 text-[var(--umi-primary)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
     <span>It's on the board. {% if member.user.deliverable_email and member.user.email_notifications %}You'll get a notification the moment a neighbor offers, and a coordinator may connect you too.{% else %}Sign in again soon and look at your alerts, because a neighbor may be waiting for you. We won't call, text or email you about it.{% if member.user.email and not member.user.deliverable_email %} Confirm your email in <a href="{% url 'account-settings' %}" class="underline decoration-1 underline-offset-2">settings</a> and we can write to you next time.{% endif %} Coordinators can see when an offer is waiting for you, and one may tell you.{% endif %}{% if ask_shares == "nothing" %} This ask shares no phone or email.{% elif ask_shares == "coordinators" %} Coordinators here can see your contact details, and one of them arranges this with you. The neighbor who helps will see only your name.{% else %} Other neighbors see your contact details only after you both say yes to a match. Coordinators here can already see them, so they can help.{% endif %}</span>
+  </div>
+  {% endif %}
+  {% if is_own_need and need.status == "expired" %}
+  {# A question, so that "no, somebody helped me already" is as easy as yes: then there is nothing to do. #}
+  <div class="umi-card p-5 mt-4">
+    <h2 class="font-serif text-xl font-semibold text-parish-ink">Do you still need a hand with it?</h2>
+    <p class="text-base text-parish-ink/80 mt-2">Your ask was on the board until {{ need.expires_at|date:"M j" }}. {{ what_happened }}{% if a_coordinator_sees_it %} A coordinator can see that too.{% endif %}</p>
+    <a href="{% url 'need-create' community.slug %}?again={{ need.id }}" class="btn-primary inline-flex items-center justify-center min-h-[44px] mt-4">Post it again</a>
+    <p class="text-sm text-parish-ink/70 mt-3">The form opens with your words in it, and you can change them first.</p>
   </div>
   {% endif %}
   {% include "federation/_share_panel.html" %}

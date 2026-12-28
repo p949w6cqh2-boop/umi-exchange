@@ -18,7 +18,7 @@ LETTERS = {
         "A neighbor asked about your offer",
         "Open their ask. If what you have could help, offer it there.",
     ),
-    "ask_ran_out": ("Your ask has run out", "You can post it again if you still need help."),
+    "ask_ran_out": ("Your ask has run out", "Do you still need a hand with it? You can post it again."),
     "offer_ran_out": ("Your offer has run out", "You can post it again if you can still help."),
     # a match
     "waiting_for_your_yes": (

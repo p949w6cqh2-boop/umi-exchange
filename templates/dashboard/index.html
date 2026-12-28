@@ -40,28 +40,22 @@
     <div class="mt-8">
       <h2 class="font-serif text-lg font-semibold text-parish-ink">Waiting asks (7 days or more, nobody on them)</h2>
       {% if stale_needs %}
-      <div class="umi-card !p-0 overflow-x-auto mt-4" tabindex="0" role="region" aria-label="Waiting asks">
-        <table class="w-full text-sm break-words">
-          <thead class="bg-parish-soft text-left text-xs font-medium text-parish-ink/70 uppercase tracking-wider">
-            <tr><th class="px-4 py-3">Title</th><th class="px-4 py-3 hidden sm:table-cell">Category</th><th class="px-4 py-3 hidden sm:table-cell">Urgency</th><th class="px-4 py-3">Days Open</th><th class="px-4 py-3">Action</th></tr>
-          </thead>
-          <tbody>
-            {% for need in stale_needs %}
-            <tr class="border-t border-[var(--umi-border)]">
-              <td class="px-4 py-3 font-medium text-parish-ink">{{ need.title }}<span class="sm:hidden block text-xs font-normal text-parish-ink/70 mt-1">{{ need.category.name }} &middot; {{ need.get_urgency_display }}</span></td>
-              <td class="px-4 py-3 hidden sm:table-cell">{{ need.category.name }}</td>
-              <td class="px-4 py-3 hidden sm:table-cell"><span class="text-xs font-medium px-2 py-0.5 rounded-full {% if need.urgency == 'critical' %}bg-red-100 text-red-800{% else %}bg-amber-100 text-amber-800{% endif %}">{{ need.get_urgency_display }}</span></td>
-              <td class="px-4 py-3 {% if need.created_at|timesince > '14' %}text-red-600 font-medium{% endif %}">{{ need.created_at|timesince }}</td>
-              <td class="px-4 py-3"><a href="{% url 'need-detail' community.slug need.id %}" class="text-umi-primary hover:text-umi-primary-hover text-sm">View</a></td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% include "dashboard/_asks_table.html" with asks=stale_needs label="Waiting asks" %}
+      {% elif ran_out %}
+      <p class="text-base text-parish-ink/80 mt-4">No ask that's still up has waited 7 days without someone on it.</p>
       {% else %}
       <div class="bg-emerald-50 rounded-lg p-4 text-sm text-emerald-800 mt-4">&#10003; No ask has waited 7 days without someone on it.</div>
       {% endif %}
     </div>
+
+    {# The ones that ran out (801). They left the list above the day it happened, and nobody saw them again. #}
+    {% if ran_out %}
+    <div class="mt-8">
+      <h2 class="font-serif text-lg font-semibold text-parish-ink">Ran out with nobody on them</h2>
+      <p class="text-base text-parish-ink/80 mt-2">They may still need someone. Open one to see who asked, and check with them. An ask leaves this list when it's posted again, or after {{ ran_out_shown_for }} days.</p>
+      {% include "dashboard/_asks_table.html" with asks=ran_out label="Asks that ran out" over=True %}
+    </div>
+    {% endif %}
 
     {# Household / Member count #}
     <div class="mt-8 umi-card">

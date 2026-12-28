@@ -41,7 +41,7 @@ def test_a_link_in_the_middle_of_a_sentence_is_underlined():
         assert links and all("underline" in link.split() for link in links), (page, address)
 
 
-@pytest.mark.parametrize("page", ["pages/why_umi.html", "pages/privacy.html", "dashboard/index.html"])
+@pytest.mark.parametrize("page", ["pages/why_umi.html", "pages/privacy.html", "dashboard/_asks_table.html"])
 def test_a_table_wider_than_the_screen_can_be_moved_with_the_keys(page):
     source = (Path("templates") / page).read_text()
     boxes = re.findall(r"<div[^>]*overflow-x-auto[^>]*>", source)
