@@ -5,14 +5,14 @@ comes back. So a sweep asks here first. With anything more than a week late it e
 server hears of it once a week, until they have looked (`manage.py retention`).
 
 What a legal hold kept is late because of the hold. So for the week after one ended, that is no reason to stop: it
-would keep everybody else's details past their day.
+would keep everybody else's details past their day. What was late already when the hold was placed still is one.
 """
 
 from collections.abc import Callable
 from datetime import timedelta
 from typing import NamedTuple
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from django.utils.formats import date_format
 
@@ -49,12 +49,18 @@ def waiting(*kinds, longer_than=timedelta(0)):
             yield first, count, f"{count} {one if count == 1 else many}, due since {_day(first.due)}"
 
 
+def _without_what_it_kept(kind, hold):
+    """The same rows, but for those that got late because of this hold: it kept them, and they weren't late before."""
+    its_doing = Q(due__gte=hold.placed_at - LATE)
+    if hold.scope != LegalHold.SCOPE_ALL:
+        its_doing &= kind.held(LegalHold.objects.filter(pk=hold.pk))
+    return kind._replace(rows=kind.rows.exclude(its_doing))
+
+
 def stop(*kinds):
     """What a sweep answers instead of erasing, or nothing when it may go on."""
-    ended = LegalHold.objects.filter(released_at__gt=timezone.now() - LATE)
-    if ended.filter(scope=LegalHold.SCOPE_ALL).exists():
-        return ""  # until then nothing could go
-    kinds = [kind._replace(rows=kind.rows.exclude(kind.held(ended))) for kind in kinds]
+    for hold in LegalHold.objects.filter(released_at__gt=timezone.now() - LATE):
+        kinds = [_without_what_it_kept(kind, hold) for kind in kinds]
     late = list(waiting(*kinds, longer_than=LATE))
     if not late:
         return ""

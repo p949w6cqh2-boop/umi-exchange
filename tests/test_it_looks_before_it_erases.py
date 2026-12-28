@@ -76,6 +76,13 @@ def a_case(world, late):  # noqa: F811
     return CaseFile.objects.get(pk=world.case.pk)
 
 
+def a_hold(scope, placed, ended, **about):
+    """A legal hold that was placed and that ended this many days ago."""
+    now = timezone.now()
+    hold = LegalHold.objects.create(scope=scope, reference="M-1", released_at=now - dt.timedelta(days=ended), **about)
+    LegalHold.objects.filter(pk=hold.pk).update(placed_at=now - dt.timedelta(days=placed))
+
+
 def says(row):
     """What is left of it."""
     what = {Need: "on_behalf_of_name", CaseFile: "summary", Person: "display_name"}[type(row)]
@@ -203,8 +210,7 @@ def test_a_hold_that_just_ended_stops_nobody_elses_erasing(scope):
     """What it kept is late because of the hold. Everybody else's day never moved."""
     kept = an_ask(35)
     about = {"need": {"need": kept}, "community": {"community": kept.community}, "all": {}}[scope]
-    ended = timezone.now() - dt.timedelta(days=2)
-    LegalHold.objects.create(scope=scope, reference="M-1", released_at=ended, **about)
+    a_hold(scope, 60, 2, **about)
     on_time = an_ask(1)
     shred_aged_need_pii()
     assert says(on_time) is None and says(kept) is None
@@ -214,10 +220,7 @@ def test_a_hold_that_just_ended_stops_nobody_elses_erasing(scope):
 @pytest.mark.parametrize("scope", ["case", "person"])
 def test_the_same_goes_for_a_case(world, scope):  # noqa: F811
     case = a_case(world, 35)
-    ended = timezone.now() - dt.timedelta(days=2)
-    LegalHold.objects.create(
-        scope=scope, reference="M-1", released_at=ended, **{scope: case if scope == "case" else world.person}
-    )
+    a_hold(scope, 60, 2, **{scope: case if scope == "case" else world.person})
     shred_aged_cases()
     assert not says(case) and not says(world.person)
     assert mail.outbox == []
@@ -225,10 +228,36 @@ def test_the_same_goes_for_a_case(world, scope):  # noqa: F811
 
 def test_a_hold_that_ended_long_ago_explains_nothing(steward):
     kept = an_ask(35)
-    ended = timezone.now() - dt.timedelta(days=8)
-    LegalHold.objects.create(scope="need", need=kept, reference="M-1", released_at=ended)
+    a_hold("need", 60, 8, need=kept)
     shred_aged_need_pii()
     assert says(kept) == "Maria Garcia" and len(mail.outbox) == 1
+
+
+@pytest.mark.parametrize("scope", ["need", "community", "all"])
+def test_a_hold_on_what_was_late_already_explains_nothing(steward, scope):
+    """The letter comes, they hold it to be safe, look, and let go. Nobody has said yet that it may be erased."""
+    late = an_ask(35)
+    a_hold(scope, 2, 1, **{"need": {"need": late}, "community": {"community": late.community}, "all": {}}[scope])
+    shred_aged_need_pii()
+    assert says(late) == "Maria Garcia" and len(mail.outbox) == 1
+
+
+@pytest.mark.parametrize("scope", ["case", "person", "all"])
+def test_nor_for_a_case_that_was_late_already(world, scope):  # noqa: F811
+    case = a_case(world, 35)
+    a_hold(scope, 2, 1, **{"case": {"case": case}, "person": {"person": world.person}, "all": {}}[scope])
+    shred_aged_cases()
+    assert says(case) == "Sensitive family situation" and says(world.person) == "Maria Garcia"
+
+
+@pytest.mark.parametrize("scope", ["need", "all"])
+@pytest.mark.parametrize("days_over, left", [(6, None), (8, "Maria Garcia")])
+def test_the_week_is_counted_to_the_day_it_was_placed(steward, scope, days_over, left):
+    """Placed within the week, the hold made it late. Placed after it, it was late by itself."""
+    ask = an_ask(35)
+    a_hold(scope, 35 - days_over, 1, **({"need": ask} if scope == "need" else {}))
+    shred_aged_need_pii()
+    assert says(ask) == left
 
 
 def test_the_letter_says_what_to_look_at_and_what_each_answer_means(steward):
