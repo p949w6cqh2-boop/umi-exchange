@@ -738,7 +738,7 @@ class VisitCaptureView(CommunityMixin, View):
             existing = (
                 CaseNote.objects.filter(client_uuid=note.client_uuid, case=case).first() if note.client_uuid else None
             )
-            if existing is not None and existing.body == d["body"]:
+            if existing is not None and same_words(existing.body or "", d["body"]):
                 return redirect(saved_url)
             form.add_error(
                 None,
@@ -791,6 +791,17 @@ class ServiceWorkerView(CommunityMixin, TemplateView):
     content_type = "text/javascript"
 
 
+def same_words(kept, sent):
+    """Whether a note that arrives a second time, under one number, is the note we have. A form sends its line breaks
+    as two characters and a phone's queue sends them as one, so those don't count."""
+
+    def plain(text):
+        text = text.encode("utf-8", "replace").decode()  # half of a cut emoji, as SyncView writes it down
+        return text.replace("\r\n", "\n").strip()[:8000]
+
+    return plain(kept) == plain(sent)
+
+
 @method_decorator(rate_limit("cw-sync", 30, 60, by="user"), name="post")
 class SyncView(CommunityMixin, View):
     """POST /c/<slug>/cases/sync/ — idempotent by client_uuid (item 4)."""
@@ -804,7 +815,8 @@ class SyncView(CommunityMixin, View):
         drafts = payload.get("drafts") if isinstance(payload, dict) else None
         if not isinstance(drafts, list):
             return JsonResponse({"error": 'expected {"drafts": [...]}'}, status=400)
-        return JsonResponse({"results": [self._one_at_a_time(request, slug, item) for item in drafts[:50]]})
+        results = [self._one_at_a_time(request, slug, item) for item in drafts[:50]]
+        return JsonResponse({"results": results, "author": str(request.user.pk)})
 
     def _one_at_a_time(self, request, slug, item):
         """One note, whole or not at all. The phone keeps its queue on an error and sends all of it again, so
@@ -839,6 +851,15 @@ class SyncView(CommunityMixin, View):
         except (ValueError, ValidationError):
             return None
         return timezone.make_aware(when) if timezone.is_naive(when) else when
+
+    def _sent_before(self, cu, existing, item):
+        """The same note a second time is one note. Its author's other words under the same number are not in the
+        case, so the phone keeps them and says so. (Words erased since are gone for good, and nobody is asked.)"""
+        body = item.get("body")
+        mine = existing.author_id == self.membership.pk and isinstance(body, str)
+        if mine and existing.body is not None and not same_words(existing.body, body):
+            return {"client_uuid": cu, "status": "error", "error": "sent before"}
+        return {"client_uuid": cu, "status": "duplicate", "note_id": str(existing.pk)}
 
     def _one(self, request, slug, item):
         if not isinstance(item, dict):
@@ -882,7 +903,7 @@ class SyncView(CommunityMixin, View):
         # uuid exists in a case the caller can't access — run it AFTER the gate.
         existing = CaseNote.objects.filter(client_uuid=cu, case=case).first()
         if existing:
-            return {"client_uuid": cu, "status": "duplicate", "note_id": str(existing.pk)}
+            return self._sent_before(cu, existing, item)
         if self._consent_frozen(case):
             return {"client_uuid": cu, "status": "error", "error": "consent_revoked"}
         if case.status == "closed":
@@ -952,7 +973,7 @@ class SyncView(CommunityMixin, View):
             existing = CaseNote.objects.filter(client_uuid=cu, case=case).first()
             if existing is None:
                 return {"client_uuid": cu, "status": "error", "error": "duplicate client_uuid"}
-            return {"client_uuid": cu, "status": "duplicate", "note_id": str(existing.pk)}
+            return self._sent_before(cu, existing, item)
         audit.emit("note.synced_offline", note, user=request.user, request=request, details={"client_uuid": str(cu)})
         if item.get("finalize", True):
             note.transition_to(CaseNote.STATUS_FINAL)

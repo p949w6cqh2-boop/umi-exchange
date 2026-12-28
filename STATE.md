@@ -2,7 +2,7 @@
 
 > Authoritative project snapshot. Paste this into a fresh chat (or share the
 > file) so an assistant compares against ground truth instead of guessing.
-> Reflects `main` @ `162f6cd8` (merged 2026-12-26 EST).
+> Reflects `main` @ `4bd727f6` (merged 2026-12-27 EST).
 >
 > ⚠️ **Honest scope of this stamp.** The body is kept current **merge-by-merge by the PRs that
 > touch it**, and **a full line-by-line sweep against `main` was run on 2026-10-08**, the first
@@ -262,7 +262,7 @@
   and tells the admins in-app; closed cases keep their assignee on record; an explicit grant still counts.
 - 4-hour sensitive-session **re-auth** middleware on casework decrypt views.
 - Finalized notes are immutable (amendments are new rows; retention sweep uses bulk `.update()` for that reason).
-- **Offline visit capture:** scope-limited **service worker** + IndexedDB queue; draft note bodies **AES-GCM encrypted at rest** (non-extractable WebCrypto key); idempotent sync endpoint. Sync validates `case_id` **per item** (one malformed entry no longer 500s and wedges the whole batch, #112); an edited visit re-send that collides returns an explicit **409 "amend the existing note"** instead of dropping the edit under a green "Visit saved" (savepoint around the save; identical replays stay idempotent, #112).
+- **Offline visit capture:** scope-limited **service worker** + IndexedDB queue; draft note bodies **AES-GCM encrypted at rest** (non-extractable WebCrypto key); idempotent sync endpoint. Sync validates `case_id` **per item** (one malformed entry no longer 500s and wedges the whole batch, #112); an edited visit re-send that collides returns an explicit **409 "amend the existing note"** instead of dropping the edit under a green "Visit saved" (savepoint around the save; identical replays stay idempotent, #112). **Since 2026-12-27** the worker keeps the page as last opened (its cases, date and person), and signing out drops it; a note saved **with** a signal is on the phone too, locked, until the server has answered about it, and after 5 s without an answer the page goes on and the phone sends it; a note that can't go in says why, and opens again only when the server says its writer is signed in and re-authed; other words under a number already in the case are kept and explained, not dropped.
 - Warm handoffs, follow-ups, access grants (viewer/contributor, expiring/revocable), case export gated by `case_export` consent scope.
 - **Since #218 (2026-10-13):** a non-admin's person picker offers only people whose every case they can open, and the case list shows initials; a revoked consent freezes grants too; a follow-up goes only to someone who can open the case; a closed case takes no new note, follow-up or handoff until it is reopened (409); search covers every case, not only the 200 most recent; re-auth returns to the page (htmx gets `HX-Redirect`); an expired grant can be renewed, and its reason is asked for without names and kept out of the grantee's notification; the overdue digest goes per community; exports print local time; an offline draft belongs to its author; a recorder who has left can no longer withdraw a consent.
 

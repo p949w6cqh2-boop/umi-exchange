@@ -31,6 +31,10 @@
 - **With no signal, the visit page is the one you last opened.** Your phone kept it from the very first
   time, so newer cases were missing and the date was old. Now it keeps the page as you last saw it, says
   when that was, and forgets it when you sign out.
+- **One bar of signal doesn't cost you your note.** Sometimes a phone says it has a signal and nothing gets
+  through. A visit note you saved then could be gone. Now your phone holds on to a locked copy until the
+  site says it has the note. If there's no answer in a few seconds, you can go on with the next one, and
+  your phone sends the first as soon as it can.
 - **A forgotten username only ever goes to the email on your account.** The same goes for a new password.
 - **A tireless neighbor walks through the whole site.** Before anything new goes live, a test opens every
   page there is, reads the name of every box and types something odd in it. It found five small corners

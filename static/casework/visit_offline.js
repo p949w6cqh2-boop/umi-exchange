@@ -1,7 +1,8 @@
 /* Offline visit capture (design §3.6, item 4).
  * - Registers the scope-limited service worker.
  * - With no signal, takes the visit form's submit, keeps the note in IndexedDB
- *   (client_uuid = idempotency key), and says so.
+ *   (client_uuid = idempotency key), and says so. With a signal, the form goes
+ *   the ordinary way, and IndexedDB has the note until the server has answered.
  * - On reconnect (or page load), POSTs the notes, each to its own community's
  *   /cases/sync/. "created"/"duplicate" clear a note. An "error" is kept with
  *   the note, and the page says in plain words why it didn't go in, with a way
@@ -176,6 +177,7 @@
       .forEach(function (p) { part[p.type] = p.value; });
     box("occurred_at").value = part.year + "-" + part.month + "-" + part.day + "T" + part.hour + ":" + part.minute;
   }
+  function blank() { form.reset(); box("client_uuid").value = newId(); setWhen(); }  // ready for the next note
   function say(when, zone) {
     return when.toLocaleString("en-US", { timeZone: zone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   }
@@ -192,6 +194,7 @@
     "invalid duration_minutes": "The minutes can't be right. Open the note and fix them.",
     "invalid aid_value_cents": "The dollar amount can't be right. Open the note and fix it.",
     "duplicate client_uuid": "It's in already, under another case. You can take it off your phone.",
+    "sent before": "It's in the case already, with other words. Open the case and amend it there, or take this one off your phone.",
     "not saved": "Something went wrong on our side. It's tried again each time you open this page.",
     "unreadable": "This phone can't read it anymore, so it can't be sent.",
   };
@@ -237,13 +240,13 @@
       words.push("No signal right now.", waiting
         ? count(waiting) + (one ? " is saved on this phone and goes in" : " are saved on this phone and go in") + " when you're back online."
         : "Save as usual: the note stays on this phone and goes in when you're back online.");
-    } else if (waiting && sending) {
+    } else if (waiting && (sending || leaving)) {
       words.push("Sending " + count(waiting) + "…");
     } else if (waiting) {
       words.push(count(waiting) + (one ? " is" : " are") + " waiting on this phone.");
       if (trouble === "password") link = "Confirm your password to send " + (one ? "it" : "them");
       else if (trouble === "signed out") link = "Sign in to send " + (one ? "it" : "them");
-      else words.push((one ? "It" : "They") + " didn't go through just now. We'll try again when you open this page.");
+      else words.push((one ? "It" : "They") + " didn't go through just now. We'll try again in a moment, and each time you open this page.");
     }
     if (others) {
       words.push(count(others) + (others === 1 ? " was saved here by somebody else. It waits" : " were saved here by somebody else. They wait") +
@@ -251,9 +254,12 @@
     }
     if (stuck.length) words.push(count(stuck.length) + " didn't go in:");
     tell(words.join(" "));
+    offer(link);
+    drawStuck(stuck);
+  }
+  function offer(link) {  // the way to the password page, in these words, or nothing
     reauthLink.hidden = !link;
     reauthLink.textContent = link;
-    drawStuck(stuck);
   }
 
   function nameOf(d) {
@@ -285,12 +291,25 @@
   function refresh() { return allDrafts().then(draw).catch(function () {}); }
 
   // ---- a note that didn't go in: open it again, or be rid of it ----
+  function writing(d) {  // something else than this note
+    if (!box("body").value.trim() || box("client_uuid").value === d.client_uuid) return false;
+    tell("Save the note you're writing first. Then open this one.");
+    box("body").focus();
+    return true;
+  }
   function openNote(d) {
-    if (box("body").value.trim() && box("client_uuid").value !== d.client_uuid) {
-      tell("Save the note you're writing first. Then open this one.");
-      box("body").focus();
-      return;
-    }
+    if (writing(d)) return;
+    if (!navigator.onLine) { tell("You can open it when you're back online."); return; }
+    // Its words are shown only when the server says that whoever wrote them is here now, with the password given
+    // lately: as on every other page of a case. A page kept on a phone can't know that by itself.
+    trouble = "";
+    ask(syncUrl, []).then(function (data) {
+      if (data && data.author === userId) { if (!writing(d)) putBack(d); return; }
+      tell(trouble === "failed" ? "That didn't go through. Try again in a moment." : "The note is still on this phone.");
+      offer(trouble === "failed" ? "" : trouble === "password" ? "Confirm your password to open it" : "Sign in to open it");
+    });
+  }
+  function putBack(d) {
     readBack(d).then(function (text) {
       var cents = d.aid_value_cents;
       form.reset();
@@ -331,30 +350,28 @@
   }
 
   // ---- saving ----
-  // A note opened again and saved the ordinary way is in the case file, so this phone's own copy of it can go. The
-  // page that comes back says "Visit saved" (?saved=), and only then.
+  // A note sent the ordinary way has a copy on this phone (goOnline, below). It goes once the server has answered about
+  // it: the page that comes back says "Visit saved" (?saved=), or is the form again with something to put right.
   function remember(id) { try { window.sessionStorage.setItem("umi-visit-sent", id); } catch (e) { /* no matter */ } }
-  function forgetSaved() {
+  var cameBack = form.dataset.answered !== undefined ? box("client_uuid").value : null;  // the note this form is about
+  function settled() {
     var id = null;
     try {
       id = window.sessionStorage.getItem("umi-visit-sent");
       window.sessionStorage.removeItem("umi-visit-sent");
     } catch (e) { /* no matter */ }
-    if (!id || !/[?&]saved=/.test(window.location.search)) return Promise.resolve();
+    if (!id || !(/[?&]saved=/.test(window.location.search) || cameBack === id)) return Promise.resolve();
     return withStore("readwrite", function (s) { return s.delete(id); });
   }
 
-  form.addEventListener("submit", function (e) {
-    if (navigator.onLine) { remember(box("client_uuid").value); return; }  // the ordinary way: a plain POST
-    e.preventDefault();
+  function written(finalize) {  // the note in the form, but for its words
     var checked = [];
     form.querySelectorAll('input[name="actions"]:checked').forEach(function (el) {
       checked.push(el.value);
     });
     var picked = box("case").options[box("case").selectedIndex];
     var aid = parseFloat(box("aid_amount").value || "");
-    var body = box("body").value;
-    var draft = {
+    return {
       client_uuid: box("client_uuid").value,
       author: userId,
       sync_url: syncUrl,
@@ -367,19 +384,72 @@
       co_visitor: box("co_visitor").value || null,
       actions: checked,
       aid_value_cents: isNaN(aid) ? null : Math.round(aid * 100),
-      finalize: !!(e.submitter && e.submitter.name === "finalize"),
+      finalize: finalize,
     };
-    if (!draft.case_id || !body.trim()) {
+  }
+  function keep(note, body, onlyLocked) {
+    // Its words are locked before they touch the disk. -> whether the phone has it now.
+    return encryptBody(body).then(function (enc) {
+      if (enc.body_ct) { note.body_ct = enc.body_ct; note.body_iv = enc.body_iv; }
+      else if (onlyLocked) return false;
+      else { note.body = enc.body; }
+      return withStore("readwrite", function (s) { return s.put(note); }).then(function () { return true; });
+    });
+  }
+
+  // With a signal the form goes the ordinary way. But one bar of it is a signal too, and then the note may never
+  // arrive, or the answer to it may not. So the phone gets a copy first, under the same number, and keeps it until the
+  // server has answered about it (settled, above). No answer: this page sends it from the phone, now or the next time.
+  var STORE_WAIT = 1500, LONG = 5000, AGAIN = 30000, GIVE_UP = 60000;
+  var leaving = false, slow = null, label = "";
+  function wait(ms, then) { return window.setTimeout(then, ms); }
+  function goOnline(note, body) {
+    var gone = false;
+    function go(onPhone) {
+      if (gone) return;
+      gone = true;
+      form.querySelector('input[name="finalize"]').disabled = !note.finalize;  // form.submit() leaves the button out
+      form.submit();
+      if (!onPhone) { leaving = false; return; }  // its words are only in the form, so there they stay
+      // The phone has it, so the form is empty from here on. A browser can come back to this page as it was left, or
+      // fill it in again, and saved from there as well the same visit would be in the case twice.
+      blank();
+      form.inert = true;  // nobody starts the next note on a page that's about to go
+      if (pressed) { label = pressed.textContent; pressed.textContent = "Saving…"; }
+      slow = wait(LONG, function () { window.stop(); stay(); });
+    }
+    leaving = true;
+    remember(note.client_uuid);
+    wait(STORE_WAIT, function () { go(false); });  // some phones never answer about their storage
+    keep(note, body, true).then(go, function () { go(false); });
+  }
+  function stay() {  // on this page after all, and from here on it's the phone that sends it
+    window.clearTimeout(slow);
+    return refresh().then(function () {
+      if (leaving && pressed) pressed.textContent = label;
+      form.inert = leaving = false;
+      if (!banner.hidden) banner.focus();
+      return flush();
+    });
+  }
+
+  var pressed = null;  // the button. Before iOS 15.4 the submit itself doesn't say which.
+  form.querySelectorAll('button[type="submit"]').forEach(function (b) {
+    b.addEventListener("click", function () { pressed = b; });
+  });
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (leaving) return;  // pressed twice
+    pressed = e.submitter || pressed;
+    var body = box("body").value;
+    var note = written(!!(pressed && pressed.name === "finalize"));
+    if (navigator.onLine) { goOnline(note, body); return; }
+    if (!note.case_id || !body.trim()) {
       tell("Pick a case and write a note before saving.");
       return;
     }
-    // Encrypt the note body before it touches disk: never stored in the clear.
-    encryptBody(body).then(function (enc) {
-      if (enc.body_ct) { draft.body_ct = enc.body_ct; draft.body_iv = enc.body_iv; }
-      else { draft.body = enc.body; }
-      return withStore("readwrite", function (s) { return s.put(draft); });
-    }).then(function () {
-      form.reset(); box("client_uuid").value = newId(); setWhen();
+    keep(note, body).then(function () {
+      blank();
       return refresh();
     }, function () {
       tell("This phone couldn't keep the note. Don't close this page: copy what you wrote, or save it here when you're back online.");
@@ -405,22 +475,32 @@
     });
     return out;
   }
-  function post(address, drafts) {
-    // -> what the server said to each, in their order; nothing when it never got that far.
+  function ask(address, drafts) {
+    // -> what the server said, or null when it never got that far, and then `trouble` says why.
+    var stop = window.AbortController ? new window.AbortController() : null;
+    var timer = wait(GIVE_UP, function () { if (stop) stop.abort(); });
     return fetch(address, {
       method: "POST",
+      signal: stop ? stop.signal : undefined,
       credentials: "same-origin",
       headers: { "Content-Type": "application/json",
                  "X-CSRFToken": getCookie("csrftoken") },
       body: JSON.stringify({ drafts: drafts }),
     }).then(function (resp) {
-      if (resp.redirected) { trouble = "signed out"; return []; }
+      if (resp.redirected) { trouble = "signed out"; return null; }
       if (resp.status === 403) {
-        return resp.json().then(function (j) { trouble = j && j.reauth ? "password" : "failed"; return []; });
+        return resp.json().then(function (j) { trouble = j && j.reauth ? "password" : "failed"; return null; });
       }
-      if (!resp.ok) { trouble = "failed"; return []; }
-      return resp.json().then(function (data) { return data.results || []; });
-    }).catch(function () { trouble = "failed"; return []; });
+      if (!resp.ok) { trouble = "failed"; return null; }
+      return resp.json().then(function (data) {
+        if (!data.author || data.author === userId) return data;
+        trouble = "signed out";  // somebody else has signed in on this phone meanwhile
+        return null;
+      });
+    }).catch(function () { trouble = "failed"; return null; }).then(function (data) {
+      window.clearTimeout(timer);
+      return data;
+    });
   }
   function send(address, notes) {
     // Decrypt each body in memory and build a plain copy for the wire; what is stored keeps its ciphertext.
@@ -432,7 +512,8 @@
         for (var k in d) { if (OURS.indexOf(k) < 0 && k !== "body") out[k] = d[k]; }
         going.push(d); wire.push(out);
       });
-      return Promise.all(lost).then(function () { return wire.length ? post(address, wire) : []; }).then(function (results) {
+      return Promise.all(lost).then(function () { return wire.length ? ask(address, wire) : null; }).then(function (data) {
+        var results = (data && data.results) || [];  // one for each, in their order
         return Promise.all(going.map(function (d, i) {
           var r = results[i];
           if (!r) return null;  // nothing was said about it: it waits
@@ -444,8 +525,9 @@
       });
     });
   }
+  var again = null;
   function flush() {
-    if (sending || !navigator.onLine) return Promise.resolve();
+    if (sending || leaving || !navigator.onLine) return Promise.resolve();
     sending = true;
     trouble = "";
     return giveIds().then(allDrafts).then(function (all) {
@@ -458,12 +540,22 @@
       return batches(order).reduce(function (before, b) {
         return before.then(function () { return trouble ? null : send(b[0], b[1]); });
       }, Promise.resolve());
-    }).catch(function () { trouble = "failed"; }).then(function () { sending = false; return refresh(); });
+    }).catch(function () { trouble = "failed"; }).then(function () {
+      sending = false;
+      window.clearTimeout(again);
+      again = trouble === "failed" ? wait(AGAIN, flush) : null;  // for the others, somebody has to sign in first
+      return refresh();
+    });
   }
 
-  window.addEventListener("online", function () { refresh().then(flush); });
+  function tryAgain() { return refresh().then(flush); }
+  window.addEventListener("online", tryAgain);
   window.addEventListener("offline", refresh);
+  // Out of a pocket: nobody told it about the signal meanwhile.
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") tryAgain(); });
+  // Back to this page as it was left, with the Back button.
+  window.addEventListener("pageshow", function (e) { if (e.persisted) stay(); });
   box("client_uuid").value = newId();
   if (keptAt) setWhen();
-  forgetSaved().catch(function () {}).then(refresh).then(flush);
+  settled().catch(function () {}).then(tryAgain);
 })();

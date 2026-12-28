@@ -52,7 +52,13 @@ const on = {}, self = {
   location: at(VISIT + "sw.js"), skipWaiting: async () => {}, clients: { claim: async () => {} },
   addEventListener: (name, f) => { on[name] = f; },
 };
-new Function("self", "caches", "fetch", "location", WORKER)(self, caches, net, self.location);
+let timers = [];
+const setTimer = (f, ms) => { timers.push([ms, f]); return f; };
+const clearTimer = f => { timers = timers.filter(t => t[1] !== f); };
+const soon = () => new Promise(done => setTimeout(done, 5));
+const goesBy = async ms => { await soon(); timers.filter(t => t[0] <= ms).forEach(t => t[1]()); await soon(); };
+new Function("self", "caches", "fetch", "location", "setTimeout", "clearTimeout", WORKER)(
+  self, caches, net, self.location, setTimer, clearTimer);
 async function fire(name, request) {
   const waits = [];
   let answer = null;
@@ -62,6 +68,7 @@ async function fire(name, request) {
   return { left_alone: !answer, says: out ? await out.clone().text() : null, out };
 }
 const open = path => fire("fetch", { url: SITE + path, method: "GET", mode: "navigate" });
+const send = path => fire("fetch", { url: SITE + path, method: "POST", mode: "navigate" });
 const get = url => fire("fetch", { url: at(url).href, method: "GET", mode: "cors" });
 const page = (who, status = 200, headers = {}) =>
   () => new Response(PAGE.replace('id="visit-form"', 'id="visit-form" data-of="' + who + '"'), { status, headers });
@@ -152,6 +159,64 @@ def test_only_the_plain_page_is_kept(phone):
       say(after);
     """)
     assert set(got.values()) == {"Tom"} and len(got) == 4
+
+
+@pytest.mark.parametrize("lost", ["signal = false", 'server.set(VISIT, page("nobody", 502))'])
+def test_a_note_that_does_not_arrive_brings_the_page_back(phone, lost):
+    """Not the browser's own error page: this one says the note is on the phone, and sends it (visit_offline.js)."""
+    got = phone(f"""
+      await start("Tom");
+      {lost};
+      const back = await send(VISIT);
+      say([whose(back), !!kept(back)]);
+    """)
+    assert got == ["Tom", True]
+
+
+def test_whatever_the_server_says_to_a_note_is_passed_on(phone):
+    """The way to the password page, the form with something to put right, a no: all of it is the server's."""
+    got = phone("""
+      await start("Tom");
+      const out = [];
+      for (const status of [200, 403, 409]) {
+        server.set(VISIT, page("Server", status));
+        out.push(whose(await send(VISIT)));
+      }
+      const next = { ok: false, status: 0, clone() { return this; }, text: async () => "on to the next page" };
+      server.set(VISIT, () => next);
+      out.push((await send(VISIT)).says);
+      signal = false;
+      say([...out, whose(await open(VISIT))]);
+    """)
+    # And the copy is still the page as it was last opened.
+    assert got == ["Server", "Server", "Server", "on to the next page", "Tom"]
+
+
+def test_with_no_copy_to_show_the_browser_says_what_it_says(phone):
+    got = phone("""
+      server.set(VISIT, page("nobody", 503));
+      const down = await send(VISIT);
+      signal = false;
+      const none = await send(VISIT), elsewhere = await send(VISIT + "elsewhere/");
+      say([whose(down), none.left_alone, none.says, elsewhere.left_alone]);
+    """)
+    assert got == ["nobody", False, None, True]
+
+
+def test_when_the_page_takes_too_long_the_copy_comes_first(phone):
+    """With one bar of signal it can be minutes before a phone says that a page isn't coming."""
+    got = phone("""
+      await start("Tom");
+      let arrive;
+      server.set(VISIT, () => new Promise(done => { arrive = () => done(page("Newer")()); }));
+      const opening = open(VISIT);
+      await goesBy(7000); const early = timers.length;
+      await goesBy(8000); arrive();
+      const first = whose(await opening);
+      signal = false;
+      say([early, first, whose(await open(VISIT)), timers.length]);
+    """)
+    assert got == [1, "Tom", "Newer", 0], "and what comes late is still the newer copy"
 
 
 @pytest.mark.parametrize("status", [403, 404])

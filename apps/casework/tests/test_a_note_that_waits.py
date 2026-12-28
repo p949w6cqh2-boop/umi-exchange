@@ -117,7 +117,8 @@ def test_it_can_be_opened_put_right_and_saved(page):
       const id = waiting()[0].client_uuid;
       await p.press("open");
       const back = p.values(), ticked = p.ticked(), focused = p.focused();
-      const native = !(await p.write({ occurred_at: "2025-12-27T18:00" }));
+      await p.write({ occurred_at: "2025-12-27T18:00" });
+      const native = p.form.sent === 1;
       answer = every({ status: "created" }); posted.length = 0;
       const after = await visit({ search: "?saved=AB12" });
       say({ back, ticked, focused, same: back.client_uuid === id, CASE, ANNE, native,
@@ -147,8 +148,8 @@ def test_put_right_with_no_signal_it_takes_the_old_ones_place(page):
         'const WHY = "invalid duration_minutes";'
         + REFUSED
         + """
-      await p.signal(false);
       await p.press("open");
+      await p.signal(false);
       await p.write({ duration_minutes: "30" });
       const [one] = waiting();
       say([waiting().length, one.duration_minutes, one.why || null, p.stuck().length, p.says()]);
@@ -159,6 +160,59 @@ def test_put_right_with_no_signal_it_takes_the_old_ones_place(page):
 
 
 @needs_node
+@pytest.mark.parametrize(
+    "meanwhile, words, link",
+    [
+        (
+            "answer = () => ({ whole: true, status: 403, json: async () => ({ reauth: true }) });",
+            "The note is still on this phone.",
+            "Confirm your password to open it",
+        ),
+        (
+            "answer = () => ({ whole: true, status: 200, redirected: true });",
+            "The note is still on this phone.",
+            "Sign in to open it",
+        ),
+        ('signed_in = "somebody else";', "The note is still on this phone.", "Sign in to open it"),
+        ("answer = () => ({ author: undefined });", "The note is still on this phone.", "Sign in to open it"),
+        ("answer = () => ({ whole: true, status: 502 });", "That didn't go through. Try again in a moment.", None),
+        ("await p.signal(false);", "You can open it when you're back online.", None),
+    ],
+)
+def test_its_words_are_only_shown_to_whoever_the_server_says_is_there(page, meanwhile, words, link):
+    """Signed in, as the one who wrote it, with the password given lately: as on every other page of a case."""
+    got = page(
+        'const WHY = "invalid occurred_at";'
+        + REFUSED
+        + meanwhile
+        + """
+      await p.press("open");
+      const shut = [p.box("body").value, p.says(), p.link(), waiting().length];
+      answer = every({ status: "error", error: WHY }); signed_in = p.form.dataset.userId;
+      await p.signal(true); await p.press("open");
+      say([shut, p.box("body").value]);
+    """
+    )
+    assert got == [["", words, link, 1], "Brought groceries."]
+
+
+@needs_node
+def test_when_somebody_else_has_signed_in_meanwhile_it_waits_for_its_writer(page):
+    """A shared tablet: this page is still the writer's, and the next person signed in on another tab."""
+    says, link, stuck, why = page(
+        WROTE
+        + """
+      signed_in = "somebody else"; answer = every({ status: "error", error: "wrong_author" });
+      await p.signal(true);
+      say([p.says(), p.link(), p.stuck().length, waiting()[0].why ?? null]);
+    """
+    )
+    assert says == "1 note is waiting on this phone."
+    assert link == "Sign in to send it"
+    assert (stuck, why) == (0, None), "nothing is wrong with the note"
+
+
+@needs_node
 def test_opening_one_never_wipes_what_is_being_written(page):
     got = page(
         'const WHY = "case_closed";'
@@ -166,11 +220,15 @@ def test_opening_one_never_wipes_what_is_being_written(page):
         + """
       p.box("body").value = "Half a note";
       await p.press("open");
-      say([p.box("body").value, p.says()]);
+      const before = [p.box("body").value, p.says()];
+      p.box("body").value = "";
+      answer = () => { p.box("body").value = "Typed while it was asking"; return {}; };
+      await p.press("open");
+      say([before, [p.box("body").value, p.says()]]);
     """
     )
-    assert got[0] == "Half a note"
-    assert "Save the note you're writing first" in got[1]
+    for (kept, says), typed in zip(got, ["Half a note", "Typed while it was asking"], strict=True):
+        assert kept == typed and "Save the note you're writing first" in says
 
 
 @needs_node

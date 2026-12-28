@@ -49,17 +49,48 @@ self.addEventListener("activate", function (event) {
   );
 });
 
+// The network's answer, or the copy when there is none, or none for eight
+// seconds: with one bar of signal a page can take minutes to say it won't come.
+function orTheCopy(answer, event) {
+  event.waitUntil(answer.catch(function () {}));  // when it does come, it's still the newer one
+  return new Promise(function (resolve, reject) {
+    function copyOr(otherwise) {
+      caches.match(VISIT_URL).then(function (copy) { if (copy) resolve(copy); else otherwise(); });
+    }
+    var timer = setTimeout(function () { copyOr(function () {}); }, 8000);
+    answer.then(function (resp) { clearTimeout(timer); resolve(resp); }, function (lost) {
+      clearTimeout(timer);
+      copyOr(function () { reject(lost); });
+    });
+  });
+}
+
 // Opening the page: from the network, with the copy as the fallback when there
-// is none. The site's own files (styles, fonts, scripts): from the phone, once
-// they are there. Everything else, the POST sync and "am I still signed in?"
+// is none. Saving a note: the same, once it's clear that it didn't get there.
+// The site's own files (styles, fonts, scripts): from the phone, once they are
+// there. Everything else, the POST sync and "am I still signed in?"
 // (idle-timeout.js) included, is left to the network: only the server knows.
 self.addEventListener("fetch", function (event) {
   var req = event.request;
   var url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== self.location.origin) return;
-  if (req.mode === "navigate") {
+  if (url.origin !== self.location.origin) return;
+  if (req.method === "POST" && req.mode === "navigate" && url.pathname === VISIT_URL) {
+    // A note on its way, the ordinary way. If it doesn't get there, or the site is down, the page comes back
+    // instead of the browser's own error page: visit_offline.js put the note on the phone first, and sends it.
     event.respondWith(
       fetch(req).then(function (resp) {
+        if (resp.status < 500) return resp;
+        return caches.match(VISIT_URL).then(function (copy) { return copy || resp; });
+      }, function (lost) {
+        return caches.match(VISIT_URL).then(function (copy) { if (copy) return copy; throw lost; });
+      })
+    );
+    return;
+  }
+  if (req.method !== "GET") return;
+  if (req.mode === "navigate") {
+    event.respondWith(
+      orTheCopy(fetch(req).then(function (resp) {
         if (url.pathname === VISIT_URL && !url.search) {
           if (resp.ok) {
             event.waitUntil(keepPage(resp.clone()));
@@ -69,7 +100,7 @@ self.addEventListener("fetch", function (event) {
           }
         }
         return resp;
-      }, function () { return caches.match(VISIT_URL); })
+      }), event)
     );
     return;
   }

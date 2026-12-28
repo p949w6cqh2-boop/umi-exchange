@@ -40,7 +40,7 @@
         action="{% url 'casework:visit' slug=community.slug %}"
         data-sync-url="{% url 'casework:sync' slug=community.slug %}"
         data-sw-url="{% url 'casework:sw' slug=community.slug %}"
-        data-user-id="{{ request.user.pk }}"
+        data-user-id="{{ request.user.pk }}"{% if form.is_bound %} data-answered{% endif %}
         data-made="{% now 'U' %}000" data-zone="{% get_current_timezone as zone %}{{ zone }}"
         class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-4">
     {% csrf_token %}
@@ -61,6 +61,7 @@
     </div>
     <div>{% include "casework/_box.html" with box=form.body name="Notes (encrypted at rest)" %}</div>
     {{ form.client_uuid }}
+    <input type="hidden" name="finalize" value="1" disabled>
     <div class="flex gap-2">
       <button type="submit" class="flex-1 px-4 py-3 border border-parish-border rounded-lg font-medium text-parish-ink/80 hover:bg-parish-soft">Save draft</button>
       <button type="submit" name="finalize" value="1"

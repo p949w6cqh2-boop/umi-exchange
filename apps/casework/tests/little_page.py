@@ -42,13 +42,18 @@ class _Tree(HTMLParser):
 BROWSER = (Path(__file__).parent / "little_page.js").read_text()
 
 
+def tree(html):
+    """The page as the stand-in browser takes it."""
+    built = _Tree()
+    built.feed(html)
+    return built.root
+
+
 def run(html, steps, **given):
     """Run `steps` (JavaScript) on this page. They end with `say(...)`, and what they said comes back."""
-    tree = _Tree()
-    tree.feed(html)
     done = subprocess.run(
         [NODE, "-e", BROWSER + steps + "\n})().catch(e => { console.error(e); process.exit(1); });"],
-        input=json.dumps([tree.root, SCRIPT.read_text(), given]),
+        input=json.dumps([tree(html), SCRIPT.read_text(), given]),
         capture_output=True,
         text=True,
         timeout=40,
