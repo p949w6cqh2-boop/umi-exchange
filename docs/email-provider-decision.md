@@ -55,20 +55,25 @@ This is the crux, and it is the opposite of the Sentry case in `monitoring-decis
 
 **What this application sends:** password reset, username recovery, email verification, and alerts about your
 asks, offers and cases, to whoever hasn't switched them off. (Corrected 2026-12-28. This page still said there
-were only the first three, from before the alerts existed.) What the provider sees is:
+were only the first three, from before the alerts existed.) An alert is one of the fixed letters in
+`apps/notifications/letters.py`: it says that something happened and where to look. What the provider sees is:
 
 | leaves the box | does not leave the box |
 |---|---|
 | the recipient's email address | any casework narrative or `Person` record |
-| a one-time link or a username | |
-| an alert's title and text: the title of an ask, and the board name of the neighbor who offered | |
+| a one-time link, a username, or the new address after a change | what an ask or an offer says |
+| an alert: one of our letters, and a link, which names the community | who offered, who answered, who was reported |
+| for a coordinator with follow-ups that are late: how many | the title, date or case number of a follow-up |
+| when a coordinator starts a password reset: that coordinator's board name and the community, so that a reset nobody asked for can be told apart from one they did | |
+| to whoever runs the server: that an admin unlock was issued, with both usernames, or what the board stopped before erasing | |
 | the `DEFAULT_FROM_EMAIL` sender | |
 
 **Compare with the monitoring decision, where the answer was "send nothing."** There, Sentry's SDK
 captured stack-trace locals and breadcrumbs that could carry parishioner PII, and the leak was not
 gated by the obvious setting. **Here the payload is small, and it isn't nothing.** An email address plus a
 reset link is the least there can be: you cannot email someone without telling the mail system who they are.
-The title of an ask is more than that. Taking it out of the alerts is open work.
+Until 2026-12-28 an alert also carried the title of the ask and the board name of whoever answered. Now those
+stay on the board, and `tests/test_our_emails_keep_your_words.py` sets off every alert to see that they do.
 
 **So the two decisions differ for a principled reason, not an inconsistent one.** Refusing hosted
 error aggregation and accepting hosted mail delivery are the same rule applied to different egress.
@@ -131,8 +136,8 @@ SMTP relays carry per-day limits and terms aimed at a different use.
 ## What this decision does NOT cover
 
 - **Inbound mail.** The board does not receive email and has no reason to.
-- **Notification emails beyond auth.** If digest or match-notification email is ever built, the
-  egress table above must be re-examined **before** it ships, not after.
+- **New words in an alert.** An alert can only send what `apps/notifications/letters.py` holds, so a change to
+  that file, or a new sender, is a change to the table above: look at it **before** it ships, not after.
 - **Key custody for the credential.** `EMAIL_HOST_PASSWORD` can send mail as the project's domain
   if it leaks. `docs/email-delivery-runbook.md` already says to treat it with key-custody
   seriousness; once `docs/key-custody-design.md` lands operationally it belongs in the encrypted

@@ -56,6 +56,7 @@ def expire_stale_offers():
                 f'Your offer "{offer.title}" has expired.',
                 "You can post it again if you can still help.",
                 link=f"/c/{offer.community.slug}/offers/{offer.pk}/",
+                letter="offer_ran_out",
             )
         for match in closed:
             tell_it_closed_early(

@@ -86,6 +86,7 @@ def expire_stale_needs():
                 f'Your need "{need.title}" has expired.',
                 "You can repost it if you still need help.",
                 link=need.get_absolute_url(),
+                letter="ask_ran_out",
             )
         for m in closed:
             tell_it_closed_early(

@@ -493,12 +493,14 @@ only if opted in) from the reverse-proxy-set client IP.
 ### Casework mail goes only to a proven address
 
 `docs/specs/email-confirmation.md`, built 2026-09-28 (#174). The daily follow-up digest is the one
-email the sensitive lake sends. Nothing in it decrypts, but follow-up **titles** are a coordinator's
-own plaintext ("Call Maria about the eviction hearing"), so a mistyped address would send case detail
-to a stranger.
+email the sensitive lake sends. A follow-up's **title** is a coordinator's own words about somebody
+("Call Maria about the eviction hearing"), so since 2026-12-28 the email says only how many are late,
+and the titles, dates and case numbers stay on the page. That somebody has cases at all is still not
+for a stranger, so:
 - **It mails only an address its owner has proven by clicking a link** (`deliverable_email`,
   `apps/casework/tasks.py`). An unproven address gets no email; the reminder still lands in the app.
-  Tested: `apps/casework/tests/test_consent_and_access_guards.py::test_digest_withholds_email_from_an_unproven_address_but_keeps_the_notice`.
+  Tested: `apps/casework/tests/test_consent_and_access_guards.py::test_digest_withholds_email_from_an_unproven_address_but_keeps_the_notice`,
+  and what the email says by `test_the_email_about_a_follow_up_says_how_many_and_never_what` in the same file.
 - **A test fails the build if any sender builds a recipient from the raw address**
   (`tests/test_email_confirmation.py::test_no_sender_builds_a_recipient_from_the_raw_address`).
 - **Honest limit:** a proven address can still be a shared family inbox. Proving an address shows

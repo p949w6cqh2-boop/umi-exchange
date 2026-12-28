@@ -15,8 +15,10 @@ import logging
 from django.conf import settings as django_settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils.text import Truncator
 
+from .letters import LETTERS, OPENS_YOUR_NOTIFICATIONS
 from .models import Notification
 
 logger = logging.getLogger(__name__)
@@ -24,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 class NotificationAdapter:
     @staticmethod
-    def send(recipient_user, notification_type, title, body, link=""):
+    def send(recipient_user, notification_type, title, body, link="", *, letter="news"):
         """Send notification through all enabled channels.
 
         Args:
@@ -33,6 +35,8 @@ class NotificationAdapter:
             title: str — short notification title
             body: str — notification body text
             link: str — optional relative URL to the relevant page
+            letter: str — which of our letters goes by email (letters.py). Never title or body: they quote
+                what people wrote, and stay on the board
         """
         channels_sent = ["in_app"]
         # Callers quote a need or offer title (itself up to 200 characters) into the title, so
@@ -55,7 +59,7 @@ class NotificationAdapter:
         # opted out (consent, not surveillance — honoured on every send). An unproven
         # address may be a stranger's inbox; the in-app notice above still lands (#172).
         if recipient_user.deliverable_email and getattr(recipient_user, "email_notifications", True):
-            email_sent = NotificationAdapter._send_email(recipient_user, title, body, link)
+            email_sent = NotificationAdapter._send_email(recipient_user, letter, link)
             if email_sent:
                 channels_sent.append("email")
                 notification.channels_sent = channels_sent
@@ -64,8 +68,12 @@ class NotificationAdapter:
         return notification
 
     @staticmethod
-    def _send_email(recipient_user, title, body, link=""):
-        """Send email notification. Returns True on success, False on failure."""
+    def _send_email(recipient_user, letter, link=""):
+        """Send one of our letters. Returns True on success, False on failure."""
+        letter = letter if letter in LETTERS else "news"
+        title, body = LETTERS[letter]
+        if letter in OPENS_YOUR_NOTIFICATIONS:
+            link = reverse("notification-list")
         try:
             # Build absolute URL for the link
             site_url = getattr(django_settings, "SITE_URL", "http://localhost:8000")

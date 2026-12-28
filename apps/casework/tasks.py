@@ -24,8 +24,8 @@ logger = logging.getLogger(__name__)
 
 
 def followup_overdue_digest():
-    """One in-app notification + one email per assignee per day, listing
-    plaintext titles + due dates. Idempotent within a calendar day."""
+    """One notice (titles and due dates) and one email (how many, nothing else) per assignee per day.
+    Idempotent within a calendar day."""
     from apps.notifications.models import Notification
 
     today = timezone.localdate()
@@ -59,20 +59,20 @@ def followup_overdue_digest():
         lines = [f"• {fu.title} — due {fu.due_date} (case {fu.case.short_code})" for fu in items[:20]]
         body = "\n".join(lines)
         notify(user, "followup_overdue", title=f"{len(items)} overdue follow-up(s)", body=body, link=link)
-        # Honour the email opt-out, the way NotificationAdapter does on every other
-        # send. Kept as a direct send_mail rather than routed through the adapter:
-        # the adapter sends the title alone with an HTML body, and Lake 2's mail is
-        # deliberately "[Case Notes]" with a plaintext-only body (§3.6 — nothing
-        # decrypts in email).
-        # PROVEN addresses only (#172). Nothing decrypts here, but follow-up TITLES are
-        # coordinator-written plaintext — "Call Maria about the eviction hearing" — so a
-        # typo'd coordinator address would mail case detail to a stranger. The in-app
+        # The email says how many and where to look. A title is a coordinator's own words about somebody
+        # ("Call Maria about the eviction hearing"), and a company carries the email, so titles, dates and case
+        # numbers stay on the page (§3.6: nothing about a case goes by email).
+        # Honour the email opt-out, the way NotificationAdapter does on every other send. Kept as a direct
+        # send_mail: this mail is deliberately "[Case Notes]" with a plaintext-only body.
+        # PROVEN addresses only (#172): not even that somebody has cases is for a stranger's mailbox. The in-app
         # notify() above still lands; only the email is withheld.
         if user.deliverable_email and getattr(user, "email_notifications", True):
+            how_many = f"{len(items)} overdue follow-up{'' if len(items) == 1 else 's'}"
+            site = settings.SITE_URL.rstrip("/")
             try:
                 send_mail(
-                    subject=f"[Case Notes] {len(items)} overdue follow-up(s)",
-                    message=body + f"\n\nOpen your queue: {link}",
+                    subject=f"[Case Notes] {how_many}",
+                    message=f"You have {how_many}. Open your list to see: {site}{link}\n\nReciprocal Aid Network",
                     from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
                     recipient_list=[user.deliverable_email],
                     fail_silently=True,

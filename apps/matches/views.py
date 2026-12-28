@@ -178,6 +178,7 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
                 f"{member.display_name} proposed a match on your need '{need.title}'",
                 "View the match to accept or decline.",
                 link=f"/c/{slug}/matches/{match.id}/",
+                letter="someone_offered",
             )
 
             # Coordinator-brokered match: the offerer did not propose their own offer,
@@ -191,6 +192,7 @@ class MatchProposeView(LoginRequiredMixin, VerifiedRequiredMixin, View):
                     f"{member.display_name} proposed your offer '{offer.title}' for a match",
                     "Review the match — you can accept or decline.",
                     link=f"/c/{slug}/matches/{match.id}/",
+                    letter="your_offer_fits",
                 )
 
         if helper == member:
@@ -263,6 +265,7 @@ class MatchAskView(LoginRequiredMixin, VerifiedRequiredMixin, View):
                     f"{member.display_name} asked about your offer",
                     f"Could '{offer.title}' help with their ask, '{need.title}'? If so, open it and offer it.",
                     link=reverse("need-detail", args=[slug, need.pk]),
+                    letter="asked_about_your_offer",
                 )
         # A repeat says nothing: the row already reads "Asked", and a second message beside the
         # first is what a double tap used to show (M5).
@@ -592,6 +595,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
                 f"{member.display_name} said yes to a match on '{need.title}'",
                 "Contact opens once you say yes too. Open the match to say yes or no.",
                 link=f"/c/{slug}/matches/{match.id}/",
+                letter="waiting_for_your_yes",
             )
             messages.success(request, f"Your yes is in. Contact opens once {other.display_name} says yes too.")
             return redirect("match-detail", slug=slug, pk=pk)
@@ -648,6 +652,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
                     f"Match accepted on '{match.need.title}'!",
                     body,
                     link=f"/c/{slug}/matches/{match.id}/",
+                    letter="both_said_yes",
                 )
             if only_a_name:
                 # Not the two of them, not whoever just acted, and nobody who shares a block with
@@ -666,6 +671,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
                         f"A match on '{need.title}' was accepted, but contact details were not shared on "
                         "one side. Open the match to pass a message along.",
                         link=f"/c/{slug}/matches/{match.id}/",
+                        letter="connect_them",
                     )
         else:
             # Every other ending reaches the other person too, never the one who acted (2026-10
@@ -689,7 +695,12 @@ class MatchUpdateView(LoginRequiredMixin, View):
                     continue
                 kind, title, body = endings[new_status]
                 NotificationAdapter.send(
-                    other.user, kind, title.format(need.title), body, link=f"/c/{slug}/matches/{match.id}/"
+                    other.user,
+                    kind,
+                    title.format(need.title),
+                    body,
+                    link=f"/c/{slug}/matches/{match.id}/",
+                    letter="done" if new_status == "fulfilled" else "not_done",
                 )
             for closed in closed_proposals:
                 NotificationAdapter.send(
@@ -698,6 +709,7 @@ class MatchUpdateView(LoginRequiredMixin, View):
                     f"Your proposal on '{closed.need.title}' has closed",
                     "Someone else helped with this one. Thank you for offering.",
                     link=f"/c/{slug}/matches/{closed.id}/",
+                    letter="someone_else_helped",
                 )
             if new_status == "fulfilled":
                 messages.success(request, "Match marked as fulfilled! Thank you.")
@@ -840,6 +852,7 @@ class MatchShareView(LoginRequiredMixin, View):
                 f"{member.display_name} shared their {WAYS[what]} with you",
                 f"Open your match on '{match.need.title}' to see it.",
                 link=reverse("match-detail", args=[slug, match.pk]),
+                letter="they_shared",
             )
         messages.success(request, "Saved for this match.")
         return redirect("match-detail", slug=slug, pk=pk)

@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+- **Our emails keep your words to themselves.** An email from the board used to say what you asked for and
+  who answered. Now it says that something happened, like "Someone offered to help with your ask," and the
+  rest is waiting for you on the board. Coordinators' reminders work the same way: how many are late, and
+  nothing about whose.
 - **Sign up with your own name.** "Maria Garcia" and "O'Shea" used to be turned away, because a username
   can't hold a space or an apostrophe, and the page never said so. Now type your name the way you write
   it. The next page tells you what your username is, and typing your name the way you did the first time

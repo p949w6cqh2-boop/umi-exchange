@@ -34,13 +34,14 @@ class TestNotificationAdapter:
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_sends_email_when_user_has_email(self):
         user = UserFactory(email="test@example.com")
-        notification = NotificationAdapter.send(user, "match_accepted", "Match Accepted", "Your match was accepted!")
+        words = ("match_accepted", "Match accepted on 'A lift'!", "Open the match page to see it.")
+        notification = NotificationAdapter.send(user, *words, letter="both_said_yes")
         # Check email was sent
         assert len(mail.outbox) == 1
         sent_email = mail.outbox[0]
         assert sent_email.to == ["test@example.com"]
-        assert sent_email.subject == "Match Accepted"
-        assert "Your match was accepted!" in sent_email.body
+        assert sent_email.subject == "You both said yes"
+        assert "Open your match to see what comes next." in sent_email.body
         # Check channels_sent was updated
         notification.refresh_from_db()
         assert "email" in notification.channels_sent
@@ -55,7 +56,12 @@ class TestNotificationAdapter:
     def test_email_includes_link(self):
         user = UserFactory(email="link@example.com")
         NotificationAdapter.send(
-            user, "match_proposed", "New Match", "Someone proposed a match.", link="/community/test/matches/123/"
+            user,
+            "match_proposed",
+            "New Match",
+            "Someone proposed a match.",
+            link="/community/test/matches/123/",
+            letter="both_said_yes",
         )
         assert len(mail.outbox) == 1
         assert "/community/test/matches/123/" in mail.outbox[0].body

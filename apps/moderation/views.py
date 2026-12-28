@@ -144,6 +144,7 @@ class FlagCreateView(LoginRequiredMixin, View):
                 "A neighbor raised a concern",
                 "Something on the board was flagged for review.",
                 link=f"/c/{community.slug}/moderation/",
+                letter="concern_raised",
             )
         messages.success(request, "Thank you — a coordinator will take a look.")
         return back
@@ -290,6 +291,7 @@ class FlagResolveView(LoginRequiredMixin, View):
                 "Your report was reviewed",
                 "A coordinator looked into the concern you raised. Thank you for speaking up.",
                 link="",
+                letter="report_reviewed",
             )
         messages.success(request, "Handled — thank you.")
         return queue

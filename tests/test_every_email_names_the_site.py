@@ -100,7 +100,8 @@ def admin_unlock():
 
 
 def notice():
-    NotificationAdapter.send(_confirmed("gobnait"), "match_accepted", "They said yes", "Reach out today.", link="/c/x/")
+    words = ("match_accepted", "They said yes", "Reach out today.")
+    NotificationAdapter.send(_confirmed("gobnait"), *words, link="/c/x/", letter="both_said_yes")
 
 
 def notice_without_a_link():
@@ -152,10 +153,10 @@ def test_a_mail_names_the_site_and_nothing_else(road):
     assert "\u2014" not in message.subject + message.body
 
 
-def test_a_notice_starts_with_its_own_words():
+def test_a_notice_starts_with_what_happened():
     """The sender's name already says who it is; on a phone the subject has about forty letters."""
     notice()
-    assert mail.outbox[0].subject == "They said yes"
+    assert mail.outbox[0].subject == "You both said yes"
 
 
 def test_no_sender_in_the_code_uses_the_old_names():
