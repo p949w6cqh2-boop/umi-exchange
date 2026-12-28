@@ -12,6 +12,7 @@ permissions:
   contents: read
 
 env:
+  DOCKER_BUILD_RECORD_UPLOAD: false # or the build step leaves a note of its own on the run's page
   PYTHON_VERSION: "3.12"
   DJANGO_SETTINGS_MODULE: config.settings.development
 
@@ -94,12 +95,6 @@ jobs:
         run: |
           coverage run -m pytest -v --tb=short
           coverage report --fail-under=50
-          coverage xml
-      - name: Upload coverage
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-report
-          path: coverage.xml
 
   docker:
     name: Docker Build Test
@@ -115,6 +110,13 @@ jobs:
           context: .
           file: docker/Dockerfile
           push: false
+          load: true
           tags: umi-exchange:test
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: The finished copy holds what the site runs on, and nothing else
+        run: |
+          docker run --rm --entrypoint sh umi-exchange:test -c '
+            test -s docs/protocol/spec.md && test -s LICENSE && test -s root_files/favicon.ico || exit 1
+            test ! -e tests && test ! -e scripts && test ! -e .github && test ! -e docs/governance.md || exit 1
+            test -z "$(find . -name tests -o -name ".env*")"'

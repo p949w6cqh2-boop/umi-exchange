@@ -468,6 +468,8 @@
   one leads to our own code, or it's plainly an example that you replace with your own.
 - **Our code only goes where somebody sends it.** When we change the site, a computer at GitHub tests it. It
   could also send out a ready-made copy of the program. That step is gone, and a test keeps it gone.
+- **A finished copy of the site now holds only what the site runs on.** Our notes, tests and tools stay out of it, and
+  so does anything new, until we let it in by name.
 - **Our papers name the jobs, not the people.** Who holds a key or a coordinator's seat is written on paper, and it
   isn't in anything we put online.
 

@@ -1,12 +1,21 @@
-.git
-__pycache__/
-*.pyc
-.venv/
-venv/
-node_modules/
-*.sqlite3
-.env
-.env.*
-*.bak
-logs/
-*.log
+# What goes into the site's image, by name: only what the site runs on. Everything else stays out by itself.
+# A new top folder the site needs has to be named here. tests/test_image_holds_only_the_site.py says so when it's missing.
+*
+!LICENSE
+!manage.py
+!requirements.txt
+!apps
+!config
+!templates
+!static
+!root_files
+!docs/protocol/spec.md
+
+# Never, at any depth, even inside a folder named above.
+**/tests
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.bak
+**/*.log
+**/*.sqlite3

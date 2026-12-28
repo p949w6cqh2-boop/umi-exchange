@@ -18,7 +18,6 @@ MAY_USE = {
     "actions/setup-python",
     "docker/setup-buildx-action",
     "docker/build-push-action",  # only to see that it builds: push: false
-    "actions/upload-artifact",  # only the list of lines the tests reached: coverage.xml
 }
 SENDS = re.compile(
     r"\b(?:docker (?:login|push)|git push|gh (?:api|release|workflow)|npm publish)\b"
@@ -39,10 +38,8 @@ def what_could_leave(text):
         found.append("doesn't say that its pass may only read")
     if code.count("docker/build-push-action") != len(re.findall(r"(?m)^\s+push: false$", code)):
         found.append("builds without push: false")
-    for step in code.split("actions/upload-artifact")[1:]:
-        kept = re.search(r"path:\s*(.*)", step)
-        if not kept or kept[1] != "coverage.xml":
-            found.append("keeps more than coverage.xml")
+    if "docker/build-push-action" in code and "\n  DOCKER_BUILD_RECORD_UPLOAD: false\n" not in code:
+        found.append("leaves a build note")
     return found
 
 
@@ -70,10 +67,8 @@ GOOD = f"{ONLY_READS}\njobs:\n  test:\n    steps:\n      - uses: actions/checkou
             "builds without push: false",
         ),
         ("      - uses: docker/build-push-action@v6\n", "builds without push: false"),
-        (
-            "      - uses: actions/upload-artifact@v4\n        with:\n          path: .\n",
-            "keeps more than coverage.xml",
-        ),
+        ("      - uses: actions/upload-artifact@v4\n", "uses actions/upload-artifact"),
+        ("      - uses: docker/build-push-action@v6\n", "leaves a build note"),
         ("    permissions:\n      packages: write\n", "asks for packages: write"),
         ("    permissions: write-all\n", "asks for permissions: write-all"),
         ("    env:\n      KEY: ${{ secrets.KEY }}\n", "reads a secret"),
