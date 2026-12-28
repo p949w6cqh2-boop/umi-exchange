@@ -19,6 +19,12 @@
 | Server logs: the web server's list of visits, the site's own errors, and what the database refused | up to a set size (the database's has no limit yet) | the oldest lines drop off. No visitor's address, browser, email, search words or private link is written down | the `no_visitors` rules in `docker/Caddyfile.prod`; `config/logs.py` on every handler in `config/settings/production.py`; `apps/audit/database_log.py`, which every `migrate` runs; the size limits in `docker/docker-compose.prod.yml` and the rotating files. Checked by `tests/test_the_server_log_names_nobody.py` |
 | Audit log | kept indefinitely | PII-free by design; IPs stored as salted hashes only | `apps.audit` emit discipline + append-only REVOKE |
 
+**The two daily sweeps look before they erase.** They run every day, so nothing they find should have been due for
+long. If anything was due more than a week ago (the server's clock or a setting is wrong, the job stood still, or a
+legal hold just ended), they erase nothing, write `retention.paused` in the audit log and email every superuser who
+gave an address we may write to, once a week. `manage.py retention` says what is due and since when;
+`manage.py retention --apply` erases it (`apps/holds/late.py`, `tests/test_it_looks_before_it_erases.py`).
+
 ## Notes
 
 - **Both envelope columns are nulled** (ciphertext AND DEK), not the DEK alone:

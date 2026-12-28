@@ -41,6 +41,9 @@
 - **Opening a case for somebody who's been here before.** The list of people says who each of them is, the way the
   case list does, and which case is theirs. The list of consents goes by the name on the board and the day they
   agreed, and only what they agreed to with your community is in it.
+- **It looks before it erases.** The board erases old details by itself: a name in an ask a year after it's over, and
+  what a case says seven years after it closes. If its clock is ever wrong, that could go too early, and it never
+  comes back. So when something looks overdue it erases nothing, and asks whoever runs the server first.
 - **Small print you can read.** A few words were too pale for tired eyes, "Leave this community" among them. Now
   they're as dark as the rest.
 - **A forgotten username only ever goes to the email on your account.** The same goes for a new password.
