@@ -2,6 +2,7 @@
 profile settings."""
 
 import time
+from collections import defaultdict
 
 from csp.decorators import csp_update
 from django.conf import settings as django_settings
@@ -29,6 +30,7 @@ from django_otp import match_token, user_has_device
 from django_ratelimit.decorators import ratelimit
 
 from apps.audit.services import emit
+from apps.common.way_back import way_back
 
 from . import phone
 from .credentials import issue as issue_credential
@@ -47,7 +49,7 @@ from .forms import (
 from .idle import SESSION_KEY as IDLE_SESSION_KEY
 from .models import RecoveryCredential
 from .ratelimit import check as rate_check
-from .usernames import account_named
+from .usernames import account_named, same_but_for_capitals
 from .verification import (
     EMAIL_DID_NOT_GO_KEY,
     PENDING_EMAIL_KEY,
@@ -115,6 +117,8 @@ class RegisterView(CreateView):
             response = super().form_valid(form)
             code = None if email else issue_recovery_code(self.request, self.object)
         login(self.request, self.object, backend="django.contrib.auth.backends.ModelBackend")
+        if note := form.username_note():
+            messages.info(self.request, note)
         if code:
             return render_recovery_code(self.request, code, self.object, continue_url=self.success_url, first_time=True)
         if email:
@@ -207,8 +211,7 @@ class OTPVerifyView(View):
                 login(request, user)
                 otp_login(request, device)  # stamps the session verified
                 request.session.pop(OTP_PENDING_SESSION_KEY, None)
-                next_url = pending.get("next")
-                return redirect(next_url or self.get_default_redirect_url())
+                return way_back(request, pending.get("next")) or redirect(self.get_default_redirect_url())
             form.add_error("token", "That code didn't match. Check your app and try again.")
         return render(request, self.template_name, {"form": form})
 
@@ -417,13 +420,12 @@ class UsernameRecoveryView(FormView):
         # Confirmed addresses only (#172). An unproven address may be a stranger's
         # typo'd-into inbox; mailing it the username hands over half of a takeover.
         # The response below is identical either way, so nothing is enumerable.
-        usernames = list(
-            get_user_model()
-            .objects.filter(email__iexact=email, is_active=True, email_confirmed_at__isnull=False)
-            .order_by("username")
-            .values_list("username", flat=True)
-        )
-        if usernames:
+        proven = get_user_model().objects.filter(is_active=True, email_confirmed_at__isnull=False)
+        names_at = defaultdict(list)
+        for user in proven.filter(email__iexact=email).order_by("username"):
+            if same_but_for_capitals(user.email, email):
+                names_at[user.deliverable_email].append(user.username)
+        for address, usernames in names_at.items():  # the address each account holds, never the one typed in
             body = render_to_string(
                 "emails/username_recovery_email.txt",
                 {"usernames": usernames},
@@ -434,7 +436,7 @@ class UsernameRecoveryView(FormView):
                 "Your Reciprocal Aid Network username",
                 body,
                 None,  # DEFAULT_FROM_EMAIL
-                [email],
+                [address],
                 fail_silently=False,
             )
         return super().form_valid(form)

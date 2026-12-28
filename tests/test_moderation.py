@@ -7,12 +7,22 @@ is never named to the crowd and never told more than "reviewed"."""
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.hub import selectors
 from apps.moderation.models import Flag
+from apps.moderation.views import _targets
 from apps.notifications.models import Notification
-from tests.conftest import CategoryFactory, CommunityFactory, MemberFactory, NeedFactory, OfferFactory
+from tests.conftest import (
+    CategoryFactory,
+    CommunityFactory,
+    MatchFactory,
+    MemberFactory,
+    NeedFactory,
+    OfferFactory,
+    PageFactory,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -199,3 +209,30 @@ class TestHiddenOffer:
         assert offer.moderation_hidden is True
         feed = _login(reporter).get(reverse("community-feed", kwargs={"slug": community.slug}))
         assert b"Free tutoring" not in feed.content
+
+
+@pytest.mark.parametrize("kind", ["need", "offer", "member", "page", "match"])
+def test_a_report_is_only_ever_about_something_here(kind):
+    def one_in(community):
+        someone = MemberFactory(community=community)
+        if kind == "member":
+            return someone
+        if kind == "page":
+            return PageFactory(community=community)
+        if kind == "match":
+            return MatchFactory(need__community=community)
+        return {"need": NeedFactory, "offer": OfferFactory}[kind](community=community)
+
+    here, elsewhere = CommunityFactory(), CommunityFactory()
+    ours, theirs = one_in(here), one_in(elsewhere)
+    found = _targets(here, kind)
+    assert ours in found and theirs not in found
+
+
+def test_a_report_can_be_about_someone_who_left_but_not_someone_removed_or_gone():
+    c = CommunityFactory()
+    here, left = MemberFactory(community=c), MemberFactory(community=c, is_active=False)
+    removed = MemberFactory(community=c, is_active=False, removed_at=timezone.now())
+    gone = MemberFactory(community=c, is_active=False, user__is_active=False)
+    found = set(_targets(c, "member"))
+    assert {here, left} <= found and not {removed, gone} & found

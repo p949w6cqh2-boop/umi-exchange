@@ -1,4 +1,7 @@
 from django import forms
+from django.utils.html import format_html
+
+from apps.accounts.usernames import looks_like_contact
 
 from .models import Community
 from .validators import sanitize_text_field
@@ -6,7 +9,47 @@ from .validators import sanitize_text_field
 INPUT = "w-full border border-gray-300 rounded-lg px-3 py-3 text-base min-h-[44px]"
 
 
-class CommunityCreateForm(forms.ModelForm):
+class BoardNameMixin(forms.Form):
+    """The box for the name neighbors see. Left empty, it is the username, and the page says so first.
+
+    A username can be an email address or a phone number, and either was then shown to everyone on
+    the board, where nobody could change it (2026-12-27). Now that person is asked for a name.
+    """
+
+    display_name = forms.CharField(
+        label="Your name on the board",
+        max_length=100,
+        required=False,
+        widget=forms.TextInput(attrs={"class": INPUT, "placeholder": "What neighbors call you"}),
+    )
+
+    def __init__(self, *args, username="", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.username = username
+        box = self.fields["display_name"]
+        if looks_like_contact(username):
+            box.help_text = "Neighbors see this, so it can't be your email or your phone number."
+        else:
+            box.help_text = format_html(
+                "Neighbors see this. Leave it empty and they'll see <strong>{}</strong>.", username
+            )
+
+    def clean_display_name(self):
+        name = sanitize_text_field(self.cleaned_data.get("display_name", ""))
+        if looks_like_contact(name):
+            raise forms.ValidationError(
+                "Everyone on the board sees this name, so don't use your email or phone number."
+            )
+        if not name and looks_like_contact(self.username):
+            raise forms.ValidationError("What should neighbors call you? A first name is enough.")
+        return name
+
+    def board_name(self):
+        """What they typed, or their username, cut to what a board name can hold."""
+        return self.cleaned_data.get("display_name") or self.username[:100]
+
+
+class CommunityCreateForm(BoardNameMixin, forms.ModelForm):
     class Meta:
         model = Community
         fields = ["name", "description", "visibility"]
@@ -36,7 +79,7 @@ class CommunitySettingsForm(forms.ModelForm):
         }
 
 
-class JoinForm(forms.Form):
+class JoinForm(BoardNameMixin):
     join_code = forms.CharField(
         max_length=12,
         widget=forms.TextInput(
@@ -47,16 +90,3 @@ class JoinForm(forms.Form):
             }
         ),
     )
-    display_name = forms.CharField(
-        max_length=100,
-        required=False,
-        widget=forms.TextInput(
-            attrs={
-                "class": INPUT,
-                "placeholder": "Display name (optional)",
-            }
-        ),
-    )
-
-    def clean_display_name(self):
-        return sanitize_text_field(self.cleaned_data.get("display_name", ""))

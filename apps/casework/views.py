@@ -5,25 +5,28 @@ goes through transition_to() and maps TransitionConflict → HTTP 409.
 """
 
 import json
+import logging
 import time
 import uuid
 
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case as SqlCase
 from django.db.models import CharField, IntegerField, Q, Value, When
 from django.db.models.functions import Cast, Substr, Upper
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.decorators import method_decorator
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import TemplateView
 
 from apps.accounts.ratelimit import rate_limit
+from apps.common.dates import check_the_year
+from apps.common.way_back import way_back
 from apps.communities.models import Community
 from apps.consent.models import Consent
 from apps.people.models import Person
@@ -44,6 +47,8 @@ from .models import CaseAccessGrant, CaseFile, CaseNote, FollowUp, WarmHandoff
 from .notify import notify
 from .state import TransitionConflict
 
+logger = logging.getLogger(__name__)
+
 VIEW_AUDIT_THROTTLE_SECONDS = 15 * 60  # case.viewed at most 1/15min/session/case
 
 
@@ -57,11 +62,26 @@ def _is_htmx(request) -> bool:
 
 def _conflict(exc_or_msg) -> HttpResponse:
     msg = "; ".join(exc_or_msg.messages) if isinstance(exc_or_msg, TransitionConflict) else str(exc_or_msg)
-    return HttpResponse(msg, status=409, content_type="text/plain")
+    return _refuse(msg, 409)
 
 
 def _forbidden(msg="You don't have access to this.") -> HttpResponse:
-    return HttpResponseForbidden(msg)
+    return _refuse(msg, 403)
+
+
+def _refuse(why, status=400) -> HttpResponse:
+    """A no, with its reason. Plain text is what the page shows the person, word for word (base.html)."""
+    return HttpResponse(why, status=status, content_type="text/plain")
+
+
+def _wrong_in(form) -> HttpResponse:
+    """Every box that is wrong, by the name it has on the page: "Due: Check the year."."""
+    said = [
+        f"{form[box].label}: {error}" if box in form.fields else error
+        for box, errors in form.errors.items()
+        for error in errors
+    ]
+    return _refuse(" ".join(said))
 
 
 class CommunityMixin(LoginRequiredMixin):
@@ -372,7 +392,7 @@ class CaseConsentView(CommunityMixin, View):
             return _forbidden("Only an admin or the coordinator handling this case can record its consent.")
         form = RecordConsentForm(case.subject_person, request.POST)
         if not form.is_valid():
-            return HttpResponse(form.errors.as_text(), status=400)
+            return _wrong_in(form)
         d = form.cleaned_data
         with transaction.atomic():
             # Locked and re-read, so two people recording at once attach one consent, not two.
@@ -404,7 +424,7 @@ class CaseStatusView(CommunityMixin, View):
             return _forbidden("You can't change this case's status.")
         new = request.POST.get("status", "")
         if new not in dict(CaseFile.STATUS_CHOICES):
-            return HttpResponse("Unknown status.", status=400)
+            return _refuse("Unknown status.")
         reopen = case.status == CaseFile.STATUS_CLOSED and new == CaseFile.STATUS_OPEN
         if reopen and not access.is_admin(self.membership):
             return _forbidden("Only admins can reopen a closed case.")
@@ -446,7 +466,7 @@ class CaseAssignView(CommunityMixin, View):
             return _forbidden("Consent was revoked — the case is frozen; close it via status instead.")
         form = AssignForm(self.community, exclude_member=case.assigned_to, data=request.POST)
         if not form.is_valid():
-            return HttpResponse(form.errors.as_text(), status=400)
+            return _wrong_in(form)
         to_member = form.cleaned_data["to_member"]
         with transaction.atomic():
             # Locked and re-read: two handoffs at once both landed (two pending handoffs, the last
@@ -512,7 +532,7 @@ class NoteCreateView(CommunityMixin, View):
             return _conflict(CLOSED_CASE)
         form = NoteForm(self.community, self.membership, request.POST)
         if not form.is_valid():
-            return HttpResponse(form.errors.as_text(), status=400)
+            return _wrong_in(form)
         d = form.cleaned_data
         note = CaseNote(
             case=case,
@@ -542,7 +562,7 @@ class NoteCreateView(CommunityMixin, View):
                 .first()
             )
             if existing is None:
-                return HttpResponse("That note reference is already in use.", status=409)
+                return _refuse("That note reference is already in use.", 409)
             return self._respond(request, slug, case, existing)
         if "finalize" in request.POST:
             note.transition_to(CaseNote.STATUS_FINAL)
@@ -619,7 +639,7 @@ class NoteAmendView(CommunityMixin, View):
             return _conflict("Only finalized notes can be amended (discard drafts instead).")
         body = (request.POST.get("body") or "").strip()
         if not body:
-            return HttpResponse("Amendment text is required.", status=400)
+            return _refuse("Amendment text is required.")
         if len(body) > NOTE_BODY_MAX:  # a note's own cap (NoteForm); amendments had none (L69)
             return HttpResponse(f"Amendments are limited to {NOTE_BODY_MAX} characters.", status=400)
         note = CaseNote(
@@ -783,10 +803,17 @@ class SyncView(CommunityMixin, View):
         drafts = payload.get("drafts") if isinstance(payload, dict) else None
         if not isinstance(drafts, list):
             return JsonResponse({"error": 'expected {"drafts": [...]}'}, status=400)
-        results = []
-        for item in drafts[:50]:
-            results.append(self._one(request, slug, item))
-        return JsonResponse({"results": results})
+        return JsonResponse({"results": [self._one_at_a_time(request, slug, item) for item in drafts[:50]]})
+
+    def _one_at_a_time(self, request, slug, item):
+        """One note, whole or not at all. The phone keeps its queue on an error and sends all of it again, so
+        a note that broke the answer held up every note behind it for good (three ways by 2026-12-27)."""
+        try:
+            with transaction.atomic():
+                return self._one(request, slug, item)
+        except Exception:
+            logger.exception("A queued visit note was not saved")
+            return {"client_uuid": item.get("client_uuid"), "status": "error", "error": "not saved"}
 
     @staticmethod
     def _bounded_int(raw, hi):
@@ -796,9 +823,21 @@ class SyncView(CommunityMixin, View):
             return None, True
         try:
             v = int(raw)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return None, False
         return (v, True) if 0 <= v <= hi else (None, False)
+
+    @staticmethod
+    def _moment(raw):
+        """When a queued note says it happened, or None when that can't be read or can't be right."""
+        try:
+            when = parse_datetime(raw.replace("Z", "+00:00"))
+            if when is None:
+                return None
+            check_the_year(when)
+        except (ValueError, ValidationError):
+            return None
+        return timezone.make_aware(when) if timezone.is_naive(when) else when
 
     def _one(self, request, slug, item):
         if not isinstance(item, dict):
@@ -851,7 +890,8 @@ class SyncView(CommunityMixin, View):
         body = item.get("body")
         if not isinstance(body, str) or not body.strip():
             return {"client_uuid": cu, "status": "error", "error": "body required"}
-        body = body.strip()
+        # Half of a cut emoji can't be written down: it becomes a question mark, and the note still goes in.
+        body = body.encode("utf-8", "replace").decode().strip()
         # occurred_at: absent → now() (client didn't capture a time); present but
         # unparseable/wrong-type → per-item error, NEVER a silent now() that would
         # corrupt the legal timestamp, mis-order the export, and defeat dup-detection.
@@ -861,11 +901,9 @@ class SyncView(CommunityMixin, View):
         elif not isinstance(raw_occurred, str):
             return {"client_uuid": cu, "status": "error", "error": "invalid occurred_at"}
         else:
-            occurred = parse_datetime(raw_occurred.replace("Z", "+00:00"))
+            occurred = self._moment(raw_occurred)
             if occurred is None:
                 return {"client_uuid": cu, "status": "error", "error": "invalid occurred_at"}
-            if timezone.is_naive(occurred):
-                occurred = timezone.make_aware(occurred)
         raw_kind, raw_location = item.get("kind"), item.get("location_kind")
         kind = raw_kind if isinstance(raw_kind, str) and raw_kind in dict(CaseNote.KIND_CHOICES) else "visit"
         allowed_actions = {a for a, _ in CaseNote.ACTIONS}
@@ -935,12 +973,12 @@ class FollowUpCreateView(CommunityMixin, View):
             return _conflict(CLOSED_CASE)
         form = FollowUpForm(self.community, self.membership, request.POST)
         if not form.is_valid():
-            return HttpResponse(form.errors.as_text(), status=400)
+            return _wrong_in(form)
         d = form.cleaned_data
         # An assignee who cannot open the case would be told its title and never be able to
         # see, complete or bump the follow-up (2026-10 bug hunt).
         if access.case_access(d["assigned_to"], case) == access.NONE:
-            return HttpResponse("That member has no access to this case — grant access first.", status=400)
+            return _refuse("They can't open this case yet. Give them access first.")
         source = None
         if d.get("source_note"):
             source = CaseNote.objects.filter(pk=d["source_note"], case=case).first()
@@ -994,7 +1032,7 @@ class FollowUpStatusView(CommunityMixin, View):
             )
         new = request.POST.get("status", "")
         if new not in ("done", "cancelled"):
-            return HttpResponse("Unknown status.", status=400)
+            return _refuse("Unknown status.")
         try:
             fu.transition_to(new)
         except TransitionConflict as exc:
@@ -1045,10 +1083,10 @@ class GrantCreateView(CommunityMixin, View):
             return _forbidden("Consent was revoked — the case is frozen; access cannot be widened.")
         form = GrantForm(self.community, request.POST)
         if not form.is_valid():
-            return HttpResponse(form.errors.as_text(), status=400)
+            return _wrong_in(form)
         target = form.cleaned_data["member"]
         if target.pk == self.membership.pk:
-            return HttpResponse("You already have access.", status=400)
+            return _refuse("You already have access.")
         now = timezone.now()
         # An expired grant gives no access, yet it held the one-active-grant slot, so renewing a
         # cover arrangement was a 409 until someone revoked the dead one (2026-10 bug hunt, L20).
@@ -1177,12 +1215,8 @@ class ReauthView(CommunityMixin, View):
         form = ReauthForm(request.POST)
         if form.is_valid() and request.user.check_password(form.cleaned_data["password"]):
             mark_authenticated(request)
-            nxt = request.POST.get("next") or request.GET.get("next") or ""
-            if nxt and url_has_allowed_host_and_scheme(
-                nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-            ):
-                return redirect(nxt)
-            return redirect("casework:list", slug=slug)
+            back = way_back(request, request.POST.get("next") or request.GET.get("next"))
+            return back or redirect("casework:list", slug=slug)
         form.add_error("password", "That password didn't match.")
         return render(
             request,

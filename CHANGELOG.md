@@ -5,6 +5,29 @@
 
 ## Unreleased
 
+- **Sign up with your own name.** "Maria Garcia" and "O'Shea" used to be turned away, because a username
+  can't hold a space or an apostrophe, and the page never said so. Now type your name the way you write
+  it. The next page tells you what your username is, and typing your name the way you did the first time
+  still signs you in.
+- **Neighbors see a name, never your email or your phone number.** If your username was one of those and
+  you left the name box empty, everyone on the board saw it. Now we ask what neighbors should call you,
+  and the page shows you what they'll see before you join. If you start a community, you pick your name
+  there too.
+- **You can see where to type.** On the case notes pages the boxes had no edge, white on white, and on a
+  phone some of them ran off the side of the screen. Now they look like every other box on the site, and
+  they fit.
+- **When the site says no, it says why.** On the case notes pages a mistake used to end in "Try again in a
+  moment," or in nothing at all. Now the words stand right under the box: "Check the year." Or they come
+  up on the screen: "They can't open this case yet. Give them access first."
+- **Case notes can be read out loud.** Forty-three boxes on those pages had no name a screen reader could
+  say. Now every one of them does. And a link in the middle of a sentence is underlined, so you don't
+  have to tell it by its color.
+- **A visit you wrote down with no signal doesn't wait behind another one.** If one note on your phone
+  couldn't be saved, the notes behind it stayed on the phone too. Now each note goes in by itself.
+- **A forgotten username only ever goes to the email on your account.** The same goes for a new password.
+- **A tireless neighbor walks through the whole site.** Before anything new goes live, a test opens every
+  page there is, reads the name of every box and types something odd in it. It found five small corners
+  that ended in "Something went wrong," and those are fixed.
 - **If the server ever has to be built again, the saved copy goes all the way back in.** Everything in
   it went back, and then it stopped at the very last step. We found that by trying one out, and fixed it.
   Then we rebuilt the whole site from a saved copy on a practice machine, with made-up people, and it

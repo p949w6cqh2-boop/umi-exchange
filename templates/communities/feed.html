@@ -63,7 +63,7 @@
       <option value="low">Low</option><option value="medium">Medium</option>
       <option value="high">High</option><option value="critical">Critical</option>
     </select>
-    <input type="text" name="q" placeholder="Search the board&hellip;"
+    <input type="text" name="q" aria-label="Search the board" placeholder="Search the board&hellip;"
            hx-get="{% url 'community-feed' community.slug %}" hx-target="#feed-results"
            hx-trigger="keyup changed delay:300ms" hx-include="[name='category'],[name='urgency']"
            class="umi-input !py-2 !px-3 text-[15px] flex-grow min-w-[min(10rem,100%)]">

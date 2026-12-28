@@ -9,9 +9,7 @@
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
-      <label class="umi-label">Password</label>
-      {{ form.password }}
-      {% if form.password.errors %}<p class="text-xs text-red-700 mt-1">{{ form.password.errors.0 }}</p>{% endif %}
+      {% include "casework/_box.html" with box=form.password %}
       <button class="mt-4 w-full px-4 py-2 bg-parish-ink text-white rounded-lg font-semibold">Continue</button>
     </form>
   </div>

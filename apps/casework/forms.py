@@ -8,6 +8,7 @@ from datetime import timedelta
 from django import forms
 from django.utils import timezone
 
+from apps.common.dates import FIRST_YEAR, LAST_YEAR, check_the_year
 from apps.communities.models import Member
 from apps.consent.models import Consent
 from apps.moderation.services import blocked_member_ids
@@ -26,9 +27,20 @@ PRIMARY_NEEDS = [
     ("other", "Other"),
 ]
 
+# The browser holds the year to the same span, and says so in the person's own language.
 DATETIME_LOCAL = dict(
-    widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+    widget=forms.DateTimeInput(
+        attrs={"type": "datetime-local", "min": f"{FIRST_YEAR}-01-01T00:00", "max": f"{LAST_YEAR}-12-31T23:59"},
+        format="%Y-%m-%dT%H:%M",
+    ),
     input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M"],
+    validators=[check_the_year],
+)
+A_DAY = dict(
+    widget=forms.DateInput(
+        attrs={"type": "date", "min": f"{FIRST_YEAR}-01-01", "max": f"{LAST_YEAR}-12-31"}, format="%Y-%m-%d"
+    ),
+    validators=[check_the_year],
 )
 
 
@@ -38,7 +50,24 @@ def _consent_is_active(c: Consent) -> bool:
     return not (c.expires_at and c.expires_at <= timezone.now())
 
 
-class CaseCreateForm(forms.Form):
+class PersonField(forms.ModelChoiceField):
+    """A list of people, by the name each of them has on the board."""
+
+    def label_from_instance(self, member):
+        return member.display_name  # str() adds the community, the same one for all, and looks it up each time
+
+
+class CaseworkForm(forms.Form):
+    """Its boxes get the site's own look. Drawn plain they have no edge at all, white on a white card."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if not isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect, forms.HiddenInput)):
+                field.widget.attrs.setdefault("class", "umi-input")
+
+
+class CaseCreateForm(CaseworkForm):
     """Open a case: pick/create the person + the consent gate (§3.6)."""
 
     person = forms.ModelChoiceField(
@@ -47,7 +76,7 @@ class CaseCreateForm(forms.Form):
     new_person_name = forms.CharField(required=False, max_length=200, label="…or new person: full name")
     new_person_contact = forms.CharField(required=False, max_length=200, label="Contact (phone or email)")
 
-    assigned_to = forms.ModelChoiceField(queryset=Member.objects.none(), required=False, label="Assign to")
+    assigned_to = PersonField(queryset=Member.objects.none(), required=False, label="Assign to")
     sensitivity = forms.ChoiceField(
         choices=[("standard", "Standard"), ("restricted", "Restricted (admins + named people only)")],
         initial="restricted",
@@ -59,9 +88,7 @@ class CaseCreateForm(forms.Form):
     primary_needs = forms.MultipleChoiceField(
         choices=PRIMARY_NEEDS, required=False, widget=forms.CheckboxSelectMultiple
     )
-    intake_date = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
-    )
+    intake_date = forms.DateField(initial=timezone.localdate, **A_DAY)
     physical_ref = forms.CharField(required=False, max_length=100, label="Paper file reference")
     summary = forms.CharField(required=False, max_length=4000, widget=forms.Textarea(attrs={"rows": 3}))
 
@@ -142,7 +169,7 @@ def check_consent_choice(form, data, person):
             form.add_error("record_method", "How was consent given?")
 
 
-class RecordConsentForm(forms.Form):
+class RecordConsentForm(CaseworkForm):
     """Record consent on a case opened in an emergency (spec §3.7-3.8; the founder's call,
     2026-10-13, bug hunt L26): the choices opening a case offers, without the emergency one."""
 
@@ -179,18 +206,18 @@ def people_to_name(community, member):
     return people if access.is_coordinator(member) else people.exclude(pk__in=blocked_member_ids(member))
 
 
-class NoteForm(forms.Form):
+class NoteForm(CaseworkForm):
     """The 3-minute note/visit form (design §3.6). Plain POST works without JS."""
 
     kind = forms.ChoiceField(choices=CaseNote.KIND_CHOICES[:4], initial="visit")
-    occurred_at = forms.DateTimeField(initial=timezone.now, **DATETIME_LOCAL)
-    duration_minutes = forms.IntegerField(required=False, min_value=1, max_value=600, label="Duration (min)")
-    location_kind = forms.ChoiceField(choices=CaseNote.LOCATION_CHOICES, initial="home")
+    occurred_at = forms.DateTimeField(initial=timezone.now, label="When", **DATETIME_LOCAL)
+    duration_minutes = forms.IntegerField(required=False, min_value=1, max_value=600, label="Minutes")
+    location_kind = forms.ChoiceField(choices=CaseNote.LOCATION_CHOICES, initial="home", label="Where")
     actions = forms.MultipleChoiceField(
         choices=CaseNote.ACTIONS, required=False, widget=forms.CheckboxSelectMultiple, label="Quick actions"
     )
     aid_amount = forms.DecimalField(required=False, min_value=0, max_digits=8, decimal_places=2, label="Aid value ($)")
-    co_visitor = forms.ModelChoiceField(queryset=Member.objects.none(), required=False, label="Co-visitor")
+    co_visitor = PersonField(queryset=Member.objects.none(), required=False, label="Co-visitor")
     body = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 4, "placeholder": "What happened, what was agreed…"}),
         max_length=8000,
@@ -224,7 +251,7 @@ class VisitForm(NoteForm):
         self.order_fields(["case", *[n for n in self.fields if n != "case"]])
 
 
-class FollowUpForm(forms.Form):
+class FollowUpForm(CaseworkForm):
     title = forms.CharField(
         max_length=200, help_text="Keep it non-sensitive — no names (e.g. “Check in re: utility bill”)."
     )
@@ -234,8 +261,8 @@ class FollowUpForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 2}),
         help_text="Sensitive detail goes here (encrypted).",
     )
-    due_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
-    assigned_to = forms.ModelChoiceField(queryset=Member.objects.none())
+    due_date = forms.DateField(label="Due", **A_DAY)
+    assigned_to = PersonField(queryset=Member.objects.none())
     source_note = forms.UUIDField(required=False, widget=forms.HiddenInput)
 
     def __init__(self, community, member, *args, **kwargs):
@@ -244,8 +271,8 @@ class FollowUpForm(forms.Form):
         self.fields["due_date"].initial = timezone.localdate() + timedelta(days=7)
 
 
-class AssignForm(forms.Form):
-    to_member = forms.ModelChoiceField(queryset=Member.objects.none(), label="Hand off to")
+class AssignForm(CaseworkForm):
+    to_member = PersonField(queryset=Member.objects.none(), label="Hand off to")
     summary = forms.CharField(
         min_length=10,
         max_length=2000,
@@ -261,8 +288,8 @@ class AssignForm(forms.Form):
         self.fields["to_member"].queryset = qs
 
 
-class GrantForm(forms.Form):
-    member = forms.ModelChoiceField(queryset=Member.objects.none())
+class GrantForm(CaseworkForm):
+    member = PersonField(queryset=Member.objects.none())
     role = forms.ChoiceField(choices=[("viewer", "Viewer (read only)"), ("contributor", "Contributor (can add notes)")])
     # Plain text, unlike the notes: it asks for no names or circumstances (2026-10 bug hunt, L17).
     reason = forms.CharField(
@@ -270,14 +297,14 @@ class GrantForm(forms.Form):
         help_text="Why this person needs access, with no names or circumstances. It is not encrypted.",
         widget=forms.TextInput(attrs={"placeholder": "Covering the visits this month"}),
     )
-    expires_at = forms.DateTimeField(required=False, **DATETIME_LOCAL)
+    expires_at = forms.DateTimeField(required=False, label="Expires", **DATETIME_LOCAL)
 
     def __init__(self, community, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["member"].queryset = Member.objects.filter(community=community, is_active=True)
 
 
-class ReauthForm(forms.Form):
+class ReauthForm(CaseworkForm):
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"autofocus": True, "autocomplete": "current-password"})
     )

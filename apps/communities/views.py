@@ -20,7 +20,6 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone as dj_timezone
 from django.utils.decorators import method_decorator
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import CreateView, FormView, ListView, TemplateView
 from django_ratelimit.decorators import ratelimit
@@ -31,6 +30,7 @@ from apps.accounts.ratelimit import rate_limit
 from apps.accounts.verification import PENDING_JOIN_CODE_KEY, VerifiedRequiredMixin, keep_join_code
 from apps.audit.services import emit
 from apps.common.ids import parse_uuid, uuid_or_404
+from apps.common.way_back import way_back
 from apps.communities.identity import SCENE_LABELS, SCENE_SLUGS, SCENE_SURFACES, parse_identity_post
 from apps.hub.selectors import home_community
 from apps.moderation.services import (
@@ -74,6 +74,9 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
         # the form can offer it when they come back (option 289, 2026-12-09).
         keep_join_code(request, request.GET.get("code", ""))
         return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        return super().get_form_kwargs() | {"username": self.request.user.username}
 
     def get_initial(self):
         initial = super().get_initial()
@@ -134,7 +137,7 @@ class JoinCommunityView(LoginRequiredMixin, VerifiedRequiredMixin, FormView):
                 messages.info(self.request, "You are already a member of this community.")
             return redirect("community-feed", slug=community.slug)
 
-        display_name = form.cleaned_data.get("display_name") or self.request.user.username
+        display_name = form.board_name()
         try:
             with transaction.atomic():
                 member = Member.objects.create(
@@ -262,6 +265,9 @@ class CommunityCreateView(LoginRequiredMixin, CreateView):
     form_class = CommunityCreateForm
     template_name = "communities/create.html"
 
+    def get_form_kwargs(self):
+        return super().get_form_kwargs() | {"username": self.request.user.username}
+
     def form_valid(self, form):
         form.instance.created_by = self.request.user
         response = super().form_valid(form)
@@ -276,7 +282,7 @@ class CommunityCreateView(LoginRequiredMixin, CreateView):
         creator = Member.objects.create(
             user=self.request.user,
             community=self.object,
-            display_name=self.request.user.username,
+            display_name=form.board_name(),
             role="admin",
         )
         emit("member.joined", creator, user=self.request.user, request=self.request, details={"role": creator.role})
@@ -649,13 +655,8 @@ class CommunitySettingsView(LoginRequiredMixin, TemplateView):
                 details={"theme": settings["theme"]},
             )
             messages.success(request, "Theme updated.")
-            nxt = request.POST.get("next", "")
-            # url_has_allowed_host_and_scheme rejects the bypasses the manual
-            # startswith check missed (e.g. "/\evil.com" and "/%2f%2fevil.com",
-            # which browsers normalize to a protocol-relative //evil.com).
-            if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
-                return redirect(nxt)
-            return redirect("community-settings", slug=self.community.slug)
+            back = way_back(request, request.POST.get("next"))
+            return back or redirect("community-settings", slug=self.community.slug)
 
         if action == "set_identity":
             updates, errors = parse_identity_post(request.POST)
@@ -1140,7 +1141,7 @@ class VouchMemberView(LoginRequiredMixin, View):
         username = (request.POST.get("username") or "").strip()
         from django.contrib.auth import get_user_model
 
-        from apps.accounts.usernames import accounts_named
+        from apps.accounts.usernames import accounts_named, fit
 
         # The exact username first. Ignoring case only when that finds one account: with "Maria"
         # and "maria" both registered, a case-blind .first() vouched for whichever sorted first
@@ -1155,7 +1156,14 @@ class VouchMemberView(LoginRequiredMixin, View):
             return redirect(back, slug=slug)
         target = found[0] if found else None
         if target is None:
-            messages.error(request, "No account with that username. Check the spelling with your neighbor.")
+            if fit(username) != username:
+                # Never matched for them (accounts_named says why): a vouch lands on who it names.
+                messages.error(
+                    request,
+                    "No account with that username. A username has no spaces. Ask your neighbor to show you theirs.",
+                )
+            else:
+                messages.error(request, "No account with that username. Check the spelling with your neighbor.")
             return redirect(back, slug=slug)
         from django.db import transaction
         from django.utils import timezone as dj_timezone
@@ -1325,6 +1333,8 @@ class IntakeRegisterView(LoginRequiredMixin, TemplateView):
                 request=request,
                 details={"community": self.community.slug},
             )
+        if note := form.username_note("Their"):
+            messages.info(request, note)
         if email and letter_went(send_registration_email, request, user, email):
             messages.success(request, f"Account {user.username} made. A confirmation link went to their email.")
             return redirect(here)

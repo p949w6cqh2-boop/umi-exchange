@@ -128,3 +128,12 @@ def test_the_case_page_asks_the_quick_check_about_nothing_else(world, auth, u):
     asked = re.findall(r'hx-vals=\'\{"form": "(\w+)", "field": "(\w+)"\}', html)
     assert sorted(asked) == [("followup", "title"), ("note", "body")]
     assert html.count(u("validate")) == len(asked)
+
+
+def test_a_list_of_people_is_their_names_and_nothing_else(world, auth, u):
+    """They are all in this community: its name after each of them told nobody anything (2026-12-27)."""
+    client = auth(world.admin_u)
+    for page in ("visit", "create", "detail"):
+        html = client.get(u(page, **({"pk": world.case.pk} if page == "detail" else {}))).content.decode()
+        assert re.search(rf'<option value="{world.coordinator.pk}"[^>]*>Anne</option>', html), page
+        assert f"@ {world.community.name}" not in html, page

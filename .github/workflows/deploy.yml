@@ -12,6 +12,9 @@ env:
 jobs:
   build-and-push:
     name: Build & Push Image
+    # Waits for the PUBLISH_IMAGE repo variable (default: unset, so skipped). Nothing here pulls the published
+    # image: the server builds its own, and CI's Docker Build Test already proves that the image builds.
+    if: vars.PUBLISH_IMAGE == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -63,7 +66,7 @@ jobs:
     # Gated on the DEPLOY_ENABLED repo variable (default: unset ⇒ skipped) — a
     # permanently red check on every main push trains us to ignore red, and red
     # must mean stop (keyed ruling, 2026-07-16). Flip the variable at first real
-    # deploy; Build & Push to GHCR keeps running unconditionally.
+    # deploy. It needs the job above, so PUBLISH_IMAGE has to be on as well.
     if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     environment: production
     concurrency:

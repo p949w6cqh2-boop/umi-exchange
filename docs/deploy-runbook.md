@@ -19,13 +19,11 @@ server setup); this is the **recurring deploy** you run after every merge you wa
 
 ## Why deploy is manual
 
-`.github/workflows/deploy.yml` runs on every push to `main`, but its **deploy job is
-gated**: `if: vars.DEPLOY_ENABLED == 'true'` (default unset ⇒ **skipped**). This is a
-deliberate 2026-07-16 ruling — a permanently-red deploy check on every push trains us to
-ignore red, and red must mean *stop*. So a merge only:
-
-- builds the app image and pushes it to GHCR (**Build & Push Image**, always runs), and
-- **skips** the SSH-to-droplet step.
+`.github/workflows/deploy.yml` runs on every push to `main`, but **both of its jobs wait for a
+switch**: `PUBLISH_IMAGE` for the image upload, `DEPLOY_ENABLED` for the deploy (both default unset
+⇒ **skipped**). This is a deliberate ruling (2026-07-16, and 2026-12-27 for the image): a check that
+is red on every push trains us to ignore red, and red must mean *stop*. So a merge by itself uploads
+nothing and deploys nothing.
 
 Nothing reaches production until a human runs the steps below. (The droplet also runs a
 **locally built** `umi-exchange:local`, not the GHCR image — so `scripts/deploy.sh`'s
@@ -280,7 +278,7 @@ restarted; the rig is here because it also migrates and starts the worker in the
 
 ## Turning on real auto-deploy (later)
 
-Set the repo variable `DEPLOY_ENABLED=true`. From then on, **every** push to `main`
+Set the repo variables `PUBLISH_IMAGE=true` and `DEPLOY_ENABLED=true`. From then on, **every** push to `main`
 deploys itself via the workflow's SSH job (host/user/key live in repo secrets
 `DEPLOY_HOST` / `DEPLOY_USER` / `DEPLOY_SSH_KEY`). This is a standing change — leave it
 off while you still want a hand on the wheel per deploy.

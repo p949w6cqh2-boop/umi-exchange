@@ -43,7 +43,7 @@
           hx-post="{% url 'casework:note-amend' slug=community.slug pk=case.pk note_id=note.pk %}"
           hx-target="#notes-list" hx-swap="afterbegin" class="mt-2 space-y-2">
       {% csrf_token %}
-      <textarea name="body" rows="2" class="w-full border border-parish-border rounded-lg p-2 text-sm"
+      <textarea name="body" rows="2" aria-label="Correction or addition" class="w-full border border-parish-border rounded-lg p-2 text-sm"
                 placeholder="Correction or addition (the original stays intact)…"></textarea>
       <button name="finalize" value="1" class="text-xs px-3 py-1.5 bg-parish-ink text-white rounded font-semibold">Add amendment</button>
     </form>

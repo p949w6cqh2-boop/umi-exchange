@@ -346,6 +346,8 @@ grep 'image:' docker/docker-compose.prod.yml | head -1   # verify: image: umi-ex
 
 ### Option B — Pull the prebuilt image from GHCR
 
+> **Paused since 2026-12-27.** Merges no longer upload an image, so what is there falls behind the code. Use Option A.
+
 The real package is **`ghcr.io/p949w6cqh2-boop/umi-exchange`** (owner `p949w6cqh2-boop`).
 
 If the package is **public**, no login is needed. If it's **private**, log in with a GitHub

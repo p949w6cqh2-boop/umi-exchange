@@ -1,0 +1,5 @@
+{% comment %}One box: its name, tied to it, and what is wrong with it underneath. `small` is the look of the
+   tight rows, `name` stands in for the form's own label.{% endcomment %}
+<label for="{{ box.id_for_label }}" class="{% if small %}block text-xs font-medium text-parish-ink/70 mb-1{% else %}umi-label{% endif %}">{{ name|default:box.label }}</label>
+{{ box }}
+{% if box.errors %}<p id="{{ box.auto_id }}_error" class="text-xs text-red-700 mt-1">{{ box.errors.0 }}</p>{% endif %}

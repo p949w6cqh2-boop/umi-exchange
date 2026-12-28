@@ -14,50 +14,39 @@
     {% csrf_token %}
     <section class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-3">
       <h2 class="font-semibold text-parish-ink">Who is this case about?</h2>
-      <div><label class="umi-label">{{ form.person.label }}</label>
-        {{ form.person }} {{ form.person.errors }}</div>
+      <div>{% include "casework/_box.html" with box=form.person %}</div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div><label class="umi-label">{{ form.new_person_name.label }}</label>
-          {{ form.new_person_name }} {{ form.new_person_name.errors }}</div>
-        <div><label class="umi-label">{{ form.new_person_contact.label }}</label>
-          {{ form.new_person_contact }} {{ form.new_person_contact.errors }}</div>
+        <div>{% include "casework/_box.html" with box=form.new_person_name %}</div>
+        <div>{% include "casework/_box.html" with box=form.new_person_contact %}</div>
       </div>
       <p class="text-xs text-parish-ink/70">Name and contact are encrypted at rest.</p>
     </section>
 
     <section class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-3">
-      <h2 class="font-semibold text-parish-ink">Consent <span class="text-red-600">*</span></h2>
-      {{ form.consent_mode }} {{ form.consent_mode.errors }}
+      <h2 id="consent-heading" class="font-semibold text-parish-ink">Consent <span class="text-red-600">*</span></h2>
+      <div role="group" aria-labelledby="consent-heading">{{ form.consent_mode }} {{ form.consent_mode.errors }}</div>
       <div class="pl-1 space-y-3">
-        <div><label class="umi-label">Existing consent</label>
-          {{ form.existing_consent }} {{ form.existing_consent.errors }}</div>
+        <div>{% include "casework/_box.html" with box=form.existing_consent name="Existing consent" %}</div>
         <div class="flex flex-wrap items-end gap-3">
-          <div><label class="umi-label">Recorded how</label>
-            {{ form.record_method }} {{ form.record_method.errors }}</div>
+          <div>{% include "casework/_box.html" with box=form.record_method name="Recorded how" %}</div>
           <label class="flex items-center gap-2 text-sm text-parish-ink/80 pb-2">
             {{ form.include_export }} {{ form.include_export.label }}</label>
         </div>
-        <div><label class="umi-label">Emergency justification (audited)</label>
-          {{ form.emergency_justification }} {{ form.emergency_justification.errors }}</div>
+        <div>{% include "casework/_box.html" with box=form.emergency_justification name="Emergency justification (audited)" %}</div>
       </div>
     </section>
 
     <section class="bg-white border border-[var(--umi-border)] rounded-lg p-4 space-y-3">
       <h2 class="font-semibold text-parish-ink">Case details</h2>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div><label class="umi-label">Assign to</label>
-          {{ form.assigned_to }}</div>
-        <div><label class="umi-label">Sensitivity</label>
-          {{ form.sensitivity }}</div>
-        <div><label class="umi-label">Intake date</label>
-          {{ form.intake_date }}</div>
-        <div><label class="umi-label">Paper file ref</label>
-          {{ form.physical_ref }}</div>
+        <div>{% include "casework/_box.html" with box=form.assigned_to %}</div>
+        <div>{% include "casework/_box.html" with box=form.intake_date %}</div>
+        <div class="sm:col-span-2">{% include "casework/_box.html" with box=form.sensitivity %}</div>
+        <div>{% include "casework/_box.html" with box=form.physical_ref name="Paper file ref" %}</div>
       </div>
-      <div><span class="umi-label">Primary needs</span>
-        <div class="flex flex-wrap gap-2 text-sm">{{ form.primary_needs }}</div></div>
-      <div><label class="umi-label">Summary (encrypted)</label>
-        {{ form.summary }}</div>
+      <fieldset><legend class="umi-label">Primary needs</legend>
+        <div class="flex flex-wrap gap-2 text-sm">{{ form.primary_needs }}</div></fieldset>
+      <div>{% include "casework/_box.html" with box=form.summary name="Summary (encrypted)" %}</div>
     </section>
 
     <button type="submit"

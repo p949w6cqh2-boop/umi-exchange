@@ -1,16 +1,19 @@
 """Account forms: registration and login."""
 
+import re
+
 from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 
-from .usernames import account_named
+from .usernames import account_named, fit, same_but_for_capitals
 
 User = get_user_model()
 
 # On a username box: leave the letters the way they were typed. A phone otherwise capitalizes the
 # first one and "corrects" a name it does not know.
 NAME_AS_TYPED = {"autocapitalize": "none", "autocorrect": "off", "spellcheck": "false", "autocomplete": "username"}
+NAME_TAKEN = "Someone already has that name. Try adding a number."
 
 
 class ConfirmedEmailPasswordResetForm(PasswordResetForm):
@@ -25,7 +28,8 @@ class ConfirmedEmailPasswordResetForm(PasswordResetForm):
     """
 
     def get_users(self, email):
-        return (u for u in super().get_users(email) if u.email_confirmed_at is not None)
+        found = super().get_users(email)
+        return (u for u in found if u.email_confirmed_at is not None and same_but_for_capitals(u.email, email))
 
 
 class RegistrationForm(forms.ModelForm):
@@ -76,15 +80,29 @@ class RegistrationForm(forms.ModelForm):
                 }
             ),
         }
+        help_texts = {"username": "This is for signing in, and it can't be changed later. Spaces don't count."}
+        error_messages = {"username": {"unique": NAME_TAKEN}}
 
     def clean_username(self):
-        """Unique ignoring case (2026-10 bug hunt, L31). The column is unique only exactly, so
+        """What a username can't hold is left out, never a reason to turn someone away (fit).
+
+        Unique ignoring case (2026-10 bug hunt, L31). The column is unique only exactly, so
         "Maria" could register beside "maria" and pass as her wherever a person types a name (a
         vouch, a coordinator reset). Same words as the built-in unique check: no new oracle."""
-        username = self.cleaned_data.get("username")
-        if username and User.objects.filter(username__iexact=username).exists():
-            raise forms.ValidationError(User._meta.get_field("username").error_messages["unique"])
+        typed = self.cleaned_data.get("username") or ""
+        username = fit(User.normalize_username(typed))  # the way the account will be saved
+        if not re.search(r"\w", username):
+            raise forms.ValidationError("Use letters or numbers for your username.")
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError(NAME_TAKEN)
+        self.username_changed = username != typed
         return username
+
+    def username_note(self, whose="Your"):
+        """One line for the next page when the name isn't what they typed, or nothing."""
+        if not getattr(self, "username_changed", False):
+            return ""
+        return f"{whose} username is {self.cleaned_data['username']}, with no spaces or marks in it."
 
     def clean_email(self):
         # No uniqueness check and no "already in use" error (#171). This form writes no
@@ -145,8 +163,8 @@ class LoginForm(AuthenticationForm):
     )
 
     def clean_username(self):
-        """Any capitals will do (usernames.py). Only the name is matched this way: the password is
-        still checked against that one account, and the sign-in backend is untouched."""
+        """Any capitals will do, and spaces don't count (usernames.py). Only the name is matched this
+        way: the password is still checked against that one account, and the backend is untouched."""
         typed = self.cleaned_data["username"]
         account = account_named(typed)
         return account.get_username() if account else typed

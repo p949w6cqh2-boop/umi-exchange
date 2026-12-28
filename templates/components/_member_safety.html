@@ -33,7 +33,7 @@ siren. With nobody to read a report, only the block is offered.{% endcomment %}
           <option value="other">Something else</option>
         </select>
       </div>
-      <textarea name="detail" rows="2" maxlength="500"
+      <textarea name="detail" rows="2" maxlength="500" aria-label="What should the coordinator know? (optional)"
                 class="w-full border border-[var(--umi-border)] rounded-lg px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-[var(--umi-primary)]"
                 placeholder="Optional. What should the coordinator know?"></textarea>
       <p class="text-xs text-parish-ink/70">No names or private details needed.{% if not route.note %} Only coordinators see your report.{% endif %}</p>

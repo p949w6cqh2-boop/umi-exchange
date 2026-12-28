@@ -307,8 +307,13 @@
         });
       });
       document.body.addEventListener("htmx:responseError", function (e) {
+        var answer = e.detail.xhr;
         // A refusal that brought its own words (showToast, above) has already spoken.
-        if (e.detail.xhr && e.detail.xhr.getResponseHeader("HX-Trigger")) return;
+        if (answer && answer.getResponseHeader("HX-Trigger")) return;
+        // One in plain text is a reason for the person to read: "This case is closed. Reopen it first."
+        var plain = answer && (answer.getResponseHeader("Content-Type") || "").indexOf("text/plain") === 0;
+        var words = plain ? answer.responseText.trim() : "";
+        if (words) { window.umiToast(words, "error"); return; }
         failed(e, "That didn't go through. ", "Try again in a moment.");
       });
       // Convert server-rendered Django messages into toasts (progressive enhancement).

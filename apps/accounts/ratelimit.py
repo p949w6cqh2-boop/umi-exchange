@@ -24,6 +24,8 @@ from django.shortcuts import render
 from django.views import defaults
 from django_ratelimit.exceptions import Ratelimited
 
+from .usernames import account_named, counted_as
+
 AUTH_IP_LIMIT, AUTH_IP_WINDOW = 5, 60  # 5/min per IP
 AUTH_ACCT_LIMIT, AUTH_ACCT_WINDOW = 20, 3600  # 20/hr per account
 
@@ -75,8 +77,8 @@ def remember_device(sender, request, user, **kwargs):
         request._umi_known_device = str(user.pk)
 
 
-def _known_device_for(request, ident) -> bool:
-    """True when this browser carries a valid cookie from a sign-in to the account `ident` names."""
+def _known_device_for(request, typed) -> bool:
+    """True when this browser carries a valid cookie from a sign-in to the account `typed` names."""
     raw = request.COOKIES.get(KNOWN_DEVICE_COOKIE)
     if not raw:
         return False
@@ -87,9 +89,11 @@ def _known_device_for(request, ident) -> bool:
     from django.contrib.auth import get_user_model
     from django.db.models import Q
 
-    return (
-        get_user_model().objects.filter(pk=user_pk).filter(Q(username__iexact=ident) | Q(email__iexact=ident)).exists()
-    )
+    mine = get_user_model().objects.filter(pk=user_pk)
+    if mine.filter(Q(username__iexact=typed) | Q(email__iexact=typed)).exists():
+        return True
+    named = account_named(typed)
+    return named is not None and str(named.pk) == str(user_pk)
 
 
 def _h(value: str) -> str:
@@ -214,7 +218,9 @@ class AuthRateLimitMiddleware:
             # The legacy 'login' alias is gone: no form here submits it, so
             # reading it first let an attacker send login=<random> per request
             # and mint a fresh bucket every time, neutering this throttle.
-            ident = (request.POST.get("username") or request.POST.get("email") or "").strip().lower()
+            typed = (request.POST.get("username") or request.POST.get("email") or "").strip()
+            # Every way to type a username spends from the one count of the account it opens.
+            ident = (counted_as(request.POST.get("username")) or typed).lower()
             if ident:
                 # Scope the per-account bucket by PATH so login / register / reset
                 # each get their own counter. Sharing one let a /register/ flood
@@ -223,6 +229,6 @@ class AuthRateLimitMiddleware:
                     f"auth:acct:{_h(ident)}:{request.path}", AUTH_ACCT_LIMIT, AUTH_ACCT_WINDOW
                 )
                 signing_in = request.path.startswith(settings.LOGIN_URL)
-                if not allowed and not (signing_in and _known_device_for(request, ident)):
+                if not allowed and not (signing_in and _known_device_for(request, typed)):
                     return _too_many(request, AUTH_ACCT_LIMIT, remaining, reset)
         return None
