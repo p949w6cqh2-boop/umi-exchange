@@ -226,7 +226,7 @@ age -d -i ~/.config/umi/age-identity.txt ~/umi-<timestamp>.sql.gz.age | gunzip |
 (A dump from before 2026-12-27 ends in `.sql.gz` and is not locked. For one of those, `gunzip -c` takes
 the place of `age -d -i … | gunzip` here and below.)
 
-Then empty the database and build the previous version. Connect:
+Then empty the database and put the previous version back. Connect:
 
 ```bash
 ssh root@157.230.185.124         # on the laptop, as its own paste
@@ -243,8 +243,10 @@ docker compose --env-file .env -f docker/docker-compose.prod.yml stop app worker
 docker compose --env-file .env -f docker/docker-compose.prod.yml exec -T db \
   psql -U umi -d postgres -v ON_ERROR_STOP=1 \
   -c 'DROP DATABASE umi_exchange WITH (FORCE)' -c 'CREATE DATABASE umi_exchange OWNER umi'
-# build the previous commit, then leave for the laptop
-git checkout <previous-sha> && docker build --build-arg GIT_SHA="$(git rev-parse HEAD)" -t umi-exchange:local -f docker/Dockerfile .
+# the previous version is still here: every release saves the one it replaces, so nothing has to be built.
+# Its name is rollback- and the first 8 letters of its commit. Then leave for the laptop
+docker images umi-exchange
+docker tag umi-exchange:rollback-<commit> umi-exchange:local
 exit
 ```
 
@@ -264,8 +266,8 @@ cd ~/umi-exchange
 UMI_DROPLET=root@157.230.185.124 scripts/deploy-with-keys.sh deploy
 ```
 
-Then step 7's checks. The droplet checkout is left detached at `<previous-sha>`: run
-`git checkout main` there before the next deploy's pull.
+Then step 7's checks. (If the saved version is gone, build it from its commit the way a release does, and
+run `git checkout main` on the droplet before the next deploy's pull.)
 
 (Pre-custody the last droplet line went on to bring the app up there and then. From 2026-10-08 to
 2026-12-26 this note said that would start the app without keys. It has them, unless the droplet has
