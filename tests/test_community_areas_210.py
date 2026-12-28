@@ -272,6 +272,18 @@ def test_the_board_finds_an_offer_by_its_area(parish):
     assert "Bread on Mondays" not in body
 
 
+def test_the_board_finds_what_is_under_a_kind_by_its_name(parish):
+    """Somebody types the word that stands on the tile."""
+    community, cats, _c, ada, ben = parish
+    other = next(kind for name, kind in cats.items() if name != "Food")
+    for kind, ask, offer in ((cats["Food"], "For Sunday", "Soup"), (other, "For Monday", "My hands")):
+        NeedFactory(community=community, category=kind, requester=ben, title=ask)
+        OfferFactory(community=community, category=kind, offerer=ben, title=offer)
+    body = _client(ada).get(reverse("community-feed", args=[community.slug]), {"q": "food"}).content.decode()
+    assert "For Sunday" in body and "Soup" in body
+    assert "For Monday" not in body and "My hands" not in body
+
+
 # ------------------------------------------------------------------ ranking: the ask's page
 def _age(obj, days):
     type(obj).objects.filter(pk=obj.pk).update(created_at=timezone.now() - timedelta(days=days))

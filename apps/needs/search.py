@@ -24,15 +24,17 @@ def apply_search(qs, q: str):
     # Area is searchable too: the generated tsvector covers title+description
     # only, so models that carry a neighborhood get an explicit OR clause
     # (P3 audit: "find by area" otherwise silently missed).
+    # So is the kind of help: somebody types the word that stands on the tile.
+    kind = Q(category__name__icontains=q)
     has_area = any(f.name == "neighborhood" for f in qs.model._meta.concrete_fields)
     if connection.vendor == "postgresql":
-        cond = Q(_fts=True)
+        cond = Q(_fts=True) | kind
         if has_area:
             cond = cond | Q(neighborhood__icontains=q)
         return qs.annotate(
             _fts=RawSQL("search_vector @@ plainto_tsquery('english', %s)", (q,)),
         ).filter(cond)
-    cond = Q(title__icontains=q) | Q(description__icontains=q)
+    cond = Q(title__icontains=q) | Q(description__icontains=q) | kind
     if has_area:
         cond = cond | Q(neighborhood__icontains=q)
     return qs.filter(cond)

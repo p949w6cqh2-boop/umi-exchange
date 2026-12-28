@@ -28,9 +28,17 @@ def running_commit():
     return sha if _COMMIT.fullmatch(sha) else "unknown"
 
 
+def _broken(error):
+    """What broke, without the word a monitor may look for ("BrokenPipeError" holds an "ok")."""
+    name = type(error).__name__
+    return "error" if "ok" in name.lower() else f"error: {name}"
+
+
 class HealthCheckView(View):
     """
     GET /health/ — returns {"status": "ok", "db": "ok", "cache": "ok", "commit": "<sha>"} or 503 on failure.
+    On a failure the parts that are well say "fine": a monitor may look for the word "ok", so nothing in
+    a bad answer may hold it.
     If HEALTH_CHECK_TOKEN is set, requires ?token=<value> parameter.
     """
 
@@ -50,7 +58,7 @@ class HealthCheckView(View):
                 cursor.execute("SELECT 1")
             checks["db"] = "ok"
         except Exception as e:
-            checks["db"] = f"error: {type(e).__name__}"
+            checks["db"] = _broken(e)
             checks["status"] = "degraded"
             status_code = 503
 
@@ -69,10 +77,12 @@ class HealthCheckView(View):
                 checks["status"] = "degraded"
                 status_code = 503
         except Exception as e:
-            checks["cache"] = f"error: {type(e).__name__}"
+            checks["cache"] = _broken(e)
             checks["status"] = "degraded"
             status_code = 503
 
+        if status_code != 200:
+            checks = {part: "fine" if said == "ok" else said for part, said in checks.items()}
         return JsonResponse(checks, status=status_code)
 
 

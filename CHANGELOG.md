@@ -38,6 +38,22 @@
 - **Two people with one name.** A first name is enough here, so there can be two Marias. When a coordinator
   picks somebody from a list, to help with a case, say, each Maria now also comes with the day she joined, so
   it's the right one. You find your own day in your account settings.
+- **You pick the kind of help yourself.** When you asked for help, the first tile was already picked. If you
+  missed it, your ask went out as the wrong kind, to the wrong neighbors. Now nothing is picked until you
+  tap it, and if you forget, the page asks. Reports start on "Pick one" too.
+- **If someone is in danger, call 911 first.** The page where you ask for help now says so, right under "How
+  urgent?". Neighbors may not see an ask for a while.
+- **A case note is never lost to the password.** Case notes ask for your password again every few hours. That
+  could happen while you were writing, and take your words with it. Now the page asks when you open it, so
+  you have an hour or more to write. And if it does run out, your words stay where they are, and the page
+  tells you what to do.
+- **Save says it saved.** You press Save on a case note, the page says "Saved to the case," and the form is
+  empty again. Pressing twice still makes one note.
+- **Nothing stays behind in the browser.** To make Back quick, the browser kept a copy of the pages you had
+  open, even after you signed out. The next person at a shared computer could have read it. Now it keeps
+  none.
+- **Search finds a kind of help by its name.** Type "Rides" and you see the rides, also when nobody used that
+  word.
 - **Opening a case for somebody who's been here before.** The list of people says who each of them is, the way the
   case list does, and which case is theirs. The list of consents goes by the name on the board and the day they
   agreed, and only what they agreed to with your community is in it.

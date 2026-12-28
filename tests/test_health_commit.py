@@ -16,6 +16,7 @@ import re
 from pathlib import Path
 
 import pytest
+from django.core.cache import cache
 from django.test import Client
 
 REPO = Path(__file__).resolve().parent.parent
@@ -103,3 +104,16 @@ def test_every_hand_build_of_the_production_image_passes_the_commit():
     assert any(str(p) == "docs/deploy-runbook.md" for p, _ in builds), "deploy runbook lost its build line"
     for path, line in builds:
         assert '--build-arg GIT_SHA="$(git rev-parse HEAD)"' in line, f"{path}: {line}"
+
+
+@pytest.mark.parametrize("error", [ConnectionError, BrokenPipeError])
+def test_a_bad_answer_never_holds_the_word_ok(monkeypatch, error):
+    """A monitor may look for that word and nothing else."""
+    assert "ok" in _health().content.decode()
+
+    def down(*args, **kwargs):
+        raise error("cache down")
+
+    monkeypatch.setattr(cache, "set", down)
+    answer = _health()
+    assert answer.status_code == 503 and "ok" not in answer.content.decode().lower()
