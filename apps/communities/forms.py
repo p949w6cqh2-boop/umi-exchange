@@ -4,6 +4,7 @@ from django.utils.html import format_html
 from apps.accounts.usernames import looks_like_contact
 
 from .models import Community
+from .names import says_when_they_joined
 from .validators import sanitize_text_field
 
 INPUT = "w-full border border-gray-300 rounded-lg px-3 py-3 text-base min-h-[44px]"
@@ -26,8 +27,9 @@ class BoardNameMixin(forms.Form):
     def __init__(self, *args, username="", **kwargs):
         super().__init__(*args, **kwargs)
         self.username = username
+        self.needs_a_name = looks_like_contact(username) or says_when_they_joined(username)
         box = self.fields["display_name"]
-        if looks_like_contact(username):
+        if self.needs_a_name:
             box.help_text = "Neighbors see this, so it can't be your email or your phone number."
         else:
             box.help_text = format_html(
@@ -40,7 +42,11 @@ class BoardNameMixin(forms.Form):
             raise forms.ValidationError(
                 "Everyone on the board sees this name, so don't use your email or phone number."
             )
-        if not name and looks_like_contact(self.username):
+        if says_when_they_joined(name):
+            raise forms.ValidationError(
+                "Just your name, please. If two people here share one, the board adds the day each of them joined."
+            )
+        if not name and self.needs_a_name:
             raise forms.ValidationError("What should neighbors call you? A first name is enough.")
         return name
 

@@ -267,6 +267,42 @@ def test_nobody_puts_contact_details_there_by_mistake(typed):
     assert "Everyone on the board sees this name" in page.content.decode()
 
 
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "Maria (joined Mar 3, 2026)",
+        "Maria, JOINED March 3",
+        "Maria (j o i n e d Mar 3, 2026)",
+        "Maria (j0ined Mar 3, 2026)",
+        "Maria (jo1ned Mar 3, 2026)",
+        "Maria (jo\u0131ned Mar 3, 2026)",  # an i without its dot
+        "Maria (jo\u200bined Mar 3, 2026)",  # a space of no width
+        "Maria (j\u043eined Mar 3, 2026)",  # an o from the Cyrillic alphabet
+        "Maria \uff08\uff4a\uff4f\uff49\uff4e\uff45\uff44 Mar 3, 2026\uff09",  # wide letters
+    ],
+)
+def test_the_day_somebody_joined_is_for_the_board_to_say(typed):
+    community = CommunityFactory()
+    user = UserFactory(username="maria")
+    client = signed_in(user)
+    page = client.post(reverse("community-join"), {"join_code": community.join_code, "display_name": typed})
+    assert "Just your name, please." in page.content.decode()
+    fields = {"name": "St. Monica", "description": "", "visibility": "private", "display_name": typed}
+    page = client.post(reverse("community-create"), fields)
+    assert "Just your name, please." in page.content.decode()
+    assert Member.objects.filter(user=user).count() == 0
+
+
+def test_a_username_that_says_the_day_is_no_name_for_the_board():
+    community = CommunityFactory()
+    user = UserFactory(username="MariajoinedMar32026")
+    client = signed_in(user)
+    assert "Leave it empty" not in client.get(reverse("community-join")).content.decode()
+    page = client.post(reverse("community-join"), {"join_code": community.join_code, "display_name": ""})
+    assert "What should neighbors call you?" in page.content.decode()
+    assert Member.objects.filter(user=user).count() == 0
+
+
 def test_an_empty_box_still_means_the_username_and_the_page_says_so_first():
     community = CommunityFactory()
     user = UserFactory(username="maria")

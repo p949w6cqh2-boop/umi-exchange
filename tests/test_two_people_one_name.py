@@ -64,6 +64,13 @@ def test_two_with_one_name_are_told_apart_by_the_day_they_joined():
         ("Ann-Marie", "Ann Marie"),
         ("Zo\u00eb", unicodedata.normalize("NFD", "Zo\u00eb")),
         ("Stra\u00dfe", "STRASSE"),
+        ("Maria", "M\u0430ria"),  # an a from the Cyrillic alphabet
+        ("Nora", "\u039dora"),  # an N from the Greek one
+        ("2nd Maria", "(2nd) Maria"),
+        ("Maria", "Maria (joined Mar 3, 2026)"),
+        ("Maria", "Maria, joined Mar 3, 2026"),
+        ("Maria", "Maria (Mar 3, 2026)"),
+        ("Maria", "Maria \u3010Mar 3, 2026\u3011"),
     ],
 )
 def test_names_that_only_look_the_same_count_as_the_same(one, other):
@@ -79,6 +86,9 @@ def test_names_that_only_look_the_same_count_as_the_same(one, other):
         ("Maria", "Maria L."),
         ("Ann", "Anna"),
         ("\u0930\u093e\u092e", "\u0930\u0940\u092e\u093e"),  # Ram and Reema, whose vowels are marks
+        ("\u0410\u043d\u043d\u0430", "\u0418\u043d\u043d\u0430"),  # Anna and Inna, in Cyrillic
+        ("Maria (mom)", "Maria (daughter)"),
+        ("(1)", "(2)"),
         ("\U0001f642", "\U0001f643"),
     ],
 )

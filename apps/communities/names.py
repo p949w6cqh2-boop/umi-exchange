@@ -6,11 +6,20 @@ settings, so the two of them can check. Never by her username: it's what she sig
 address or her phone number.
 """
 
+import re
 import unicodedata
 from collections import defaultdict
 
 from django.utils import timezone
 from django.utils.formats import date_format
+
+# Greek and Cyrillic letters with the shape of ours, and the i without its dot: Maria can be typed with one in it.
+_SAME_SHAPE = str.maketrans(
+    "\u03b1\u03b2\u03b5\u03b6\u03b7\u03b9\u03ba\u03bc\u03bd\u03bf\u03c1\u03c4\u03c5\u03c7"
+    "\u0430\u0432\u0435\u043a\u043c\u043d\u043e\u0440\u0441\u0442\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d\u0131",
+    "abezhikmnoptyx" + "abekmhopctyxsijhldqwi",
+)
+_JOINED = re.compile("j[o0][i1l]ned")
 
 
 def _plain(name):
@@ -18,10 +27,24 @@ def _plain(name):
     return "".join(c for c in unicodedata.normalize("NFKD", name.casefold()) if not unicodedata.combining(c))
 
 
-def _looks(name):
+def _letters(text):
     """And without its spaces, dots and dashes: what is left of it for somebody who reads quickly."""
+    return "".join(c for c in text if unicodedata.category(c)[0] in "LMN").translate(_SAME_SHAPE)
+
+
+def _looks(name):
+    """What to compare. A day that stands behind a name is no part of it: only the board says who joined when."""
     plain = _plain(name)
-    return "".join(c for c in plain if unicodedata.category(c)[0] in "LMN") or plain
+    end = next(
+        (i for i, c in enumerate(plain) if unicodedata.category(c) == "Ps" and re.search(r"\d", plain[i:])), None
+    )
+    before = _JOINED.split(_letters(plain[:end]))[0]
+    return before or _letters(plain) or plain
+
+
+def says_when_they_joined(name):
+    """Whether somebody typed that into their own name. The two boxes for a board name ask for just the name."""
+    return bool(_JOINED.search(_letters(_plain(name))))
 
 
 def tell_apart(people, among=()):
