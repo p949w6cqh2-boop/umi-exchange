@@ -331,9 +331,9 @@
       <form method="post" action="{% url 'member-reset' slug=community.slug %}" class="flex items-center gap-2">
         {% csrf_token %}
         <input type="text" name="username" required placeholder="Their username"
-               class="text-sm border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] flex-1"
+               class="text-sm border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] min-w-0 flex-1"
                aria-label="Username to make a reset code for">
-        <button type="submit" class="btn-primary text-sm">Make a code</button>
+        <button type="submit" class="btn-primary text-sm shrink-0">Make a code</button>
       </form>
       {% else %}
       <p class="text-xs text-parish-ink/70 mt-1">

@@ -38,6 +38,8 @@
 - **Two people with one name.** A first name is enough here, so there can be two Marias. When a coordinator
   picks somebody from a list, to help with a case, say, each Maria now also comes with the day she joined, so
   it's the right one. You find your own day in your account settings.
+- **Small print you can read.** A few words were too pale for tired eyes, "Leave this community" among them. Now
+  they're as dark as the rest.
 - **A forgotten username only ever goes to the email on your account.** The same goes for a new password.
 - **A tireless neighbor walks through the whole site.** Before anything new goes live, a test opens every
   page there is, reads the name of every box and types something odd in it. It found five small corners

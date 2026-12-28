@@ -84,7 +84,7 @@
 <form method="post" action="{% url 'community-leave' community.slug %}" class="mt-6"
       data-confirm="Leave {{ community.name }}? Your open asks and offers come off the board, and matches still in progress are cancelled. If someone is counting on you, tell them first. You can rejoin later with the code.">
   {% csrf_token %}
-  <button type="submit" class="text-xs text-parish-ink/40 hover:text-red-600 min-h-[44px]">Leave this community</button>
+  <button type="submit" class="text-xs text-parish-ink/70 hover:text-red-600 min-h-[44px]">Leave this community</button>
 </form>
 
 {# Posting lives in the global thumb-reach bar's centre action (base.html). #}

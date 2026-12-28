@@ -43,6 +43,21 @@ def _link(html, name, *args):
     return found.groups() if found else ("", "")
 
 
+def test_a_box_beside_a_button_leaves_the_button_its_words():
+    """A text box won't go under its own width unless it's told it may, so on a small phone the button beside it
+    was squeezed to a letter a line and pushed off the page."""
+    rows = []
+    for path in (ROOT / "templates").rglob("*.html"):
+        for form in re.findall(r'<form[^>]*class="flex items-center[^"]*"[^>]*>.*?</form>', path.read_text(), re.S):
+            boxes = re.findall(r'<input type="text"[^>]*class="([^"]*)"', form, re.S)
+            buttons = re.findall(r'<button[^>]*class="([^"]*)"', form, re.S)
+            if boxes and buttons:
+                rows.append(path.name)
+                assert all("min-w-0" in box.split() for box in boxes), (path, boxes)
+                assert all("shrink-0" in button.split() for button in buttons), (path, buttons)
+    assert rows.count("settings.html") >= 2, rows
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("role", ["coordinator", "admin"])
 def test_a_coordinators_bar_has_room_for_its_words(role):
