@@ -475,16 +475,18 @@
     });
     return out;
   }
-  function ask(address, drafts) {
+  function ask(address, drafts, byItself) {
     // -> what the server said, or null when it never got that far, and then `trouble` says why.
     var stop = window.AbortController ? new window.AbortController() : null;
     var timer = wait(GIVE_UP, function () { if (stop) stop.abort(); });
+    var headers = { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") };
+    // Nobody has to be there for it, so it doesn't keep them signed in (apps/accounts/idle.py).
+    if (byItself) headers["X-Umi-Background"] = "1";
     return fetch(address, {
       method: "POST",
       signal: stop ? stop.signal : undefined,
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json",
-                 "X-CSRFToken": getCookie("csrftoken") },
+      headers: headers,
       body: JSON.stringify({ drafts: drafts }),
     }).then(function (resp) {
       if (resp.redirected) { trouble = "signed out"; return null; }
@@ -512,7 +514,7 @@
         for (var k in d) { if (OURS.indexOf(k) < 0 && k !== "body") out[k] = d[k]; }
         going.push(d); wire.push(out);
       });
-      return Promise.all(lost).then(function () { return wire.length ? ask(address, wire) : null; }).then(function (data) {
+      return Promise.all(lost).then(function () { return wire.length ? ask(address, wire, true) : null; }).then(function (data) {
         var results = (data && data.results) || [];  // one for each, in their order
         return Promise.all(going.map(function (d, i) {
           var r = results[i];

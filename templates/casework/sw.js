@@ -17,21 +17,25 @@ var SITE_FILES = "{% get_static_prefix %}";
 
 // The copy says that it is one, and since when by this phone's own clock, so
 // visit_offline.js can put the right date in it and say how old its list is.
-function keepPage(resp) {
+//
+// `cache` was opened before the page was asked for. Somebody can sign out while
+// it's still on its way. That takes the cache off the phone, and what is put
+// into it afterwards is gone with it.
+function keepPage(resp, cache) {
   return resp.text().then(function (html) {
     var copy = html.replace('id="visit-form"', 'id="visit-form" data-kept="' + Date.now() + '"');
-    return caches.open(CACHE).then(function (cache) {
-      return cache.put(VISIT_URL, new Response(copy, { headers: resp.headers }));
-    });
+    return cache.put(VISIT_URL, new Response(copy, { headers: resp.headers }));
   });
 }
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE)
-      .then(function (cache) { return cache.addAll([SCRIPT_URL]); })
-      .then(function () { return fetch(VISIT_URL, { credentials: "same-origin" }); })
-      .then(function (resp) { if (resp.ok && !resp.redirected) return keepPage(resp); })
+      .then(function (cache) {
+        return cache.addAll([SCRIPT_URL])
+          .then(function () { return fetch(VISIT_URL, { credentials: "same-origin" }); })
+          .then(function (resp) { if (resp.ok && !resp.redirected) return keepPage(resp, cache); });
+      })
       .then(function () { return self.skipWaiting(); })
   );
 });
@@ -89,14 +93,16 @@ self.addEventListener("fetch", function (event) {
   }
   if (req.method !== "GET") return;
   if (req.mode === "navigate") {
+    var opened = caches.open(CACHE);
     event.respondWith(
       orTheCopy(fetch(req).then(function (resp) {
         if (url.pathname === VISIT_URL && !url.search) {
+          var page = resp.clone();
           if (resp.ok) {
-            event.waitUntil(keepPage(resp.clone()));
+            event.waitUntil(opened.then(function (cache) { return keepPage(page, cache); }));
           } else if (resp.status === 403 || resp.status === 404) {
             // Not theirs any more, so neither is the list of cases in the copy.
-            event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.delete(VISIT_URL); }));
+            event.waitUntil(opened.then(function (cache) { return cache.delete(VISIT_URL); }));
           }
         }
         return resp;

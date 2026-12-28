@@ -137,11 +137,13 @@ const locking = new Proxy(webcrypto.subtle, {
 // Until the phone has nothing left to do, by count and not by the clock: a machine can be slower than any clock allows.
 const rest = async () => { do await new Promise(done => setTimeout(done, 1)); while (busy); };
 const posted = [];
+const asks = [];  // every question put to the server: how many notes went with it, and its headers
 let signed_in = null;  // who the server takes this phone for: whoever opened the page, until a test says otherwise
 let answer = () => ({ results: [] });  // what the server says to a batch: an object, or a whole response of its own
 async function fetchIt(url, how = {}) {
   if (how.method !== "POST") return { ok: true, status: 200, json: async () => ({}) };
   const drafts = JSON.parse(how.body).drafts;
+  asks.push({ notes: drafts.length, headers: how.headers });
   if (drafts.length) posted.push({ url: String(url), drafts, token: how.headers["X-CSRFToken"] });
   const given_up = new Promise((_, no) => how.signal && how.signal.addEventListener("abort", () => no(new Error("given up"))));
   const a = await Promise.race([answer(drafts, String(url)), given_up]);

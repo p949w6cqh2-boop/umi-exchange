@@ -9,6 +9,7 @@ import uuid
 
 import pytest
 
+from apps.accounts.idle import BACKGROUND_HEADER
 from apps.casework.models import CaseNote
 from apps.casework.tests import little_page
 
@@ -348,6 +349,23 @@ def test_it_does_not_keep_trying_when_somebody_has_to_do_something(page, reply):
     stuck = STUCK.replace('throw new TypeError("Failed to fetch")', f"return {{ whole: true, {reply} }}")
     timers = page(stuck + "say(p.timers());")
     assert timers == []
+
+
+@needs_node
+def test_what_it_sends_by_itself_keeps_nobody_signed_in(page):
+    """No one has to be there for it, so it's no sign that somebody is: a phone left lying still signs itself out."""
+    by_itself, by_hand = page(
+        STUCK
+        + f"""
+      await p.later(31000); await p.look(); await p.signal(false); await p.signal(true);
+      const by_itself = asks.map(a => [a.notes, a.headers["{BACKGROUND_HEADER}"]]);
+      answer = every({{ status: "error", error: "case_closed" }}); await p.look();
+      asks.length = 0; answer = () => ({{}}); await p.press("open");
+      say([by_itself, asks.map(a => [a.notes, a.headers["{BACKGROUND_HEADER}"] ?? null])]);
+    """
+    )
+    assert by_itself == [[1, "1"]] * 4, "as it's opened, half a minute later, out of the pocket, the signal back"
+    assert by_hand == [[0, None]], "and somebody who opens a note is there"
 
 
 @needs_node

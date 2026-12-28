@@ -219,6 +219,27 @@ def test_when_the_page_takes_too_long_the_copy_comes_first(phone):
     assert got == [1, "Tom", "Newer", 0], "and what comes late is still the newer copy"
 
 
+def test_a_page_that_comes_after_signing_out_is_not_kept(phone):
+    """It was on its way when they signed out. Their list of cases has just gone, and it doesn't come back with it."""
+    got = phone("""
+      let arrive;
+      const silent = () => server.set(VISIT, () => new Promise(done => { arrive = () => done(page("Tom")()); }));
+      const signed_out = async () => { for (const name of await caches.keys()) await caches.delete(name); };
+      const left = async asking => {
+        await goesBy(8000); await signed_out(); arrive(); await asking;
+        signal = false; const there = whose(await open(VISIT)); signal = true;
+        return there;
+      };
+      await start("Tom");
+      silent(); const again = await left(open(VISIT));
+      silent(); const first = await left(open(VISIT));
+      silent(); const worker = await left(fire("install"));
+      server.set(VISIT, page("Marta")); await open(VISIT); signal = false;
+      say([again, first, worker, whose(await open(VISIT))]);
+    """)
+    assert got == [None, None, None, "Marta"], "and the next one to sign in has theirs again"
+
+
 @pytest.mark.parametrize("status", [403, 404])
 def test_the_copy_goes_when_the_page_is_not_theirs_any_more(phone, status):
     got = phone(f"""
