@@ -112,4 +112,4 @@ Default "parish / Wellspring" palette (per-community themes override `primary`/`
 `templates/base.html` (token injection + chrome) · `static/css/input.css` (`:root` + `@layer
 components`) · `tailwind.config.js` (warm gray ramp, parish colors, fonts) · `apps/communities/
 themes.py` (per-community presets). **Never hand-edit `output.css`** — recompile:
-`npx tailwindcss@3.4.14 -i static/css/input.css -o static/css/output.css --minify`.
+`npm ci --ignore-scripts && npm run css`.

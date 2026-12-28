@@ -3,6 +3,7 @@ helpers and the image the site stands on. A build used to take whatever was newe
 never quite what the tests had run on. Now the two are the same, and only a change somebody can read moves them on
 (scripts/renew-lock.sh, and once a month .github/dependabot.yml)."""
 
+import json
 import re
 from importlib.metadata import PackageNotFoundError, requires
 from pathlib import Path
@@ -15,6 +16,7 @@ LISTS = ["requirements", "requirements-dev", "requirements-scan", "requirements-
 WORKFLOWS = sorted(Path(".github/workflows").glob("*.yml"))
 DOCKERFILES = [Path("Dockerfile"), Path("docker/Dockerfile")]
 FINGERPRINT = re.compile(r"--hash=sha256:[0-9a-f]{64}(?![0-9a-f])")
+A_SHA512 = "sha512-" + "a" * 86 + "=="
 COMPUTERS = {
     "linux": {"sys_platform": "linux", "platform_system": "Linux", "os_name": "posix"},
     "mac": {"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix"},
@@ -55,6 +57,18 @@ def loose_helpers(text):
 def loose_images(text):
     names = re.findall(r"^FROM\s+(\S+)", text, re.M)
     return [name for name in names if not re.fullmatch(r"\S+@sha256:[0-9a-f]{64}", name)]
+
+
+def unlocked_parts(parts):
+    """What the list for the style sheet's tools holds without a fingerprint, or from somewhere else than npm."""
+    good = re.compile(r"https://registry\.npmjs\.org/\S+ sha512-[A-Za-z0-9+/]{86}==")
+    said = {name: f"{part.get('resolved')} {part.get('integrity')}" for name, part in parts.items() if name}
+    return [name for name, where in said.items() if not good.fullmatch(where)]
+
+
+def loose_tools(text):
+    """Every way to make the style sheet that can fetch a tool. `npm run css` only takes the one on the list."""
+    return re.findall(r"\b(?:npx|npm exec|npm install|npm i)\b[^`\n]*?tailwindcss\S*", text)
 
 
 @pytest.mark.parametrize("name", LISTS)
@@ -108,7 +122,7 @@ def test_the_tools_stay_out_of_the_site():
 
 
 def test_nothing_is_installed_without_looking():
-    assert len(WORKFLOWS) == 2, "read"
+    assert WORKFLOWS, "read"
     for path in [*WORKFLOWS, *DOCKERFILES]:
         assert loose_installs(path.read_text()) == [], path
 
@@ -126,9 +140,26 @@ def test_the_site_stands_on_one_image_and_it_is_named_exactly():
     assert len(images) == 1, images
 
 
+def test_the_style_sheet_is_made_with_the_tools_on_the_list():
+    parts = json.loads(Path("package-lock.json").read_text())["packages"]
+    assert len(parts) > 50, "read"
+    assert unlocked_parts(parts) == []
+    made_with = re.search(r"tailwindcss v(\S+)", Path("static/css/output.css").read_text())[1]
+    assert made_with == parts["node_modules/tailwindcss"]["version"], "npm ci --ignore-scripts && npm run css"
+    how = json.loads(Path("package.json").read_text())["scripts"]["css"]
+    assert how == "tailwindcss -i static/css/input.css -o static/css/output.css --minify"
+
+
+def test_our_papers_take_the_tool_from_the_list():
+    papers = [*Path(".").glob("*.md"), *Path("docs").rglob("*.md")]
+    papers = {p: p.read_text() for p in papers if "superpowers" not in p.parts}  # old plans stay as they were written
+    assert sum("npm run css" in text for text in papers.values()) >= 3, "read"
+    assert {str(p): loose_tools(text) for p, text in papers.items() if loose_tools(text)} == {}
+
+
 def test_somebody_is_asked_to_move_it_on_every_month():
     asks = Path(".github/dependabot.yml").read_text()
-    for kind in ("pip", "github-actions", "docker"):
+    for kind in ("pip", "npm", "github-actions", "docker"):
         part = asks.split(f"package-ecosystem: {kind}\n")
         assert len(part) == 2 and "interval: monthly" in part[1].split("package-ecosystem:")[0], kind
 
@@ -148,6 +179,10 @@ def test_somebody_is_asked_to_move_it_on_every_month():
         (loose_helpers, "- uses: actions/checkout@v4"),
         (loose_helpers, "- uses: actions/checkout@" + "a" * 39),
         (loose_images, "FROM python:3.12-slim AS builder"),
+        (unlocked_parts, {"": {}, "node_modules/x": {"resolved": "https://registry.npmjs.org/x/-/x-1.0.0.tgz"}}),
+        (unlocked_parts, {"node_modules/x": {"resolved": "https://example.org/x.tgz", "integrity": A_SHA512}}),
+        (loose_tools, "`npx tailwindcss@3.4.14 -i in.css`"),
+        (loose_tools, "npx --yes tailwindcss -i in.css"),
     ],
 )
 def test_these_would_notice(look, text):
@@ -167,4 +202,7 @@ def test_and_these_pass():
         loose_installs("pip install --require-hashes -r requirements.txt -r requirements-dev.txt && ruff check .") == []
     )
     assert loose_helpers("- uses: actions/checkout@" + "a" * 40 + " # v4.4.0\n") == []
+    npm = "https://registry.npmjs.org/x/-/x-1.0.0.tgz"
+    assert unlocked_parts({"": {"name": "us"}, "node_modules/x": {"resolved": npm, "integrity": A_SHA512}}) == []
+    assert loose_tools("npm ci --ignore-scripts && npm run css, that is tailwindcss") == []
     assert loose_images(f"FROM python:3.12-slim@sha256:{a} AS builder\n") == []

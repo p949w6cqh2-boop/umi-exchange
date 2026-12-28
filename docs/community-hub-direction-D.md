@@ -139,8 +139,8 @@ All colors expressed as defaults (theming-safe; `theme_custom` overrides still w
 
 Once approved, the build is a small re-tint but spans **four sources** (not two): `themes.py`
 `THEMES["parish"]`/new preset · `base.html` defaults · `input.css` `:root` · `tailwind.config.js`
-`parish.*` → then **recompile** `output.css` (`npx tailwindcss@3.4.14 -i static/css/input.css -o
-static/css/output.css --minify`; never hand-edit it). The Sign-in Hub — built on these vars —
+`parish.*` → then **recompile** `output.css` (`npm ci --ignore-scripts &&
+npm run css`; never hand-edit it). The Sign-in Hub — built on these vars —
 inherits it for free.
 
 **Verify gates:** `ruff check . && ruff format --check .` (covers `themes.py`) · `makemigrations

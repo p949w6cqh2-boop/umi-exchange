@@ -70,6 +70,7 @@
   that same minute, so what went live was never quite what we had tested. Now there's a list with the
   exact version of every part, a file that isn't the one on the list is turned away, and what goes live is
   what we tested. Once a month we look at what's newer. And 35 tools the site never needed stay out of it.
+  The tools that make the look of the site are on a list like that too now, moved on to versions without known holes.
 - **If the server ever has to be built again, the saved copy goes all the way back in.** Everything in
   it went back, and then it stopped at the very last step. We found that by trying one out, and fixed it.
   Then we rebuilt the whole site from a saved copy on a practice machine, with made-up people, and it
