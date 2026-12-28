@@ -344,7 +344,7 @@ because they are not yet true. Each item names how you know it is done.
   compromising the host still hands over the key; and~~ ⚖️ **2026-11-03: ONE thing keeps this box
   open.** The Docker residue is closed and **verified by inspection on the droplet**: no container's
   on-disk config carries a key any more (`docs/key-custody-design.md` Sixth entry). What remains is
-  the second role: the sealed envelope in the parish safe with its two keepers is not in place yet.
+  the second role: the sealed envelope with its two keepers is not in place yet.
   ⚖️ **2026-11-10, three things since, and the box is still open on the envelope alone.** All three
   keys were rotated on production on 2026-11-03, through the rig (Seventh entry). The server's first
   real restart under this design came on 2026-11-09, and the rig brought the board back (Eighth
@@ -352,18 +352,13 @@ because they are not yet true. Each item names how you know it is done.
   true, but two forgotten copies of `.env` in `/root` still held live keys in plaintext until that
   same night's rotation, and were only removed on 2026-11-09. The design's done-when list carries
   the correction.
-  ⚖️ **2026-12-08: the envelope is sealed, and the box stays open on its second keeper.** It was
-  sealed with the flap signed by the pastor and the steward (reported by the steward). Before
-  sealing, the identity sheet, typed back in by hand, opened the key file on the stick and matched
-  the keys the live site runs on (the steward's report), and the stick's copy was checked byte for
-  byte against the steward's. The named trustee was not there. The box stays open until the trustee
-  has signed the outside and the envelope is in the parish safe; it is not reopened for that.
-  ⚖️ **2026-12-08, later that day: ticked on the steward's decision, without the trustee's
-  signature.** The envelope went into the parish safe that day (reported by the steward). The named
-  trustee will not sign the outside (reported by the steward the same night), and the steward ticked
-  this box without that signature. The envelope's written rule for opening it is unchanged: two
-  people together, the pastor and the named trustee (`docs/envelope-instructions.md`). The envelope
-  line in the appointment checklist of `docs/governance.md` stays open.
+  ⚖️ **2026-12-08: the envelope is sealed** (reported by the steward). Before sealing, the identity
+  sheet, typed back in by hand, opened the key file on the stick and matched the keys the live site
+  runs on (the steward's report), and the stick's copy was checked byte for byte against the steward's.
+  ⚖️ **2026-12-08, later that day: ticked on the steward's decision, with one line of the envelope's
+  checklist still open.** The written rule for opening it is unchanged: two people together, the
+  pastor and the named trustee (`docs/envelope-instructions.md`). The envelope line in the
+  appointment checklist of `docs/governance.md` stays open.
 
 - [x] **There is a written incident, breach, and legal-request response plan.** Done when a document
   exists that names who is notified and within what timebox when data is exposed, who decides to refuse
@@ -417,14 +412,13 @@ because they are not yet true. Each item names how you know it is done.
     Each stays unticked there until its own receipt is recorded.
     *2026-12-08: the first of the four, the pastor accepting halt and refusal, is ticked there on
     the steward's word (`ATTESTED (unverified)`). The envelope is sealed, and its line stays open
-    on its second keeper (the box above).*
+    (the box above).*
   - ⚠️ **One leg is shared with key custody, which is still open.** "Custody of the keys" is part
     of this box's done-when, and the box above still waits on the sealed envelope. Until the
-    envelope is in the safe, this box's own definition is not fully met. Its receipt is the key
+    envelope is put away, this box's own definition is not fully met. Its receipt is the key
     custody box closing.
     *2026-12-08: that receipt is in. The key custody box is ticked, on the steward's decision, with
-    the envelope sealed and in the parish safe and without the named trustee's signature, which the
-    trustee will not give (both reported by the steward).*
+    the envelope sealed (reported by the steward) and one line of its checklist still open.*
 
 ---
 
@@ -543,15 +537,15 @@ proven. In operation, by the gate's own receipts: an outage alert reaches a pers
 restored for real and its retention checked; a written plan covers a breach, a demand for data and a
 meeting gone wrong; more than one person holds authority over the live board; and no key sits in a
 file on the server's disk, because deploys decrypt them on the steward's laptop, with a sealed spare
-in the parish safe (reported by the steward) for the pastor and the named trustee to open together.
+(reported by the steward) for the pastor and the named trustee to open together.
 Not yet true, and named here as gaps: a verbal yes recorded by a coordinator is only as good as the
 person who heard it; consent under duress is indistinguishable from free consent; revoking consent
 does not itself shred data; while the server runs, the keys are in its memory, and a full compromise
 of the running host can still read them (`docs/key-custody-design.md`); several fields including
 member names and account contact details remain in plaintext; and it all runs on one machine. The
 gate in Part 3 reads six of six. Three boxes rest on the steward's word: box 1, with its unannounced
-trip test still to run; box 6; and box 3, ticked on his decision without the named trustee's signature
-on the envelope, which the trustee will not give. Each box says how it is known to be done.
+trip test still to run; box 6; and box 3, ticked on his decision with one line of the envelope's
+checklist still open. Each box says how it is known to be done.
 
 ~~Enforced today, and checked against the code: envelope encryption with crypto-shred over the
 subject-of-care identity fields, casework narratives, on-behalf-of names, and federation payloads; an

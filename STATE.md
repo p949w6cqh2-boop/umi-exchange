@@ -244,7 +244,7 @@
   passes the key **list**, so a rotation reaches production (#197); the armored key ciphertext
   rides beside every nightly backup (#196); KEK rotation ran on production 2026-10-01 (#199), after
   a four-minute outage on the first attempt that #197 fixed. Owed before box 3 can be ticked: the
-  sealed envelope in the parish safe~~, and closing (or accepting in writing) that container-config
+  sealed envelope~~, and closing (or accepting in writing) that container-config
   residual~~ (the residual closed 2026-11-03). `docs/key-custody-design.md`. `check` says "clean" only when it read the droplet's
   `.env` and found no key line; until 2026-10-13 any failure printed "clean", including a refused
   ssh when it was run on the droplet itself. Now a failed read is "could not check", and a found key
@@ -470,8 +470,8 @@ overdue-follow-up digest (`apps/casework/tasks.py::register_schedule`, django-q)
 - **Ethics gate: ~~5 of 6 boxes CHECKED (boxes 1, 2, 4, 5, 6; box 2 closed 2026-07-29)~~ 6 of 6 boxes
   CHECKED since 2026-12-08 (box 2 closed 2026-07-29, box 3 on 2026-12-08) — boxes 1, 3 and 6
   ON THE STEWARD'S WORD, `ATTESTED (unverified)`.** *(Box 3, key custody, ticked 2026-12-08 on the
-  steward's decision: the envelope is sealed and in the parish safe (his report), without the named
-  trustee's signature on the outside, which the trustee will not give (his report); see the box.)* *(Box 6, governance, ticked
+  steward's decision: the envelope is sealed (his report), with one line of its
+  checklist still open; see the box.)* *(Box 6, governance, ticked
   2026-11-23 on his word; its appointment checklist in `docs/governance.md` is not individually
   attested, and its key-custody leg waits on the same sealed envelope as box 3. ~~Open: 3 key
   custody.~~)* *(Box 1 was ticked 2026-08-18 (#153), re-opened
@@ -552,8 +552,8 @@ overdue-follow-up digest (`apps/casework/tasks.py::register_schedule`, django-q)
   for every helper by #244, merged and deployed 2026-11-23).
 - **Ethics & safety gate (2026-07-18):** `docs/ethics-and-safety.md` — honest harm analysis + a hard
   precondition gate. ~~**5 of 6 since 2026-11-23**~~ **6 of 6 since 2026-12-08** (see the dated gate
-  bullet above; ~~only key custody is open~~ box 3 was ticked on the steward's decision without the named
-  trustee's signature, which the trustee will not give). *As of 2026-09-11, before boxes 1 and 6 were ticked on the steward's word:*
+  bullet above; ~~only key custody is open~~ box 3 was ticked on the steward's decision, with one line
+  of the envelope's checklist still open). *As of 2026-09-11, before boxes 1 and 6 were ticked on the steward's word:*
   ~~**Now 4 of 6 boxes checked**~~ **3 of 6 since 2026-09-11** (breach/legal-demand
   plan #121, on-behalf consent #120, tested restore + verified retention #131; ~~**monitoring + alerts
   #153**~~ re-opened by #159 — see the dated bullets above);
@@ -624,7 +624,7 @@ overdue-follow-up digest (`apps/casework/tasks.py::register_schedule`, django-q)
   **The `docs/ethics-and-safety.md` gate must pass before real PII.**
   **Owed by the founder's hand as of the 2026-10-08 sweep** (each is a key, an account or a person,
   so no agent can close it): **box 1** an interrupting alert channel and an unwatched trip test;
-  **box 3** the sealed envelope in the parish safe with its two keepers told~~, and a ruling on the
+  **box 3** the sealed envelope, with its two keepers told~~, and a ruling on the
   container-config residual (close it with a sidecar or managed store, or accept it in writing)~~
   (the residual closed 2026-11-03); **box 6** governance
   beyond a solo steward; the eight accounts whose addresses predate confirmation get their fresh
@@ -635,7 +635,7 @@ overdue-follow-up digest (`apps/casework/tasks.py::register_schedule`, django-q)
   the DB-role step-0 check.
 - **Open governance:** 501(c)(3) filing (site copy flips on grant — test pinned); governance beyond a
   solo steward is an open ethics-gate item. `docs/governance.md` (#143) is the design and appointment
-  checklist; the first coordinator and the envelope trustee are named there as roles, not people
+  checklist. It names roles. Who holds one is written on paper and not in this repository
   (#194; real names left the public repo in #175).
 - **The 2026-08-12 → 2026-10-08 span (#140–#216):** the features are folded into the sections above
   with their numbers. Docs and ops only: #140 truth sweep · #142/#150/#151 monitoring runbook and root

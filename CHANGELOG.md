@@ -468,6 +468,8 @@
   one leads to our own code, or it's plainly an example that you replace with your own.
 - **Our code only goes where somebody sends it.** When we change the site, a computer at GitHub tests it. It
   could also send out a ready-made copy of the program. That step is gone, and a test keeps it gone.
+- **Our papers name the jobs, not the people.** Who holds a key or a coordinator's seat is written on paper, and it
+  isn't in anything we put online.
 
 ## 2026-10-18
 
@@ -805,7 +807,7 @@ left open.
   it with a phone call; a complaint about the steward goes to the parish office, never
   through the steward himself; succession and removal are spelled out), and one designs how
   the encryption keys stop living on the same machine as the data they protect (a sealed
-  envelope in the parish safe, openable only by two named people, is part of it). The
+  envelope that only two named people may open, together, is part of it). The
   designs become real before any real parishioner's information goes on the board.
 - **How we make sure you're a person, without walling anyone out.** A written plan for
   sign-up verification: the code you're handed at church stays the front door, and each new
