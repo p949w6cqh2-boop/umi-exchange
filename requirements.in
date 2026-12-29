@@ -17,7 +17,7 @@ gunicorn>=22.0
 whitenoise>=6.6
 qrcode[pil]>=7.4
 joserfc>=1.7  # federation JWS signing (PR #35 §3.2, decision locked 2026-07-02): Ed25519; sole transitive dep = cryptography
-markdown==3.10.2  # pinned (§G keyed renderer ruling): pages render on SAVE; an unpinned renderer drifts stored HTML silently. Also used build-time by scripts/render_protocol.py.
+markdown==3.11.5  # pinned (§G keyed renderer ruling): pages render on SAVE; an unpinned renderer drifts stored HTML silently. Also used build-time by scripts/render_protocol.py.
 nh3==0.3.8  # pinned (§G): the ONLY writer of content_html; the allowlist is the wall
 
 # Production: monitoring + security
