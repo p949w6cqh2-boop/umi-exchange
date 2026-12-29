@@ -5,6 +5,15 @@
 
 ## Unreleased
 
+- **When your ask runs out, you get a question, and a way back.** An ask stays up for 30 days, unless your
+  community picked another number. If nobody was on it by then, all you read was "expired," and asking again
+  meant typing it all over. Now we ask if you still need a hand with it, and "Post it again" opens the form
+  with your words in it. How to reach you isn't copied, so you choose that again.
+- **Coordinators still see an ask after it runs out.** It used to leave their page the same day, as if somebody
+  had helped. Now it stays on a list of its own for 30 days, or until it's posted again. And a red number of
+  days means two weeks or more. It used to be red for everybody.
+- **Two parts the site is built from are newer.** One of them is the filter that keeps the pages coordinators
+  write to plain words, lists and links.
 - **Our emails keep your words to themselves.** An email from the board used to say what you asked for and
   who answered. Now it says that something happened, like "Someone offered to help with your ask," and the
   rest is waiting for you on the board. Coordinators' reminders work the same way: how many are late, and

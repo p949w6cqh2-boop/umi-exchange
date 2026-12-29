@@ -16,6 +16,7 @@ from apps.audit.services import emit
 from apps.notifications.adapter import NotificationAdapter
 
 from .models import Need
+from .ran_out import QUESTION, what_happened, where_to_look
 
 
 def expire_stale_needs():
@@ -83,9 +84,9 @@ def expire_stale_needs():
             NotificationAdapter.send(
                 need.requester.user,
                 "need_expired",
-                f'Your need "{need.title}" has expired.',
-                "You can repost it if you still need help.",
-                link=need.get_absolute_url(),
+                f"Your ask '{need.title}' has run out",
+                f"{what_happened(need)} {QUESTION} You can post it again.".strip(),
+                link=where_to_look(need),
                 letter="ask_ran_out",
             )
         for m in closed:

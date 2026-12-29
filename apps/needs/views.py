@@ -23,6 +23,7 @@ from apps.tags.badges import verified_badges_for
 
 from .forms import NeedForm
 from .models import Need
+from .ran_out import asked_again, their_words, to_ask_again, what_happened
 
 
 class NeedCreateView(LoginRequiredMixin, VerifiedRequiredMixin, CreateView):
@@ -36,15 +37,21 @@ class NeedCreateView(LoginRequiredMixin, VerifiedRequiredMixin, CreateView):
 
     def get_form_kwargs(self):
         self.get_community_and_member()
+        # From the address the first time, and from the form itself when it comes back for a missing title.
+        self.again = to_ask_again(self.member, self.request.POST.get("again") or self.request.GET.get("again"))
         kwargs = super().get_form_kwargs()
         kwargs["community"] = self.community
         kwargs["member"] = self.member
         return kwargs
 
+    def get_initial(self):
+        return {**super().get_initial(), **(their_words(self.again) if self.again else {})}
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["community"] = self.community
         ctx["member"] = self.member
+        ctx["again"] = self.again
         ctx["categories"] = self.community.categories.filter(is_active=True)
         ctx["contact_choices"] = contact_choices(ctx["form"], self.member)
         ctx["only_a_name"] = shares_only_a_name(self.member)
@@ -60,6 +67,8 @@ class NeedCreateView(LoginRequiredMixin, VerifiedRequiredMixin, CreateView):
                 request=self.request,
                 details={"urgency": self.object.urgency},
             )
+            if self.again:
+                asked_again(self.again, self.object, self.request)
         if flag_listed_words(
             self.object, "need", self.object.title, self.object.description, author=self.member, request=self.request
         ):
@@ -113,6 +122,9 @@ class NeedDetailView(LoginRequiredMixin, DetailView):
                 ctx["ask_shares"] = "nothing"
             else:
                 ctx["ask_shares"] = "coordinators" if need.category.coordinators_only_contact else "details"
+            if need.status == "expired":
+                ctx["what_happened"] = what_happened(need)
+                ctx["a_coordinator_sees_it"] = Member.coordinating(community.pk).exclude(pk=member.pk).exists()
         # Only a coordinator reaches a blocked-with neighbor's page (L1, above). A block must not hand
         # its blocked person a way to reach the one who made it, nor tell them it exists: they get the
         # page of a neighbor who shares no phone or email, and MatchProposeView never matches the two.

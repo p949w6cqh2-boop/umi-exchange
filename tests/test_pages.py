@@ -4,13 +4,15 @@ S2 (slice/pages-core): the model + state machine, the write-path renderer, and t
 "Your pages" manager. Mirrors test_moderation.py's shape: module world fixture,
 per-file helpers. Public/anon surfaces arrive in S3 and are NOT tested here."""
 
+from html.parser import HTMLParser
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.test import Client
 
 from apps.common.state import TransitionConflict
 from apps.pages.models import CommunityPage
-from apps.pages.render import render_page_html
+from apps.pages.render import ALLOWED_ATTRIBUTES, ALLOWED_TAGS, render_page_html
 from tests.conftest import CommunityFactory, MemberFactory
 
 pytestmark = pytest.mark.django_db
@@ -151,8 +153,46 @@ class TestPageModel:
 # §G — the wall: what the renderer admits and refuses (red-team table)
 # ---------------------------------------------------------------------------
 
+# Published examples for holes in the filter that nh3 is built around. None of them ever came through here, because
+# everything they need is off our list. They stay, so that a newer nh3 or a longer list has to pass them too.
+PUBLISHED = {
+    "math": '<math><annotation-xml encoding="text/html"><style><img src=x></style></annotation-xml></math>',
+    "math and svg": "<math><mi><svg><style><img src=x></style></svg></mi></math>",
+    "svg set": '<svg><a><set attributeName="href" to="x:y"></set><text y="30">Click</text></a></svg>',
+    "svg animateMotion": '<svg><a><animateMotion attributeName="href" to="x:y"></animateMotion></a></svg>',
+    "css url": """<div style='background:URL("https://example.org/ping");'>x</div>""",
+}
+
+
+def _off_our_list(html):
+    """Every tag and every attribute that came through and isn't on the list of the renderer."""
+    found = []
+
+    class Look(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag not in ALLOWED_TAGS:
+                found.append(tag)
+            fine = {"rel", *ALLOWED_ATTRIBUTES.get(tag, ())}
+            found.extend(f"{tag} {name}" for name, _ in attrs if name not in fine)
+
+    Look().feed(html)
+    return found
+
 
 class TestRenderer:
+    @pytest.mark.parametrize("example", PUBLISHED)
+    def test_nothing_off_our_list_comes_through(self, example):
+        html = render_page_html(f"{PUBLISHED[example]}\n\n**Come as you are.**")
+        assert _off_our_list(html) == []
+        assert "<strong>Come as you are.</strong>" in html
+
+    def test_that_look_would_notice(self):
+        assert _off_our_list('<p class="umi-card">x</p><svg><a href="/" onclick="y">z</a></svg>') == [
+            "p class",
+            "svg",
+            "a onclick",
+        ]
+
     def test_renders_on_save(self, world):
         community, _, coordinator, _ = world
         page = _page(community, coordinator, content_md="# Top\n\nA *warm* line.")
